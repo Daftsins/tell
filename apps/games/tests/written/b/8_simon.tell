@@ -1,0 +1,78 @@
+-- Simon: four pads, a growing random sequence, clicks in order
+colors = red, green, blue, yellow
+seq = nothing
+step = 0
+
+game
+  teach next_round
+    seq += random colors
+    each seq
+      tell everyone flash it
+      wait 0.6s
+  teach press c
+    step += 1
+    if c is not seq.(step)
+      say "You reached length {seq.count}"
+      seq = nothing
+      step = 0
+      next_round
+    else if step is seq.count
+      step = 0
+      next_round
+  next_round
+
+redpad
+  shape = square
+  size = 2
+  color = red
+  x = 200
+  y = 350
+  when clicked
+    tell game press red
+  teach flash c
+    if c is red
+      color = white
+      wait 0.4s
+      color = red
+
+greenpad
+  shape = square
+  size = 2
+  color = green
+  x = 600
+  y = 350
+  when clicked
+    tell game press green
+  teach flash c
+    if c is green
+      color = white
+      wait 0.4s
+      color = green
+
+bluepad
+  shape = square
+  size = 2
+  color = blue
+  x = 200
+  y = 500
+  when clicked
+    tell game press blue
+  teach flash c
+    if c is blue
+      color = white
+      wait 0.4s
+      color = blue
+
+yellowpad
+  shape = square
+  size = 2
+  color = yellow
+  x = 600
+  y = 500
+  when clicked
+    tell game press yellow
+  teach flash c
+    if c is yellow
+      color = white
+      wait 0.4s
+      color = yellow

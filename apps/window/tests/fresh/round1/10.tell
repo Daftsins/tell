@@ -1,0 +1,6 @@
+length = ask "How long is the room in metres?"
+width = ask "How wide is the room in metres?"
+area = length * width
+around = (length + width) * 2
+print "Area: {area}"
+print "Around: {around}"

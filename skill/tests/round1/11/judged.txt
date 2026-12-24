@@ -1,0 +1,6 @@
+fact 1: yes "**Every 3 seconds** a new drop appears, the first one after 3 seconds. It is a blue circle at the top edge, at a random place from left to right." and "**Each drop falls** at a steady speed and takes a little over 3 seconds to cross the window."
+fact 2: yes "**Just past the middle**, after a bit less than 2 seconds, the drop turns red and stays red."
+fact 3: yes "**When you press space**, gravity becomes 0 and all drops stop where they are. After 2 seconds it becomes 1 again and they fall on."
+fact 4: yes "New drops still come during the freeze, but they wait at the top edge."
+fact 5: yes "**The drops stand still for 2 seconds, counted from the first press.**" and "The first press has finished waiting: gravity becomes 1, and **the drops fall again**."
+wrong: none

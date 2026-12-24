@@ -1,0 +1,44 @@
+health = 10
+
+boss
+  shape = square
+  color = orange
+  size = 120
+  x = 200
+  y = 150
+  dir = 1
+  every 16ms
+    if health > 5
+      x += dir * 2
+      if x > 700 or x < 100
+        dir = 0 - dir
+    else
+      move player 3
+  when clicked
+    health -= 1
+  when health <= 5
+    color = red
+  when health is 0
+    explode
+  teach explode
+    repeat 8
+      make spark
+    remove
+
+spark
+  shape = circle
+  color = yellow
+  size = 8
+  x = boss.x
+  y = boss.y
+  k = random 1 4
+  when k > 0
+    if k is 1
+      move up 150 0.5s
+    else if k is 2
+      move down 150 0.5s
+    else if k is 3
+      move left 150 0.5s
+    else
+      move right 150 0.5s
+    remove

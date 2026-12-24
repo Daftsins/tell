@@ -1,0 +1,20 @@
+part = "intro"
+wait 4bars
+repeat 2
+  part = "verse"
+  wait 8bars
+  part = "chorus"
+  wait 8bars
+part = "end"
+
+hats
+  while part is not "end"
+    play "hh*8"
+
+drums
+  while part is "verse" or part is "chorus"
+    play "bd sd bd sd"
+
+lead
+  while part is "chorus"
+    play "c4 eb4 g4 bb4"

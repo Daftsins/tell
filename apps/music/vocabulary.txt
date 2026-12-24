@@ -1,0 +1,88 @@
+uses library
+uses keys
+word bar
+word bar gives number
+word bar changes always
+word chance
+word chance takes 1 odds number
+word chance gives yes or no
+word chance changes between
+word chords
+word chords under pattern
+word copy
+word copy opens pattern
+word copy under pattern
+word fast
+word fast takes 1 times number
+word fast takes 1 above 0
+word fast under pattern
+word higher
+word higher takes 1 by number
+word higher takes 1 whole
+word higher under pattern
+word late
+word late takes 1 by time number
+word late under pattern
+word loop
+word loop takes 1 pattern text
+word loop takes 2 long time
+word loop takes 2 above 0s
+word loop takes 2 start 1bars
+word loop any_order
+word loop takes_time
+word loop opens pattern
+word play
+word play takes 1 pattern text
+word play takes 2 long time
+word play takes 2 above 0s
+word play takes 2 start 1bars
+word play any_order
+word play takes_time
+word play opens pattern
+word reverse
+word reverse under pattern
+word rhythm
+word rhythm takes 1 pattern text
+word rhythm under pattern
+word scale
+word scale takes 1 scale text
+word scale under pattern
+word slices
+word slices takes 1 sample text
+word slices takes 2 count number
+word slices under pattern
+word slow
+word slow takes 1 times number
+word slow takes 1 above 0
+word slow under pattern
+word sound
+word sound takes 1 name text
+word wave
+word wave takes 1 low number
+word wave takes 2 high number
+word wave takes 3 long time
+word wave takes 3 above 0s
+word wave gives wave
+value pulse voice
+value saw voice
+value sine voice
+setting filter number wave
+setting filter start 20000
+setting pan number wave
+setting pan start 0.5
+setting room number wave
+setting room start 0
+setting speed number wave
+setting speed start 1
+setting tempo number
+setting tempo above 0
+setting tempo start 120
+setting tempo whole
+setting voice voice
+setting voice start saw
+setting volume number wave
+setting volume start 1
+unit bar
+unit bars
+unit beat
+unit beats

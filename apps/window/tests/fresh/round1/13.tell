@@ -1,0 +1,19 @@
+ball
+  shape = circle
+  color = purple
+  radius = 10
+  size = 20
+  over = no
+  when key space
+    if not over
+      radius += 3
+      size = radius * 2
+      if radius >= 200
+        over = yes
+        text = "POP!"
+  every 100ms
+    if not over
+      radius -= 0.5
+      if radius < 10
+        radius = 10
+      size = radius * 2

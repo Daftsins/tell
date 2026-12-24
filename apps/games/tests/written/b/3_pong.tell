@@ -1,0 +1,31 @@
+-- Pong: a ball bounces off the edges and a paddle
+paddle
+  shape = square
+  size = 2
+  color = blue
+  x = 400
+  y = 560
+  while key left
+    move left 8
+  while key right
+    move right 8
+
+ball
+  shape = circle
+  size = 1
+  color = white
+  x = 400
+  y = 300
+  dx = 4
+  dy = 4
+  when x < 1
+    dx = 0 - dx
+  when x > 799
+    dx = 0 - dx
+  when y < 1
+    dy = 0 - dy
+  when touches paddle
+    dy = 0 - dy
+  every 16ms
+    x += dx
+    y += dy

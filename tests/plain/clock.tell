@@ -1,0 +1,10 @@
+left = 3
+when left is 0
+  print "time is up"
+every 400ms
+  if left > 0
+    left -= 1
+    print left
+while left > 1
+  print "hurry"
+  wait 1s

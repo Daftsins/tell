@@ -1,0 +1,7 @@
+lead
+  loop "0 2 4 <7 6>"
+    scale "c4 minor"
+    copy
+      late 0.125bars
+      higher 7
+      volume = 50%

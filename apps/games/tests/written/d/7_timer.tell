@@ -1,0 +1,39 @@
+-- a 60 second countdown: start/pause button and reset button
+time_left = 60
+running = no
+
+start_button
+  shape = square
+  color = green
+  size = 80
+  x = 200
+  y = 500
+  text = "start"
+  when clicked
+    running = not running
+    if running is yes
+      text = "pause"
+    else
+      text = "start"
+
+reset_button
+  shape = square
+  color = red
+  size = 80
+  x = 600
+  y = 500
+  text = "reset"
+  when clicked
+    time_left = 60
+    running = no
+    start_button.text = "start"
+
+every 1s
+  if running is yes
+    if time_left > 0
+      time_left -= 1
+    if time_left is 0
+      running = no
+      start_button.text = "start"
+
+show "{time_left} s left"

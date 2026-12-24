@@ -1,0 +1,25 @@
+**The drops stand still for 2 seconds, counted from the first press.** The second press doesn't make it longer. I worked this out from the program and Tell's rules; I couldn't run it here.
+
+## What the program does
+
+Blue drops fall from the top of the window, turn red halfway down and disappear at the bottom. Space freezes them for a moment. There is no score and nothing to catch, so it only runs until you close it.
+
+1. **At the start** the window has no drops, only the text "gravity 1" at the top left. Gravity is how fast things fall: 1 is normal, 0 means they don't move. The text always shows the current number.
+2. **Every 3 seconds** a new drop appears, the first one after 3 seconds. It is a blue circle at the top edge, at a random place from left to right.
+3. **Each drop falls** at a steady speed and takes a little over 3 seconds to cross the window. Then it is taken away.
+4. **Just past the middle**, after a bit less than 2 seconds, the drop turns red and stays red.
+5. **When you press space**, gravity becomes 0 and all drops stop where they are. After 2 seconds it becomes 1 again and they fall on. New drops still come during the freeze, but they wait at the top edge.
+
+## Pressing space twice
+
+Each press starts its own 2-second wait, and the second press doesn't cancel the first one's.
+
+| Time since first press | What happens |
+|---|---|
+| 0 s | First press: gravity becomes 0, and the drops stop. |
+| 1 s | Second press: gravity is set to 0 again, but it already was, so you see no change. |
+| 2 s | The first press has finished waiting: gravity becomes 1, and **the drops fall again**. |
+| 3 s | The second press has finished waiting: gravity is set to 1 again, but it already was, so you see no change. |
+
+So the second press only gets you 1 second of standing still. If you'd like each press to give a full 2 seconds, so that the drops would stand still for 3 seconds here, I can change that for you.
+

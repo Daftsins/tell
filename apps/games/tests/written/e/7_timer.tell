@@ -1,0 +1,30 @@
+left = 60
+running = no
+
+start_button
+  x = 300
+  y = 400
+  size = 100
+  color = green
+  text = "start / pause"
+  when clicked
+    if running is yes
+      running = no
+    else
+      running = yes
+
+reset_button
+  x = 500
+  y = 400
+  size = 100
+  color = gray
+  text = "reset"
+  when clicked
+    running = no
+    left = 60
+
+while running is yes and left > 0
+  wait 1s
+  left -= 1
+
+show "{left} seconds left"

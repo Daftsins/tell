@@ -1,0 +1,24 @@
+`catch` now has the word `drift`, and `apps/catch/clouds.tell` is a small program that uses it. I haven't run either of them.
+
+**The word, in `apps/catch/words.lua`**
+- **Speed:** `drift 3` moves a thing to the right as fast as `fall 3` moves it down when gravity is 1. That is 180 a second, if it stands under `while yes`. Changing `gravity` doesn't change `drift`.
+- **Coming back:** once the whole thing is past the right edge, it goes to just outside the left edge and slides in from there. This allows for circles, whose `x` is their middle and not their left edge.
+- **Values:** like `fall`, it takes a number from 0 up, so it can't go to the left.
+
+**The program, `clouds.tell`**
+- A wide white cloud crosses a blue sky with `drift 3`.
+- A round gray puff lower down goes a third as fast, with `drift 1`.
+
+**To try it**, type this in Tell's folder, the one with `run.lua`:
+
+    lua run.lua apps/catch/clouds.tell 10 --app catch
+
+The cloud starts at 100, so it should leave on the right after about 4 seconds and then come back in.
+
+**If it works**, these two commands bring the app's word list and its page up to date. I left both files alone because Tell writes them itself:
+
+    lua vocabulary.lua release catch
+    lua vocabulary.lua page catch
+
+There is no `tests.lua` in the `apps/catch` folder I have here, so `drift` has no test yet.
+

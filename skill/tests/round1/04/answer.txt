@@ -1,0 +1,33 @@
+I've written `mine.tell`. I couldn't run it, because Tell's own folder (with `run.lua`) isn't here, so I only checked it by reading it against Tell's pages.
+
+```
+connect strings rough tail
+wait 10s
+connect strings tail
+
+rough
+  part = drive
+  amount = 60%
+
+tail
+  part = echo
+  gap = 200ms
+  slide = no -- the pitch doesn't bend when gap changes
+  every 3s
+    if gap is 200ms
+      gap = 400ms
+    else
+      gap = 200ms
+```
+
+- **0 s:** The strings go through `rough` (the 60% drive), then `tail` (the echo), then to your ear. The echo comes after 200 ms.
+- **3, 6 and 9 s:** The echo time goes to 400 ms, back to 200 ms, then to 400 ms again. `slide = no` makes the echo fade over to its new place, so the pitch doesn't bend.
+- **10 s:** The second `connect` takes the place of the first, so the strings go straight into the echo.
+- **From 12 s on:** The echo time keeps changing every 3 seconds, because `every` runs on its own beside the `wait`.
+
+I left everything you didn't mention at its starting value. For example, each echo is 40% as loud as the last (`again`), and the overall `volume` is 0.5.
+
+To check it, type this in Tell's folder, with the full path to `mine.tell`. It plays the first 13 seconds, which covers the switch at 10 s:
+
+    lua run.lua /path/to/mine.tell 13 --app echoes
+

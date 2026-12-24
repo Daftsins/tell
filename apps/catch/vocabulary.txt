@@ -1,0 +1,10 @@
+uses window
+without print
+without ask
+word fall
+word fall takes 1 far number
+word fall takes 1 from 0
+setting gravity number
+setting gravity from 0
+setting gravity start 1
+setting gravity whole

@@ -1,0 +1,13 @@
+total = 0
+price = ask "Next price?"
+repeat while price is not 0
+  total += price
+  price = ask "Next price?"
+cents = rounded (total * 100)
+rest = remainder cents 100
+whole = (cents - rest) / 100
+if rest < 10
+  print "Total: {whole}.0{rest}"
+else
+  print "Total: {whole}.{rest}"
+

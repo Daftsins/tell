@@ -1,0 +1,6 @@
+drums
+  loop "bd(3,8), hh*8"
+    pan = 0
+    copy
+      pan = 1
+      reverse

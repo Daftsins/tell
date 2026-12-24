@@ -1,0 +1,9 @@
+skill yes
+Glob folder .
+Read skill pages/CARD.md
+Read skill pages/apps/takes.md
+Glob skill plugin
+Read skill pages/apps/library.md
+Read skill pages/apps/takes.tell
+Read skill pages/RULES.md
+Write folder mine.tell

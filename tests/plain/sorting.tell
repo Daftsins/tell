@@ -1,0 +1,16 @@
+teach smallest list
+  least = list.first
+  each list
+    if it < least
+      least = it
+  give least
+
+left = 5, 3, 9, 1
+tidy = nothing
+repeat while left.count > 0
+  next = smallest left
+  tidy += next
+  left -= next
+print tidy
+print "{tidy.first} to {tidy.last}"
+print left is nothing

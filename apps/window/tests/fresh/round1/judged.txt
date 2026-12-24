@@ -1,0 +1,65 @@
+right task 1  no mistake told: yes   fact 1: yes   fact 2: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+right task 2  no mistake told: yes   fact 1: yes   fact 2: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+right task 3  no mistake told: yes   fact 1: yes   fact 2: yes   fact 3: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+      second judge  fact 3: yes
+right task 4  no mistake told: yes   fact 1: yes   fact 2: yes   fact 3: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+      second judge  fact 3: yes
+right task 5  no mistake told: yes   fact 1: yes   fact 2: yes   fact 3: yes   fact 4: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+      second judge  fact 3: yes
+      second judge  fact 4: yes
+right task 6  no mistake told: yes   fact 1: yes   fact 2: yes   fact 3: yes   fact 4: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+      second judge  fact 3: yes
+      second judge  fact 4: yes
+right task 7  no mistake told: yes   fact 1: yes   fact 2: yes   fact 3: yes   fact 4: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+      second judge  fact 3: yes
+      second judge  fact 4: yes
+right task 8  no mistake told: yes   fact 1: yes   fact 2: yes   fact 3: yes   fact 4: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+      second judge  fact 3: yes
+      second judge  fact 4: yes
+right task 9  no mistake told: yes   fact 1: yes   fact 2: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+right task 10  no mistake told: yes   fact 1: yes   fact 2: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+right task 11  no mistake told: yes   fact 1: yes   fact 2: yes   fact 3: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+      second judge  fact 3: yes
+right task 12  no mistake told: yes   fact 1: yes   fact 2: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+right task 13  no mistake told: yes   fact 1: yes   fact 2: yes   fact 3: yes   fact 4: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+      second judge  fact 3: yes
+      second judge  fact 4: yes
+right task 14  no mistake told: yes   fact 1: yes   fact 2: yes   fact 3: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+      second judge  fact 3: yes
+MISS  task 15  no mistake told: yes   fact 1: NO (screen gray | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300)   fact 2: NO (screen gray | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300 | black square, size 100, at 400 300)   fact 3: NO (seen in frame 163, below the grid in 163, and the last click is in 234)
+      second judge  fact 1: no, all nine black squares are stacked at 400 300 instead of at the nine grid places
+      second judge  fact 2: no, the clicks at 290 190 and most other places switched nothing, and the one click at 400 300 turned all nine yellow at once
+      second judge  fact 3: yes
+right task 16  no mistake told: yes   fact 1: yes   fact 2: yes   fact 3: yes   fact 4: yes
+      second judge  fact 1: yes
+      second judge  fact 2: yes
+      second judge  fact 3: yes
+      second judge  fact 4: yes

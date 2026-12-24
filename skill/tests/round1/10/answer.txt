@@ -1,0 +1,36 @@
+`mine.tell` is a stopwatch with two buttons, and it doesn't go back to zero when you start it again. In your example you see **`laps: 0.3, 1.5`**.
+
+I worked this out from the program and Tell's rules; I couldn't run it here.
+
+## What you see at first
+
+- Two lines of text: `0 s` and `laps: nothing` ("nothing" is Tell's word for an empty list). Both lines update by themselves.
+- A button that says **start**.
+- A button that says **lap**. It is gray, and pressing it does nothing, because the stopwatch isn't running yet.
+
+## What the buttons do
+
+- **start** switches the stopwatch on, and the button then says **stop**. Press it again and the stopwatch halts, and the button says **start** again.
+- **While it runs**, the program waits a tenth of a second, adds 0.1 to the time, and repeats that until you stop it.
+- **lap** can be pressed only while the stopwatch runs. It adds the time on the screen to the end of the list of laps. The stopwatch just keeps going.
+
+## Your example
+
+| What you do | Time shown | Laps shown |
+|---|---|---|
+| Press **start** | `0 s`, then counting up | nothing |
+| Press **lap** at 0.3 | `0.3 s`, still counting | 0.3 |
+| Press **stop** at 1 | `1 s` | 0.3 |
+| Wait a while | stays at `1 s`, and **lap** is gray | 0.3 |
+| Press **start** again | goes on from `1 s` | 0.3 |
+| Press **lap** half a second later | `1.5 s` | 0.3, 1.5 |
+
+The second lap is 1.5 and not 0.5, because the time goes on from 1. The pause isn't counted.
+
+If you press a moment early, you may get 1.4 instead, since the time moves in steps of 0.1. What counts is the number on the screen when you press.
+
+## Good to know
+
+- Each lap is the **total time so far**, not the time since the previous lap.
+- There is no reset button. Within the program, nothing sets the time to 0 or empties the laps again, so for a fresh start you have to run it again.
+

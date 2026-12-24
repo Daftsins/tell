@@ -1,0 +1,22 @@
+-- Quiz: 3 questions, answer with key a or b
+score = 0
+round = 1
+correct = b, a, b
+questions = "2 + 3?  a) 4  b) 5", "Capital of France?  a) Paris  b) Rome", "5 x 2?  a) 7  b) 10"
+
+quiz
+  show "Question {round} of 3: {questions.(round)}"
+  when key a
+    judge a
+  when key b
+    judge b
+  teach judge pick
+    if round <= 3
+      if pick is correct.(round)
+        score += 1
+        say "Right"
+      else
+        say "Wrong"
+      round += 1
+  when round is 4
+    say "Score {score} out of 3"

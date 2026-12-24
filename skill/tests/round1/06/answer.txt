@@ -1,0 +1,25 @@
+I fixed it in `mine.tell`: the number left now goes down each time you press the button. I couldn't run it here, so I only checked it against Tell's rules.
+
+**Why it stuck at 9:** `left = 10 - take` ran only once, at the start, when `take` was 1. That stored 9 in `left`, and it didn't follow `take` after that. The `show` line does stay up to date, but it kept looking at a `left` that never changed.
+
+**The fix:** the sum now sits inside the `show` line, so it's worked out again whenever `take` changes. I removed the `left` line because nothing else used it:
+
+```
+-- ten takes, then we stop
+take = 1
+show "take {take}, {10 - take} left"
+next
+  label = "next take"
+  when pressed
+    take += 1
+```
+
+It starts at "take 1, 9 left", then goes to "take 2, 8 left", and so on down to "take 10, 0 left".
+
+Your note says "then we stop", but nothing stops the button yet. An eleventh press would show "take 11, -1 left". If you want it to turn gray at take 10, add this under `next`, level with `when pressed`:
+
+```
+  when take is 10
+    off = yes
+```
+

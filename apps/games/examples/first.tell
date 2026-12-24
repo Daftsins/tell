@@ -1,0 +1,8 @@
+cat
+  color = orange
+  while key right
+    move right 5
+  when key space
+    jump
+  when clicked
+    say "meow"

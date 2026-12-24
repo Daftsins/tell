@@ -1,0 +1,48 @@
+ 0.000  drums plays bd
+  0.02  screen: 
+ 0.952  drums plays bd
+ 1.905  drums plays bd
+ 2.857  drums plays bd
+ 3.810  drums plays bd
+ 4.762  drums plays bd
+ 5.714  drums plays bd
+ 6.667  drums plays bd
+ 7.619  drums plays bd
+ 7.619  bass plays c2
+ 7.619  drums plays hh
+ 7.857  drums plays hh
+ 8.095  drums plays hh
+ 8.095  bass plays eb2
+ 8.095  drums plays sd
+ 8.333  drums plays hh
+ 8.571  drums plays hh
+ 8.571  bass plays g2
+ 8.810  drums plays bd
+ 8.810  drums plays hh
+ 9.048  drums plays sd
+ 9.048  bass plays bb1
+ 9.048  drums plays hh
+ 9.286  drums plays hh
+ 9.524  drums plays bd
+ 9.524  bass plays c2
+ 9.524  drums plays hh
+ 9.762  drums plays hh
+10.000  drums plays hh
+10.000  bass plays eb2
+10.000  drums plays sd
+10.238  drums plays hh
+10.476  drums plays hh
+10.476  bass plays g2
+10.714  drums plays bd
+10.714  drums plays hh
+10.952  drums plays sd
+10.952  bass plays bb1
+10.952  drums plays hh
+11.190  drums plays hh
+11.429  drums plays bd
+11.429  bass plays c2
+11.429  drums plays hh
+11.667  drums plays hh
+11.905  drums plays hh
+11.905  bass plays eb2
+11.905  drums plays sd

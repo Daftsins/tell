@@ -1,0 +1,29 @@
+The quiz is written in `mine.tell`. I couldn't run it here, so I only checked it line by line against Tell's pages.
+
+```
+-- five sums by chance, each with two numbers from 2 to 9
+repeat 5
+  a = random 2 9
+  b = random 2 9
+  given = ask "What is {a} times {b}?"
+  correct = right given (a * b)
+  wait 1pause
+
+results
+if points is 5
+  print "Perfect!"
+```
+
+- **Feedback:** `right` compares the answer with `a * b` and prints `Right!`, or for example `No, it's 21.`. It also adds a point if the answer was right.
+- **`correct`:** `right` gives a yes or no, and a value like that can't stand alone on a line. The program keeps it in `correct` and doesn't use it again.
+- **Pause:** there is one after every answer, including the fifth, so the results come one pause after the last answer.
+- **End:** `results` prints a line like `4 of 5`. `Perfect!` follows only if all five were right.
+
+The same sum can come up twice, because each one is picked by chance on its own.
+
+To try it, type this in Tell's folder, with the full path to `mine.tell`. The answers in quotes are just examples:
+
+    lua run.lua /path/to/mine.tell 30 --app quiz --answers "12|20|21|36|49"
+
+The sums change each time, so most of those answers will be marked wrong.
+

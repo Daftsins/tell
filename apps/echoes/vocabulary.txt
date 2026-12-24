@@ -1,0 +1,33 @@
+uses library
+word connect
+word connect takes 1 parts source thing
+word connect takes 1 many
+value drive part
+value echo part
+value filter part
+value strings source
+setting again number
+setting again from 0
+setting again to 0.9
+setting again start 0.4
+setting amount number
+setting amount from 0
+setting amount to 1
+setting amount follows part
+setting cutoff number
+setting cutoff from 20
+setting cutoff to 20000
+setting cutoff start 800
+setting gap time
+setting gap from 0.001s
+setting gap to 2s
+setting gap start 0.3s
+setting part part
+setting part start nothing
+setting slide yes or no
+setting slide start yes
+setting volume number
+setting volume from 0
+setting volume to 1
+setting volume start 0.5
+setting volume whole

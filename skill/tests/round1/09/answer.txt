@@ -1,0 +1,29 @@
+`mine.tell` is a small French vocabulary trainer. It shows you French words, you type the English, and it keeps asking the ones you got wrong until you've had each one right once.
+
+**What happens when you run it**
+
+1. It makes three cards, each with a French side and an English side: la maison / house, le chien / dog, la pomme / apple.
+2. It starts a round and goes through the cards in that order. It shows the French word and waits for you to type an answer.
+3. If the answer is wrong, the card goes on a pile called `missed`. Capitals and spaces before or after your answer don't matter, so "Dog" counts as "dog".
+4. After the last card of the round, the missed pile becomes the new set of cards, and there is a short pause.
+5. If any cards are left, a new round starts with only those. If none are left, it writes how many rounds you needed and ends.
+
+It doesn't tell you whether an answer was right or show you the correct one. You only notice a mistake because the word comes back.
+
+**If you type "cat" for the dog the first time**
+
+| Round | Question | You type | Result |
+|---|---|---|---|
+| 1 | la maison | house | right |
+| 1 | le chien | cat | wrong, goes on the missed pile |
+| 1 | la pomme | apple | right |
+| 2 | le chien | dog | right, no cards left |
+
+You get **4 questions**, and the last line is:
+
+    Done in 2 rounds
+
+With no mistakes at all it would be 3 questions, and the last line would say "Done in 1 rounds". The program always writes "rounds", even for one.
+
+I worked this out by reading the program and Tell's rules; I haven't run it.
+

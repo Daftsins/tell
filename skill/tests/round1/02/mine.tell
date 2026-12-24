@@ -1,0 +1,17 @@
+-- a timer for a break of a minute and a half
+line = "break 1:30"
+show "{line}"
+
+start
+  label = "start the break"
+  when pressed
+    off = yes
+    left = 90
+    repeat 90
+      minutes = rounded (left / 60) down
+      seconds = filled (remainder left 60) 2
+      line = "break {minutes}:{seconds}"
+      wait 1s
+      left -= 1
+    line = "back to work"
+    off = no

@@ -1,0 +1,8 @@
+grid = nothing
+repeat 3
+  row = nothing
+  repeat 3
+    row += 0
+  grid += (row)
+grid.2.3 = 7
+show "{grid.2.3} {grid.1.3} {grid.count}"

@@ -1,0 +1,39 @@
+-- the tests on Luau, in the folder bundle.lua makes:  luau luau.lua -a main|long|longest|slips [apps/NAME]
+-- The Luau inside apps can't load text, so every program was built ahead of time and comes in with `require`.
+local part, rest = ...
+local index = require("./index")
+local H, files, programs, paths = { out = print }, {}, {}, {}
+for i, f in ipairs(index.files) do files[f[1]], paths[i] = f[2], f[1] end
+for _, p in ipairs(index.programs) do programs[p.app .. "\0" .. p.source] = p end
+
+function H.source(path) return files[path] or error("There is no file " .. path .. " in the bundle", 0) end
+function H.expected(path) return files[path] end
+function H.file(path) return require("./lua/" .. path:gsub("/", "_")) end
+H.files = H.file("tests/listed")(paths)
+local function known(app, source) return programs[app .. "\0" .. source] or error("bundle.lua didn't build this program:\n" .. source, 0) end
+function H.make(T, source)
+  local p = known(T.vocabulary.apps[#T.vocabulary.apps], source)
+  if not p.built then return nil, p.line, p.text end
+  local program = require("./" .. p.built)
+  program.words, program.outside = p.words, p.outside
+  return program
+end
+function H.program(app, source) return require("./" .. known(app, source).built) end
+H.from_file = H.program                                              -- here they all come from files
+
+local only = rest and rest:match("^apps/([^/]+)/?$")
+if part ~= "main" and part ~= "long" and part ~= "longest" and part ~= "slips" or rest and not only then error("Say what to run: main, long, longest or slips", 0) end
+H.file("tests/harness")(H)
+local fine = H.run(part, only)
+if part == "main" then                                               -- the compiler makes the same here, letter by letter
+  local n = 0
+  for _, p in ipairs(index.programs) do if not only or p.app == only then
+    local lua, line, text = H.compiler.compile(p.source, H.vocabulary(p.app))
+    local same
+    if p.built then same = lua ~= nil and lua == p.lua else same = lua == nil and line == p.line and text == p.text end
+    if same then n = n + 1 else fine = false; print(("FAIL %s  Luau turns it into something else%s"):format(p.name, text and (": line %d: %s"):format(line, text) or "")) end
+  end end
+  if n == 0 then fine = false; print("FAIL texts  nothing was compared") end
+  print(("texts: %d programs become the same Lua on Luau"):format(n))
+end
+if not fine then error("something failed", 0) end

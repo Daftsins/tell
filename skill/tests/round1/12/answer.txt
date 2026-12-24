@@ -1,0 +1,47 @@
+When you run it, you hear a string sound in two ways at once: plain, and through an effect that gets brighter and has an echo. After three seconds, one line turns the echo's repeats up from 20% to 80%, which is why it rings so much longer. I worked this out from the program and Tell's documentation; I haven't run or heard it.
+
+## What the parts are
+
+- **`connect strings`** sends the string sound straight to your ear.
+- **`connect strings bright tail`** also sends it through `bright`, then `tail`, then to your ear. The two versions sound together.
+- **`bright`** is a filter, which works like a tone knob. `cutoff` says how bright the sound may be: almost nothing higher than that number (in Hz) is heard.
+- **`tail`** is the echo. `gap = 500ms` means the echo comes half a second after the sound. `again = 20%` means each echo is 20% as loud as the one before.
+
+`bright` and `tail` are just names your friend chose. The lines moved in below each name describe that part.
+
+## What happens, second by second
+
+| Time | Filter (`cutoff`) | Echo (`again`) |
+|---|---|---|
+| start | 400, dull | 20% |
+| 1 s | 800, brighter | 20% |
+| 2 s | 1600, brighter still | 20% |
+| 3 s | 3200, brightest | **80%** |
+
+`repeat while cutoff < 3000` means "keep doing this as long as the cutoff is below 3000". Each round waits one second, then doubles the cutoff (`*= 2`). At 3200 the test is no longer true, so the repeating stops.
+
+Nothing changes after that: the filter stays at 3200 and the echo at 80%.
+
+## Why the echo suddenly rings longer
+
+The cause is this line, inside `bright`:
+
+```
+tail.again = 80%
+```
+
+It means "set `again` of `tail` to 80%". It stands below the `repeat while`, so it has to wait until the repeating is over, which takes three seconds.
+
+Here is how loud the echoes of one sound are, counting the first echo as 100%:
+
+- **At 20%:** 100, 20, 4, 0.8... It is almost gone 1.5 seconds after the first echo.
+- **At 80%:** 100, 80, 64, 51, 41... It takes about 10 seconds to get that quiet.
+
+The echoes don't come any faster or slower, as the gap stays at half a second. Each one just loses much less loudness, so many more can be heard, and they pile up on each other.
+
+## If you want to play with it
+
+- **Shorter ring at the end:** change `80%` to, say, `50%`.
+- **No jump at all:** put `- ` in front of `tail.again`, keeping the two spaces before it. That turns the line off, and the echo stays at 20%.
+- **Later jump:** change `wait 1s` to `wait 2s`. The brightening then takes six seconds, and the long echo comes after that.
+

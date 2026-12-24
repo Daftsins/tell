@@ -1,0 +1,25 @@
+numbers = nothing
+n = 3
+repeat 50
+  numbers += n
+  n += 3
+
+teach search target
+  low = 1
+  high = numbers.count
+  found = 0
+  repeat while low <= high and found is 0
+    middle = rounded ((low + high) / 2)
+    value = numbers.(middle)
+    if value is target
+      found = middle
+    else if value < target
+      low = middle + 1
+    else
+      high = middle - 1
+  give found
+
+first_place = search 42
+second_place = search 43
+show "42 is at {first_place}"
+show "43 is at {second_place}"

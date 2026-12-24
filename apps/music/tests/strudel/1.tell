@@ -1,0 +1,4 @@
+drums
+  loop "bd sd [~ bd] sd"
+    every 4bars
+      fast 2

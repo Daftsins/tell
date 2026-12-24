@@ -1,0 +1,11 @@
+  0.00  asks: Name 1?
+  0.02  screen: 
+  0.53  asks: Name 2?
+  1.05  asks: Name 3?
+  1.58  asks: Name 4?
+  2.12  asks: Name 5?
+  2.65  1. Ann
+  2.65  2. Eva
+  2.65  3. Sue
+  2.65  4. Tim
+  2.65  5. Tom

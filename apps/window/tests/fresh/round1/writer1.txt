@@ -1,0 +1,178 @@
+=== 1
+name = ask "What is your name?"
+town = ask "What town do you live in?"
+print "Hello {name} from {town}!"
+
+=== 2
+vowels = "a", "e", "i", "o", "u", "A", "E", "I", "O", "U"
+found = 0
+answer = ask "Type a sentence:"
+sentence = "{answer}"
+each sentence.letters
+  if vowels has it
+    found += 1
+print "Vowels: {found}"
+
+=== 3
+total = 0
+price = ask "Next price?"
+repeat while price is not 0
+  total += price
+  price = ask "Next price?"
+cents = rounded (total * 100)
+rest = remainder cents 100
+whole = (cents - rest) / 100
+if rest < 10
+  print "Total: {whole}.0{rest}"
+else
+  print "Total: {whole}.{rest}"
+
+=== 4
+digits = "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"
+answer = ask "Password?"
+password = "{answer}"
+found = no
+each password.letters
+  if digits has it
+    found = yes
+if password.count < 8
+  print "Too short"
+else if not found
+  print "Add a digit"
+else
+  print "Good password"
+
+=== 5
+message = ""
+show "{message}"
+player
+  color = blue
+  size = 40
+  x = 400
+  y = 300
+  while key right and x < 780
+    move right 5
+  while key left and x > 20
+    move left 5
+  while key up and y > 20
+    move up 5
+  while key down and y < 580
+    move down 5
+  when x >= 780
+    message = "You made it!"
+
+=== 6
+message = ""
+show "{message}"
+player
+  color = blue
+  size = 30
+  x = 400
+  y = 580
+  when key up
+    if y > 20
+      move up 40
+  when touches high or touches middle or touches low
+    x = 400
+    y = 580
+  when y <= 20
+    message = "Safe!"
+high
+  color = red
+  size = 30
+  y = 140
+  repeat
+    x = -20
+    move right 840 3s
+middle
+  color = red
+  size = 30
+  y = 300
+  repeat
+    x = -20
+    move right 840 4s
+low
+  color = red
+  size = 30
+  y = 460
+  repeat
+    x = -20
+    move right 840 5s
+
+=== 7
+background = red
+message = "Wait..."
+green_on = no
+measured = no
+taken = 0
+show "{message}"
+-- a hidden thing that moves 1 per millisecond, used as a stopwatch
+clock
+  hidden = yes
+  x = 0
+  teach go
+    x = 0
+    move right 3600000 3600s
+when key space
+  if not green_on
+    message = "Too early!"
+  else if not measured
+    taken = rounded clock.x
+    measured = yes
+    message = "{taken} ms"
+delay = 1ms * (random 2000 5000)
+wait delay
+background = green
+message = ""
+green_on = yes
+tell clock go
+
+=== 8
+prize = random 1 3
+message = ""
+show "{message}"
+when key r
+  prize = random 1 3
+  message = ""
+boxa
+  size = 100
+  color = gray
+  x = 200
+  y = 300
+  when clicked
+    if prize is 1
+      color = green
+      message = "Found it!"
+    else
+      color = red
+      message = "Empty"
+  when key r
+    color = gray
+boxb
+  size = 100
+  color = gray
+  x = 400
+  y = 300
+  when clicked
+    if prize is 2
+      color = green
+      message = "Found it!"
+    else
+      color = red
+      message = "Empty"
+  when key r
+    color = gray
+boxc
+  size = 100
+  color = gray
+  x = 600
+  y = 300
+  when clicked
+    if prize is 3
+      color = green
+      message = "Found it!"
+    else
+      color = red
+      message = "Empty"
+  when key r
+    color = gray

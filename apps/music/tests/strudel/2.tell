@@ -1,0 +1,4 @@
+bass
+  voice = saw
+  loop "c2 eb2 g2 bb1"
+    filter = wave 300 2000 8bars

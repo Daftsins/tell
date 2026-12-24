@@ -1,0 +1,28 @@
+dodged = 0
+over = no
+show "dodged {dodged}"
+
+player
+  color = blue
+  x = 380
+  y = 540
+  while key left and x > 0
+    move left 5
+  while key right and x < 760
+    move right 5
+  when touches stone
+    over = yes
+    text = "hit"
+
+while not over
+  make stone
+  wait 1s
+
+stone
+  color = red
+  x = random 0 760
+  y = -40
+  while yes
+    fall 5
+  when y > 600 and not over
+    dodged += 1

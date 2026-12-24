@@ -1,0 +1,14 @@
+repeat 3
+  print "hip"
+- print "this line is turned off"
+- repeat 5
+  print "and this one with it"
+
+n = 1
+repeat while n < 100
+  n = n * 2
+print n
+
+repeat
+  print "tick"
+  wait 250ms

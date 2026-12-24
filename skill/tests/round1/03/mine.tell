@@ -1,0 +1,39 @@
+-- dodge the red stones with the left and right arrow keys
+dodged = 0
+over = no
+show "dodged {dodged}"
+
+every 1s
+  if not over
+    make stone
+
+player
+  color = blue
+  x = 380
+  y = 540
+  while key left and x > 0
+    move left 10
+  while key right and x < 760
+    move right 10
+
+stone
+  color = red
+  x = random 0 760
+  y = -40
+  while yes
+    fall 5
+  when touches player
+    over = yes
+  when y > 600
+    if not over
+      dodged += 1
+
+sign
+  hidden = yes
+  width = 200
+  x = 300
+  y = 260
+  color = black
+  text = "hit"
+  when over
+    hidden = no

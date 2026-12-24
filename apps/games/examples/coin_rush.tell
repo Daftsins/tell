@@ -1,0 +1,49 @@
+score = 0
+lives = 3
+show "score {score}   lives {lives}"
+
+every 2s
+  make coin anywhere
+
+when score is 20
+  say "You win!"
+  wait 3s
+  restart
+
+when lives is 0
+  say "Game over"
+  wait 3s
+  restart
+
+player
+  color = blue
+  while key left
+    move left 5
+  while key right
+    move right 5
+  while key up
+    move up 5
+  while key down
+    move down 5
+
+coin
+  color = yellow
+  shape = circle
+  size = 24
+  when touches player
+    score += 1
+    sound "coin"
+    remove
+
+enemy
+  color = red
+  x = 100
+  y = 100
+  while sees player
+    move player 2
+  while not sees player
+    move right 200 2s
+    move left 200 2s
+  when touches player
+    lives -= 1
+    sound "ouch"

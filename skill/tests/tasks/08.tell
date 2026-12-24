@@ -1,0 +1,9 @@
+-- comes in softly in ten seconds
+volume = 0
+repeat 20
+  volume += 5%
+  wait 500ms
+connect strings tail
+tail
+  part = echo
+  gap = 250ms

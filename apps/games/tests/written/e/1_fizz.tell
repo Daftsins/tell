@@ -1,0 +1,13 @@
+numbers = nothing
+n = 1
+repeat 30
+  if (remainder n 15) is 0
+    numbers += "fizzbuzz"
+  else if (remainder n 3) is 0
+    numbers += "fizz"
+  else if (remainder n 5) is 0
+    numbers += "buzz"
+  else
+    numbers += n
+  n += 1
+show "{numbers}"

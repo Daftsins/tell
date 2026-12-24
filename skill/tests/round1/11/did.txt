@@ -1,0 +1,7 @@
+skill yes
+Glob folder .
+Read folder mine.tell
+Read skill pages/CARD.md
+Read skill pages/apps/catch.md
+Read skill pages/WINDOW.md
+Read skill pages/RULES.md

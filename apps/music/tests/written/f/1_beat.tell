@@ -1,0 +1,12 @@
+tempo = 120
+
+kick
+  loop "bd*4"
+
+clap
+  loop "~ cp ~ cp"
+
+hats
+  loop "hh*8"
+    every 4bars
+      fast 2

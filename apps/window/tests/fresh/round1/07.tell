@@ -1,0 +1,27 @@
+background = red
+message = "Wait..."
+green_on = no
+measured = no
+taken = 0
+show "{message}"
+-- a hidden thing that moves 1 per millisecond, used as a stopwatch
+clock
+  hidden = yes
+  x = 0
+  teach go
+    x = 0
+    move right 3600000 3600s
+when key space
+  if not green_on
+    message = "Too early!"
+  else if not measured
+    taken = rounded clock.x
+    measured = yes
+    message = "{taken} ms"
+delay = 1ms * (random 2000 5000)
+wait delay
+background = green
+message = ""
+green_on = yes
+tell clock go
+

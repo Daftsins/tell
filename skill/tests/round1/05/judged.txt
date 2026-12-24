@@ -1,0 +1,2 @@
+fact 5: yes "The lines under `else` run only when the answer is wrong, so each mistake now starts the count again."
+

@@ -1,0 +1,10 @@
+year = ask "Which year?"
+by4 = remainder year 4
+by100 = remainder year 100
+by400 = remainder year 400
+if by400 is 0
+  print "leap year"
+else if by4 is 0 and by100 is not 0
+  print "leap year"
+else
+  print "not a leap year"

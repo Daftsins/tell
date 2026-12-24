@@ -1,0 +1,12 @@
+connect strings wah tail
+
+wah
+  part = filter
+  cutoff = 800
+  every 2s
+    cutoff = random 300 3000
+
+tail
+  part = echo
+  gap = 300ms
+  again = 40%

@@ -1,0 +1,18 @@
+connect strings rough tail
+
+rough
+  part = drive
+  amount = 60%
+
+tail
+  part = echo
+  gap = 200ms
+  slide = no
+  repeat
+    wait 3s
+    gap = 400ms
+    wait 3s
+    gap = 200ms
+
+wait 10s
+connect strings tail

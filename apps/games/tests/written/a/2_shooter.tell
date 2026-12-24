@@ -1,0 +1,51 @@
+score = 0
+
+player
+  shape = triangle
+  color = blue
+  size = 40
+  x = 400
+  y = 550
+  while key left
+    move left 6 16ms
+    if x < 30
+      x = 30
+  while key right
+    move right 6 16ms
+    if x > 770
+      x = 770
+  when key space
+    make bullet
+
+bullet
+  shape = square
+  color = yellow
+  size = 8
+  x = player.x
+  y = 530
+  every 16ms
+    y -= 10
+    if y < 0
+      remove
+  when touches enemy
+    score += 10
+    remove it
+    remove
+
+every 1.5s
+  make enemy
+
+enemy
+  shape = square
+  color = red
+  size = 30
+  x = random 20 780
+  y = 0
+  every 16ms
+    y += 3
+    if y > 600
+      remove
+  when touches player
+    say "Game over"
+    wait 1s
+    restart

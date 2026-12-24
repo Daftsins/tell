@@ -1,0 +1,69 @@
+sign
+  size = 200
+  abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  alphabet = abc.letters
+  score = 0
+  over = no
+  text = random alphabet
+  teach typed k
+    if not over and text is k
+      score += 1
+      fresh = random alphabet
+      repeat while fresh is k
+        fresh = random alphabet
+      text = fresh
+  when key a
+    typed "A"
+  when key b
+    typed "B"
+  when key c
+    typed "C"
+  when key d
+    typed "D"
+  when key e
+    typed "E"
+  when key f
+    typed "F"
+  when key g
+    typed "G"
+  when key h
+    typed "H"
+  when key i
+    typed "I"
+  when key j
+    typed "J"
+  when key k
+    typed "K"
+  when key l
+    typed "L"
+  when key m
+    typed "M"
+  when key n
+    typed "N"
+  when key o
+    typed "O"
+  when key p
+    typed "P"
+  when key q
+    typed "Q"
+  when key r
+    typed "R"
+  when key s
+    typed "S"
+  when key t
+    typed "T"
+  when key u
+    typed "U"
+  when key v
+    typed "V"
+  when key w
+    typed "W"
+  when key x
+    typed "X"
+  when key y
+    typed "Y"
+  when key z
+    typed "Z"
+  wait 20s
+  over = yes
+  text = "Time is up. Score: {score}"

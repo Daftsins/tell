@@ -1,0 +1,278 @@
+word angle
+word angle takes 1 further number
+word angle takes 2 lower number
+word angle gives number
+word append
+word append takes 1 name file
+word append takes 2 what any
+word ask
+word ask takes 1 question shown
+word ask gives text number
+word ask takes_time
+word biggest
+word biggest takes 1 list list named
+word biggest gives number text time nothing
+word bitand
+word bitand takes 1 one number
+word bitand takes 1 from 0
+word bitand takes 1 to 9007199254740992
+word bitand takes 1 whole
+word bitand takes 2 other number
+word bitand takes 2 from 0
+word bitand takes 2 to 9007199254740992
+word bitand takes 2 whole
+word bitand gives number
+word bitor
+word bitor takes 1 one number
+word bitor takes 1 from 0
+word bitor takes 1 to 9007199254740992
+word bitor takes 1 whole
+word bitor takes 2 other number
+word bitor takes 2 from 0
+word bitor takes 2 to 9007199254740992
+word bitor takes 2 whole
+word bitor gives number
+word bitxor
+word bitxor takes 1 one number
+word bitxor takes 1 from 0
+word bitxor takes 1 to 9007199254740992
+word bitxor takes 1 whole
+word bitxor takes 2 other number
+word bitxor takes 2 from 0
+word bitxor takes 2 to 9007199254740992
+word bitxor takes 2 whole
+word bitxor gives number
+word bytes
+word bytes takes 1 text text
+word bytes gives list
+word clock
+word clock gives any
+word clock part day number
+word clock part hour number
+word clock part minute number
+word clock part month number
+word clock part passed number
+word clock part second number
+word clock part weekday text
+word clock part year number
+word clock changes always
+word code
+word code takes 1 letter text
+word code gives number
+word cos
+word cos takes 1 angle number
+word cos gives number
+word date
+word date takes 1 day text
+word date takes 1 maybe
+word date takes 2 later number
+word date takes 2 start 0
+word date takes 2 whole
+word date any_order
+word date gives text
+word date changes between
+word days
+word days takes 1 day text
+word days takes 2 to text
+word days takes 2 maybe
+word days gives number
+word days changes between
+word delete
+word delete takes 1 name file
+word deltatime
+word deltatime gives number
+word dt
+word dt gives number
+word fail
+word fail takes 1 why shown
+word fail gives never
+word filled
+word filled takes 1 what number text
+word filled takes 2 length number
+word filled takes 2 from 0
+word filled takes 2 to 10000000
+word filled takes 2 whole
+word filled gives text
+word frombase
+word frombase takes 1 text text
+word frombase takes 2 base number
+word frombase takes 2 from 2
+word frombase takes 2 to 36
+word frombase takes 2 whole
+word frombase gives number
+word frombytes
+word frombytes takes 1 list list named
+word frombytes takes 1 from 0
+word frombytes takes 1 to 255
+word frombytes takes 1 of number
+word frombytes takes 1 whole
+word frombytes gives text
+word inserted
+word inserted takes 1 list list named
+word inserted takes 2 place number
+word inserted takes 2 whole
+word inserted takes 3 what any
+word inserted gives list
+word joined
+word joined takes 1 list list named
+word joined takes 2 between text
+word joined takes 2 start ""
+word joined gives text
+word letter
+word letter takes 1 number number
+word letter takes 1 from 1
+word letter takes 1 to 1114111
+word letter takes 1 whole
+word letter gives text
+word load
+word load takes 1 name file
+word load takes 2 first any
+word load takes 2 maybe
+word load gives any
+word load changes between
+word log
+word log takes 1 number number
+word log takes 2 base number
+word log gives number
+word lower
+word lower takes 1 text text
+word lower gives text
+word matches
+word matches takes 1 text text
+word matches takes 2 pattern text
+word matches gives list
+word numbers
+word numbers takes 1 from number
+word numbers takes 2 to number
+word numbers gives list
+word piece
+word piece takes 1 of text list
+word piece takes 2 from number
+word piece takes 2 whole
+word piece takes 3 to number
+word piece takes 3 start -1
+word piece takes 3 whole
+word piece gives text list
+word position
+word position takes 1 in text list
+word position takes 2 what any
+word position gives number nothing
+word positive
+word positive takes 1 number number
+word positive gives number
+word print
+word print takes 1 values shown
+word print takes 1 many
+word random
+word random takes 1 from number list
+word random takes 2 to number
+word random takes 2 maybe
+word random gives any
+word random changes between
+word read
+word read takes 1 name file
+word read gives text nothing
+word read changes between
+word remainder
+word remainder takes 1 number number
+word remainder takes 2 by number
+word remainder gives number
+word removed
+word removed takes 1 list list named
+word removed takes 2 place number
+word removed takes 2 whole
+word removed gives list named
+word rename
+word rename takes 1 name file
+word rename takes 2 new file
+word repeated
+word repeated takes 1 text text
+word repeated takes 2 times number
+word repeated takes 2 from 0
+word repeated takes 2 whole
+word repeated gives text
+word replaced
+word replaced takes 1 text text
+word replaced takes 2 old text
+word replaced takes 3 new text
+word replaced gives text
+word reversed
+word reversed takes 1 list list named
+word reversed gives list named
+word root
+word root takes 1 number number
+word root gives number
+word rounded
+word rounded takes 1 number number
+word rounded takes 2 digits number
+word rounded takes 2 from 0
+word rounded takes 2 to 9
+word rounded takes 2 start 0
+word rounded takes 2 whole
+word rounded takes 3 way name
+word rounded takes 3 choice down
+word rounded takes 3 choice up
+word rounded takes 3 maybe
+word rounded any_order
+word rounded gives number
+word run
+word run takes 1 word taught word
+word run takes 2 values any
+word run takes 2 maybe
+word run takes 2 many
+word run takes_time
+word save
+word save takes 1 name file
+word save takes 2 what any
+word shifted
+word shifted takes 1 number number
+word shifted takes 1 from 0
+word shifted takes 1 to 9007199254740992
+word shifted takes 1 whole
+word shifted takes 2 places number
+word shifted takes 2 whole
+word shifted gives number
+word shuffled
+word shuffled takes 1 list list named
+word shuffled gives list named
+word sin
+word sin takes 1 angle number
+word sin gives number
+word smallest
+word smallest takes 1 list list named
+word smallest gives number text time nothing
+word sorted
+word sorted takes 1 list list named
+word sorted takes 2 by text number
+word sorted takes 2 maybe
+word sorted gives list named
+word split
+word split takes 1 text text
+word split takes 2 by text
+word split gives list
+word sum
+word sum takes 1 list list named
+word sum takes 1 of number
+word sum gives number
+word tan
+word tan takes 1 angle number
+word tan gives number
+word tobase
+word tobase takes 1 number number
+word tobase takes 1 from 0
+word tobase takes 1 to 9007199254740992
+word tobase takes 1 whole
+word tobase takes 2 base number
+word tobase takes 2 from 2
+word tobase takes 2 to 36
+word tobase takes 2 whole
+word tobase gives text
+word trimmed
+word trimmed takes 1 text text
+word trimmed gives text
+word upper
+word upper takes 1 text text
+word upper gives text
+word write
+word write takes 1 name file
+word write takes 2 what any

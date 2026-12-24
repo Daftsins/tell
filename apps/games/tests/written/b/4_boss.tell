@@ -1,0 +1,51 @@
+-- Boss: 10 health, clicks hurt it, chases the player at 5 or below
+boss
+  shape = square
+  size = 3
+  color = purple
+  x = 400
+  y = 200
+  health = 10
+  dx = 2
+  when clicked
+    health -= 1
+  when x < 100
+    dx = 0 - dx
+  when x > 700
+    dx = 0 - dx
+  when health <= 5
+    color = red
+  when health is 0
+    repeat 8
+      make spark
+    remove
+  every 16ms
+    if health > 5
+      x += dx
+    else
+      move player 3
+
+spark
+  shape = circle
+  size = 0.5
+  color = orange
+  x = boss.x
+  y = boss.y
+  dx = random -4 4
+  dy = random -4 4
+  every 16ms
+    x += dx
+    y += dy
+  every 1s
+    remove
+
+player
+  shape = triangle
+  size = 1.5
+  color = green
+  x = 400
+  y = 520
+  while key left
+    move left 6
+  while key right
+    move right 6

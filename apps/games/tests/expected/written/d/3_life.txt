@@ -1,0 +1,2 @@
+  0.02  screen: 0 cells alive
+  0.50  screen: 5 cells alive

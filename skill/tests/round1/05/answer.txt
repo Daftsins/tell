@@ -1,0 +1,26 @@
+A wrong answer never set `row` back to 0. It just didn't add anything, so your quiz counted three right answers in total, not three in a row.
+
+In your game it went like this:
+
+| Question | Answer | `row` before | `row` now |
+|---|---|---|---|
+| 2 + 2 | right | 1 | 1 |
+| 3 + 4 | **wrong** | **stays 1** | **back to 0** |
+| 5 + 4 | right | 2 | 1 |
+| 6 + 5 | right | 3, so a star | 2, no star |
+
+I added two lines to `mine.tell`, the `else` and the line under it:
+
+```
+  if right given c.2
+    row += 1
+  else
+    row = 0
+```
+
+The lines under `else` run only when the answer is wrong, so each mistake now starts the count again. The rest of your program is unchanged.
+
+With four questions, you now get a star only if you answer 1, 2 and 3 right, or 2, 3 and 4. All four right still gives one star, because `row` goes back to 0 after a star.
+
+I couldn't run Tell here, so I only followed the program through by hand. To check it yourself, play it once with the second answer wrong (no star) and once with all of them right (one star).
+

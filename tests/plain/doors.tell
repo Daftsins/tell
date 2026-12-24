@@ -1,0 +1,25 @@
+last = nothing
+door
+  shut = yes
+  teach knock
+    print "who is there?"
+    wait 500ms
+    tell guest answer
+  teach sleep
+    print "the door sleeps"
+
+guest
+  teach answer
+    print "a friend"
+    last = me
+    door.shut = no
+  teach sleep
+    print "the guest sleeps"
+  when not door.shut
+    print "thank you"
+
+tell door knock
+wait 1s
+tell everyone sleep
+wait 100ms
+print "the last one was the {last}"

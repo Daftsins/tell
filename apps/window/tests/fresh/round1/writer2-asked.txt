@@ -1,0 +1,98 @@
+# Tell on one card
+One line does one thing, from top to bottom. Lines moved in by two spaces belong to the line above. `--` starts a note. Capitals don't matter in names: `Score` is `score`. The words that do things come from the app you are in and are on the app's own page.
+## 1 · Do
+- A word, then its values, with spaces between: `wait 2s`. What takes time ends before the next line.
+- `-` in front of a line turns it off, with everything under it. Take it away and the line is back.
+## 2 · Remember
+    score = 0
+    score += 1
+    bag = "key", "map"
+    bag += "rope"
+- `+=` `-=` `*=` `/=` change a value. On a list `+=` adds one and `-=` takes one out.
+- `bag.count` `bag.first` `bag.last` `bag.2` `bag.(n)`. `nothing` is an empty list or no value.
+- A list given to a name is copied: after `mine = bag`, a change to `mine` leaves `bag` as it was.
+## 3 · React
+- `if score > 5` looks now, once. After it may come `else if` and `else`.
+- `when score is 5` does its lines each time that becomes true, also if it is true at the start.
+- Every time counts: a `when` starts again even if the lines of the last time aren't finished.
+- `while score < 5` does its lines over and over as long as that is so. When it ends, its lines stop at once, and nothing they did is undone.
+- An `if` at the left edge or straight inside a thing looks only once, at the start. For anything that happens later, write `when` or `while`.
+- Tests: `is` `is not` `<` `>` `<=` `>=`, `bag has "key"`, `ready` for a yes or no. Join them with `and`, `or`, `not`. In a test `a = b` is written `a is b`.
+## 4 · Again
+- `repeat 4`, `repeat` (forever), `repeat while n > 1` (a fast calculation), `every 2s`.
+- `each bag` does its lines for each one in the list, and `it` is that one. `each bag item` calls it `item`.
+## 5 · Teach
+    teach add a b
+      give a + b
+    total = add 2 3
+- Now `add` is a word like any other. `a` and `b` are the values it gets, and `give` hands one back.
+## Things
+    door
+      open = no
+      teach unlock
+        open = yes
+        wait 3s
+        open = no
+    tell door unlock
+- A name alone at the left edge, with lines under it, is a thing. Its lines run once, when it begins.
+- `tell door unlock`: the door does it. `tell everyone unlock`: all who know that word do.
+- Inside a thing its own value comes first, then the one at the left edge. Others write `door.open`.
+- `when`, `while`, `every` and `teach` stand at the left edge or straight inside a thing, side by side. Only `while` may also go inside other lines.
+## Values
+- `3` `2s` `500ms` `50%` `yes` `no` `"a text with {score} in it"`. Every text needs quotes.
+- Maths: `+` `-` `*` `/`. Brackets group: `(a + b) * 2`, and a word with its values among others: `add (add 1 2) 3`.
+- A text has `name.count` `name.letters` `name.words` `name.lines`, and `name.number` if it is one.
+
+# The window's words
+The screen is 800 wide and 600 high. `x` goes to the right and `y` goes down: 0 is at the top left. How lines work is on the card.
+## Say something
+- `print "hello" 5` writes a line below the screen, and it stays. `say "hello"` stands by the thing and goes away after 2 seconds.
+- `show "score {score}"` stands at the top left and stays up to date. Write it once.
+## Ask
+- `answer = ask "2 + 2?"` waits for what is typed. A number comes as a number, so `if answer is 4`, no quotes. Anything else is a text: `if answer is "yes"`.
+## Numbers
+- `random 1 6` a whole number from 1 to 6, `random bag` one of a list, `rounded 2.7` is 3, `remainder 7 3` is 1.
+## Things and how they look
+- Every thing has `x` `y` `size` `color` `shape` `text` (written on it) and `hidden = yes`. It starts in the middle, 40 big, white and square, and `x` and `y` are its middle.
+- Colors: `red` `orange` `yellow` `green` `blue` `purple` `pink` `white` `gray` `black` `brown`. Shapes: `square` `circle` `triangle`.
+- `background = blue` at the left edge colors the whole screen.
+## Moving
+- `move right 5` (also `left` `up` `down`) moves by 5 at once, `move right 200 2s` takes 2 seconds. `move cat 3` goes 3 towards the cat, `move mouse 3` towards the mouse. `jump` or `jump 200`: up and down again.
+## Keys, mouse, touching
+- `when key space` once for each press, `while key left` as long as it is held. Other keys: `right` `up` `down` `enter` `escape` `tab` `shift` `backspace`, letters and digits: `key a`.
+- `when clicked` in a thing: on that thing. At the left edge: anywhere. `mouse.x` and `mouse.y` are where the mouse is.
+- `when touches coin`, and `it` is that coin. `touches edge`: the edge of the screen. `while sees cat`: it is within 200, and `sees cat 90` within 90.
+- `distance cat` how far, `nearest coin` the one closest by.
+## Making and taking away
+- `make coin` makes a coin where the thing is, `make coin anywhere` somewhere. A thing that some line makes isn't there before. `remove` takes the thing itself away, `remove it` the one just met. `restart` begins again.
+## Two whole programs
+    bill = ask "How much is the bill?"
+    part = ask "How many percent tip?"
+    tip = rounded (bill * part / 100)
+    print "tip {tip}, together {bill + tip}"
+
+    score = 0
+    show "score {score}"
+    star
+      color = yellow
+      while yes
+        move mouse 5
+      when touches moon
+        score += 1
+    moon
+      x = 600
+      every 2s
+        x = random 50 750
+
+# The tasks
+
+9. Ask for a year and print "leap year" or "not a leap year". 2024 and 2000 are leap years, while 2023 and 1900 are not.
+10. Ask for the length and width of a room in metres and print its floor area and the distance around it. Typing 5 and 4 prints "Area: 20" and "Around: 18".
+11. Ask for five names one at a time, then print them in alphabetical order, one per line, numbered 1 to 5. The names Zoe, Ben, Mia, Adam and Lily come out starting with "1. Adam" and ending with "5. Zoe".
+12. Ask for a trip's distance in kilometres, then the car's fuel use in litres per 100 km, then the price per litre, and print the fuel cost with two decimals. Typing 250, 6 and 2 prints "Fuel cost: 30.00".
+13. A purple circle in the middle of the screen starts with a radius of 10 (so it is 20 wide). Each press of space makes its radius 3 bigger, and all the time its radius gets smaller by 5 each second, but never less than 10. When the radius reaches 200, "POP!" is shown and the game is over: pressing space does nothing more.
+14. A random capital letter from A to Z is shown in the middle of the screen, and pressing that key gives 1 point and shows a new random letter. After 20 seconds the letter is replaced by "Time is up" and the final score.
+15. On a gray screen a 3 by 3 grid of squares of size 100, at x 290, 400 and 510 and y 190, 300 and 410, starts all black. Clicking a square switches it between black and yellow. When all nine are yellow, "Lights on!" appears below the grid.
+16. A small lander starts at y 50 and falls faster and faster: its falling speed starts at 0 and grows by 0.05 pixels per frame in every frame. While the up arrow is held, the speed goes down by 0.1 per frame instead, which slows it down and then pushes it upward. When its middle reaches the ground at y 550 it stops there. If its speed was below 3 pixels per frame then, the text "Good landing" is shown, otherwise "Crash".
+
+Write each program in Tell. Put `=== number` on a line above each program and nothing else around it.

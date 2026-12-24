@@ -1,0 +1,6 @@
+drums
+  loop "0 1 <2 2*2> 3"
+    slices "break" 4
+    reverse
+    if (remainder bar 3) is 1
+      slow 2

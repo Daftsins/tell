@@ -1,0 +1,13 @@
+skill yes
+Glob folder .
+Read skill pages/CARD.md
+Read skill pages/apps/quiz.md
+Glob skill .
+Read skill pages/apps/library.md
+Read skill pages/apps/quiz.tell
+Grep skill pages
+Grep skill pages/RULES.md
+Read skill pages/RULES.md
+Write folder mine.tell
+Grep skill pages/KIT.md
+Grep skill pages/apps

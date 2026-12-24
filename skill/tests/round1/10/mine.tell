@@ -1,0 +1,24 @@
+laps = nothing
+running = no
+time = 0
+show "{rounded time 1} s"
+show "laps: {laps}"
+start
+  label = "start"
+  when pressed
+    running = not running
+    if running
+      label = "stop"
+    else
+      label = "start"
+  while running
+    wait 100ms
+    time += 0.1
+lap
+  off = yes
+  when running
+    off = no
+  when not running
+    off = yes
+  when pressed
+    laps += rounded time 1

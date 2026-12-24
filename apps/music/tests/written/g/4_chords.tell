@@ -1,0 +1,12 @@
+tempo = 120
+
+keys
+  loop "<Cm7 F7 Bbmaj7 Gm7>"
+    chords
+    rhythm "x ~ x ~ ~ x ~ x"
+    room = 40%
+
+bass
+  voice = saw
+  loop "<c2 f2 bb1 g1>"
+    rhythm "x ~ x ~ ~ x ~ x"

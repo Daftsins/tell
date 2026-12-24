@@ -1,0 +1,28 @@
+-- sum, average, largest, smallest and reverse of 4, 8, 15, 16, 23, 42
+numbers = 4, 8, 15, 16, 23, 42
+
+total = 0
+each numbers
+  total += it
+how_many = numbers.count
+average = total / how_many
+
+largest = numbers.first
+smallest = numbers.first
+each numbers
+  if it > largest
+    largest = it
+  if it < smallest
+    smallest = it
+
+reversed = nothing
+i = how_many + 1
+repeat how_many
+  i -= 1
+  reversed += numbers.(i)
+
+show "sum: {total}"
+show "average: {average}"
+show "largest: {largest}"
+show "smallest: {smallest}"
+show "reversed: {reversed}"

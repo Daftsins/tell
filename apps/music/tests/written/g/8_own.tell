@@ -1,0 +1,17 @@
+tempo = 120
+
+teach wide
+  pan = 0
+  copy
+    late 0.125bars
+    pan = 1
+    volume = 50%
+
+claps
+  loop "~ cp ~ cp"
+    wide
+
+lead
+  voice = pulse
+  loop "c4 ~ eb4 g4"
+    wide

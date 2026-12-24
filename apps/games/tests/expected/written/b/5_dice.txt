@@ -1,0 +1,1 @@
+Die 1: 4   Die 2: 4   Total: 8   Average: 5.66666666667 | All totals: 4, 5, 8 /  / Roll /  / 

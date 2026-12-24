@@ -1,0 +1,6 @@
+teach factorial n
+  if n < 2
+    give 1
+  give n * (factorial (n - 1))
+f = factorial 10
+show "{f}"

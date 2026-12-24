@@ -1,0 +1,9 @@
+open = 1, 2
+steps = 0
+repeat while open.count > 0
+  now = open.first
+  open -= now
+  steps += 1
+  if now < 20
+    open += now * 2
+show "{steps}"

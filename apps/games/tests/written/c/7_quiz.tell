@@ -1,0 +1,35 @@
+number = 1
+score = 0
+question = "What is 2 + 2?   a) 3   b) 4"
+correct = "b"
+
+board
+  x = 400
+  y = 250
+  show "{question}"
+
+when key a
+  answer "a"
+
+when key b
+  answer "b"
+
+teach answer choice
+  if number <= 3
+    if choice is correct
+      score += 1
+      say "Right!"
+    else
+      say "Wrong!"
+    number += 1
+    ask
+
+teach ask
+  if number is 2
+    question = "Which is a planet?   a) Mars   b) The Sun"
+    correct = "a"
+  else if number is 3
+    question = "What color is grass?   a) blue   b) green"
+    correct = "b"
+  else
+    question = "Final score: {score} out of 3"

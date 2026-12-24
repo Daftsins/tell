@@ -1,0 +1,5 @@
+  0.00  asks: How many kilometres is the trip?
+  0.02  screen: 
+  0.53  asks: How many litres per 100 km does the car use?
+  1.05  asks: What is the price per litre?
+  1.58  Fuel cost: 11.88

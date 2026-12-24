@@ -1,0 +1,5 @@
+word = "hello"
+back = ""
+each word.letters l
+  back = "{l}{back}"
+show "{back}"

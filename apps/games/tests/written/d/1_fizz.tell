@@ -1,0 +1,15 @@
+-- 1 to 30: fizz for multiples of 3, buzz for 5, fizzbuzz for both
+numbers = nothing
+i = 0
+repeat 30
+  i += 1
+  if (remainder i 15) is 0
+    answer = "fizzbuzz"
+  else if (remainder i 3) is 0
+    answer = "fizz"
+  else if (remainder i 5) is 0
+    answer = "buzz"
+  else
+    answer = i
+  numbers += answer
+show numbers

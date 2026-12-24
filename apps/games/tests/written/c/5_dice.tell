@@ -1,0 +1,35 @@
+first = 0
+second = 0
+total = 0
+sum = 0
+average = 0
+totals = nothing
+
+button
+  x = 400
+  y = 450
+  size = 120
+  color = green
+  text = "Roll"
+  when clicked
+    first = random 1 6
+    second = random 1 6
+    total = first + second
+    totals += total
+    sum += total
+    average = sum / totals.count
+
+dice
+  x = 400
+  y = 100
+  show "Dice: {first} and {second}   Total: {total}"
+
+history
+  x = 400
+  y = 200
+  show "All totals: {totals}"
+
+mean
+  x = 400
+  y = 300
+  show "Average: {average}"

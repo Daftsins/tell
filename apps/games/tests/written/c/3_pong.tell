@@ -1,0 +1,31 @@
+paddle
+  x = 400
+  y = 550
+  size = 100
+  color = blue
+  while key left
+    move left 8
+  while key right
+    move right 8
+
+ball
+  shape = circle
+  color = white
+  size = 20
+  x = 400
+  y = 100
+  vx = 5
+  vy = 4
+  while yes
+    x += vx
+    y += vy
+  when x <= 10
+    vx = 5
+  when x >= 790
+    vx = -5
+  when y <= 10
+    vy = 4
+  when y >= 590
+    vy = -4
+  when touches paddle
+    vy = -4

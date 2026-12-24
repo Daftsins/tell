@@ -1,0 +1,75 @@
+-- the `tell` command. By hand: lua cli.lua program.tell
+local here = arg[0]:match("^(.*)[/\\]") or "."
+local HELP = [[
+tell program.tell          does the program
+tell check program.tell    looks for mistakes and doesn't do it
+tell build program.tell    makes program.lua, which runs with any Lua from 5.1 on, without Tell
+tell --version             says which Tell this is]]
+local function stop(text) io.stderr:write(text, "\n") os.exit(1) end
+local read, tell = dofile(here .. "/files.lua").read, dofile(here .. "/tell.lua")
+if arg[1] == "--version" then print("Tell " .. tell.version.text) os.exit(0) end
+local what, file = "run", arg[1]
+if arg[1] == "check" or arg[1] == "build" then what, file = arg[1], arg[2] end
+if not file or file == "help" or file:sub(1, 1) == "-" then print(HELP) os.exit(file and 0 or 1) end
+local source = read(file)
+if not source and not file:find("%.tell$") then
+  source = read(file .. ".tell")
+  file = source and file .. ".tell" or file
+end
+if not source then stop(("There is no program %s"):format(file)) end
+
+local folder, name = tell.split(file)
+local function with(app, hears) return { apps = { app }, folder = folder, name = name, hears = hears } end
+local program, line, text = tell.compile(with("library"), source)
+-- a game, for the window? Then the mistake is told with the words of the window
+if not program then
+  local ok, at, wrong = tell.compile(with("window"), source)
+  if ok and what == "check" then print("No mistakes. This program is for Tell's window.") os.exit(0) end
+  if ok then stop("This program is for Tell's window. Open it there.") end
+  -- further down: up to there the window knew all its words
+  if what == "check" or tonumber(at) and tonumber(line) and at > line then line, text = at, wrong end
+  stop(("line %s: %s"):format(tostring(line), text))
+end
+if what == "run" then
+  math.randomseed(os.time())
+  local function open(hears) return tell.open(with("library", hears)) end
+  os.exit(dofile(here .. "/terminal.lua")(open, source) and 1 or 0)
+end
+if what == "check" then print("No mistakes.") os.exit(0) end
+
+local to = file:gsub("%.tell$", "") .. ".lua"
+local old = read(to)
+local MARK = "-- made by `tell build`"
+if old and old:sub(1, #MARK) ~= MARK then
+  stop(("There is already a %s, and Tell didn't make it, so it stays as it is."):format(to)) end
+local function part(name) return "(function(...)\n" .. read(here .. "/" .. name) .. "\nend)()" end
+local need, needed = dofile(here .. "/need.lua")(function(name) return dofile(here .. "/" .. name .. ".lua") end)
+-- so `needed` has all that a running program needs, and `apps` the files of the library
+local apps = {}
+local function fetch(path) apps[#apps + 1] = "apps/" .. path; return dofile(here .. "/apps/" .. path .. ".lua") end
+need("files"); need("host").runtime(with("library"), fetch)
+local files = {}                                                     -- in the built one: name -> what loads it
+for _, list in ipairs { needed, apps } do for _, path in ipairs(list) do
+  files[#files + 1] = ("Tell[%q] = function() return %s end\n"):format(path, part(path .. ".lua")) end end
+local parts = {}
+for i, p in ipairs(program.parts) do
+  local own = p.name and ("%q"):format(p.name) or "nil"
+  parts[i] = ("{ name = %s, before = %d, asked = %s }"):format(own, p.before, tostring(p.asked)) end
+local licence = read(here .. "/LICENSE"):gsub("[^\n]*\n", function(l) return l == "\n" and "--\n" or "-- " .. l end)
+local f = io.open(to, "wb") or stop(("%s can't be written."):format(to))
+f:write(MARK, " of Tell ", tell.version.text, " from ", file:match("[^/\\]*$"), ". Change that one, not this one.\n",
+  "-- It has Tell itself in it, so this notice stays with it:\n--\n", licence,
+  "local Tell = {}\n", table.concat(files),
+  "local need = ", part("need.lua"), "(function(name) return Tell[name]() end)\n",
+  "local program = (function()\n", program.lua, "\nend)()\n",
+  ("program.parts, program.outside = { %s }, %s\n"):format(table.concat(parts, ", "), tostring(program.outside)),
+  [[
+local function open(hears)
+  return need("host").open({ apps = { "library" }, hears = hears,
+    files = need("files").at(need("files").split(arg and arg[0] or "")) },
+    function(path) return Tell["apps/" .. path]() end)
+end
+math.randomseed(os.time())
+]], "os.exit(", part("terminal.lua"), "(open, program) and 1 or 0)\n")
+f:close()
+print(("Made %s. Run it with: lua %s"):format(to, to))

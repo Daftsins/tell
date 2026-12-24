@@ -1,0 +1,11 @@
+-- five sums by chance, each with two numbers from 2 to 9
+repeat 5
+  a = random 2 9
+  b = random 2 9
+  given = ask "What is {a} times {b}?"
+  correct = right given (a * b)
+  wait 1pause
+
+results
+if points is 5
+  print "Perfect!"

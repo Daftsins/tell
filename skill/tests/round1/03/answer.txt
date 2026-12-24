@@ -1,0 +1,17 @@
+I've written the game in `mine.tell` and gone through it line by line against Tell's pages. I couldn't run it, because I have no way to run commands here.
+
+- **You:** a blue square near the bottom. It moves while you hold the left or right arrow and stops at both sides of the screen.
+- **Stones:** the first red one comes after one second, then one every second, each at a place picked by chance.
+- **Count:** "dodged 0" stands at the top left and goes up by one for each stone that falls past the bottom.
+- **Hit:** when a stone touches you, "hit" appears in the middle of the screen and stays there. No new stones come, and the count stays as it is.
+
+You didn't say what happens to stones already in the air when you're hit. They fall on without being counted, and you can still move. To start a new game, start the program again.
+
+To make the stones faster or slower, change the 5 in `fall 5`. For your own speed, change the 10 in both `move` lines, to a number that divides 380 evenly, such as 5 or 20. With other numbers the square can go slightly over the side.
+
+To test it without a window, type this in Tell's folder, with the full path to `mine.tell`:
+
+    lua run.lua mine.tell 10 --app catch --keys "right@0.5-2"
+
+It plays 10 seconds, holds the right arrow for part of that, and lists anything that is wrong.
+

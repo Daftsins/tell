@@ -1,0 +1,48 @@
+prize = random 1 3
+message = ""
+show "{message}"
+when key r
+  prize = random 1 3
+  message = ""
+boxa
+  size = 100
+  color = gray
+  x = 200
+  y = 300
+  when clicked
+    if prize is 1
+      color = green
+      message = "Found it!"
+    else
+      color = red
+      message = "Empty"
+  when key r
+    color = gray
+boxb
+  size = 100
+  color = gray
+  x = 400
+  y = 300
+  when clicked
+    if prize is 2
+      color = green
+      message = "Found it!"
+    else
+      color = red
+      message = "Empty"
+  when key r
+    color = gray
+boxc
+  size = 100
+  color = gray
+  x = 600
+  y = 300
+  when clicked
+    if prize is 3
+      color = green
+      message = "Found it!"
+    else
+      color = red
+      message = "Empty"
+  when key r
+    color = gray

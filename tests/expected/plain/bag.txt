@@ -1,0 +1,6 @@
+  0.50  my bag is full:
+  0.50  map
+  0.50  rope
+  0.50  key
+  0.50  I can open it now
+  0.75  rope, key

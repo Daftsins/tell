@@ -1,0 +1,21 @@
+tempo = 126
+part = "intro"
+wait 4bars
+part = "verse"
+wait 8bars
+part = "drop"
+
+drums
+  while part is "intro"
+    play "bd ~ bd ~"
+  while part is not "intro"
+    play "bd sd [~ bd] sd, hh*8"
+
+bass
+  while part is "verse"
+    play "c2 eb2 g2 bb1"
+  while part is "drop"
+    play "c2*4 eb2*4 g2*4 <bb1 f2>*4"
+
+when key f
+  sound "crash"

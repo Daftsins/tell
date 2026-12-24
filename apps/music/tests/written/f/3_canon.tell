@@ -1,0 +1,10 @@
+tempo = 120
+
+melody
+  loop "0 2 3 4 3 2 0 ~"
+    scale "a3 minor"
+    copy
+      late 0.25bars
+      higher 4
+      volume = 50%
+      pan = 1

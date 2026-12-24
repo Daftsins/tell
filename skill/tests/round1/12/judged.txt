@@ -1,0 +1,6 @@
+fact 1: yes "**`connect strings bright tail`** also sends it through `bright`, then `tail`, then to your ear. The two versions sound together."
+fact 2: yes "Each round waits one second, then doubles the cutoff (`*= 2`)."
+fact 3: yes "At 3200 the test is no longer true, so the repeating stops."
+fact 4: yes "`gap = 500ms` means the echo comes half a second after the sound."
+fact 5: yes "It stands below the `repeat while`, so it has to wait until the repeating is over, which takes three seconds."
+wrong: none

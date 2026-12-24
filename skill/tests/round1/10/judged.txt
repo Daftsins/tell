@@ -1,0 +1,6 @@
+fact 1: yes "`mine.tell` is a stopwatch with two buttons, and it doesn't go back to zero when you start it again." (the laps: "It adds the time on the screen to the end of the list of laps.")
+fact 2: yes "**start** switches the stopwatch on, and the button then says **stop**. Press it again and the stopwatch halts, and the button says **start** again."
+fact 3: yes "It is gray, and pressing it does nothing, because the stopwatch isn't running yet."
+fact 4: yes "The second lap is 1.5 and not 0.5, because the time goes on from 1."
+fact 5: yes "In your example you see **`laps: 0.3, 1.5`**."
+wrong: none

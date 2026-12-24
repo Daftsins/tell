@@ -1,0 +1,6 @@
+#!/bin/bash
+# the `tell` command: finds Tell where this file really is, and a Lua beside it (in the app) or on this computer
+me="$0"; while [ -L "$me" ]; do to=$(readlink "$me"); case "$to" in /*) me="$to";; *) me="$(dirname "$me")/$to";; esac; done
+here="$(cd "$(dirname "$me")" && pwd)"
+for lua in "$here/../lua" "$here/.luas/bin/lua5.4" "$(command -v lua)" "$(command -v luajit)"; do [ -x "$lua" ] && exec "$lua" "$here/cli.lua" "$@"; done
+echo "Tell needs Lua, and there is none on this computer." >&2; exit 1

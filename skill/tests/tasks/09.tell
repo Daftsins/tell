@@ -1,0 +1,15 @@
+cards = nothing
+cards += "la maison", "house"
+cards += "le chien", "dog"
+cards += "la pomme", "apple"
+round = 0
+repeat while cards.count > 0
+  round += 1
+  missed = nothing
+  each cards c
+    given = ask c.1
+    if not (right given c.2)
+      missed += c
+  cards = missed
+  wait 2pauses
+print "Done in {round} rounds"

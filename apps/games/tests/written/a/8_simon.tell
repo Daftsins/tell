@@ -1,0 +1,90 @@
+seq = nothing
+pos = 0
+
+red_pad
+  shape = square
+  color = red
+  x = 250
+  y = 200
+  size = 150
+  teach flash
+    color = white
+    wait 0.3s
+    color = red
+  when clicked
+    flash
+    picked 1
+
+green_pad
+  shape = square
+  color = green
+  x = 550
+  y = 200
+  size = 150
+  teach flash
+    color = white
+    wait 0.3s
+    color = green
+  when clicked
+    flash
+    picked 2
+
+blue_pad
+  shape = square
+  color = blue
+  x = 250
+  y = 400
+  size = 150
+  teach flash
+    color = white
+    wait 0.3s
+    color = blue
+  when clicked
+    flash
+    picked 3
+
+yellow_pad
+  shape = square
+  color = yellow
+  x = 550
+  y = 400
+  size = 150
+  teach flash
+    color = white
+    wait 0.3s
+    color = yellow
+  when clicked
+    flash
+    picked 4
+
+teach light n
+  if n is 1
+    tell red_pad flash
+  else if n is 2
+    tell green_pad flash
+  else if n is 3
+    tell blue_pad flash
+  else
+    tell yellow_pad flash
+
+teach next_round
+  pos = 0
+  seq += random 1 4
+  each seq
+    light it
+    wait 0.6s
+
+teach picked n
+  if n is seq.(pos + 1)
+    pos += 1
+    if pos is seq.count
+      wait 0.5s
+      next_round
+  else
+    len = seq.count - 1
+    say "You reached {len}"
+    wait 1s
+    seq = nothing
+    next_round
+
+next_round

@@ -1,0 +1,28 @@
+tempo = 120
+
+kick
+  wait 4bars
+  repeat 32
+    play "bd*4"
+
+clap
+  wait 4bars
+  repeat 32
+    play "~ cp ~ cp"
+
+hats
+  repeat 36
+    play "hh*8"
+
+bass
+  wait 4bars
+  repeat 32
+    play "a1 a1 c2 e2"
+
+lead
+  wait 12bars
+  repeat 8
+    play "a4 c5 e5 a5 e5 c5 a4 ~"
+  wait 8bars
+  repeat 8
+    play "a4 c5 e5 a5 e5 c5 a4 ~"

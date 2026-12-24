@@ -1,0 +1,12 @@
+tempo = 120
+
+drums
+  loop "bd sd bd sd"
+
+-bass
+  voice = saw
+  loop "c2 ~ c2 eb2"
+
+lead
+  voice = pulse
+  loop "c4 eb4 g4 eb4"

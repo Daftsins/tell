@@ -1,0 +1,8 @@
+tempo = 120
+
+acid
+  voice = saw
+  filter = wave 300 2000 8bars
+  loop "c2 c2 eb2 g2 c2 bb1 eb2 g2"
+    if chance 50%
+      higher 12

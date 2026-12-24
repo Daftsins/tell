@@ -1,0 +1,6 @@
+teach move2 way amount
+  x += way.x * amount
+  y += way.y * amount
+cat
+  move2 right 5
+  say "{x} {y}"

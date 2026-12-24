@@ -1,0 +1,9 @@
+  0.02  screen: 
+  0.02  sign has on it: A
+  1.02  sign has on it: X
+  2.03  sign has on it: H
+  3.03  sign has on it: F
+  4.03  sign has on it: S
+  5.03  sign has on it: N
+  6.03  sign has on it: I
+ 20.00  sign has on it: Time is up. Score: 6

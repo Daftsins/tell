@@ -1,0 +1,19 @@
+lander
+  y = 50
+  size = 30
+  shape = triangle
+  speed = 0
+  landed = no
+  while not landed
+    if key up
+      speed -= 0.1
+    else
+      speed += 0.05
+    y += speed
+    if y >= 550
+      y = 550
+      if speed < 3
+        show "Good landing"
+      else
+        show "Crash"
+      landed = yes

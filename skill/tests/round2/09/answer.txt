@@ -1,0 +1,29 @@
+**You get 4 questions, and the last line says `Done in 2 rounds`.** I worked this out by reading the program and Tell's rules. I couldn't run it here.
+
+## What the program does
+It's a small vocabulary trainer: it shows you a French word and you type the English one. Any word you get wrong comes back in the next round, until you've had each one right once.
+
+## What happens when you run it
+1. **It sets up three cards** (lines 1–4): la maison = house, le chien = dog, la pomme = apple. It also starts counting rounds at 0.
+2. **A round begins** (lines 6–8). The round counter goes up by one, and the pile of missed cards starts empty.
+3. **It asks you each card in turn** (lines 9–12). You see the French word, and it waits for your answer. Then it prints `Right!`, or `No, it's dog.` with the correct word. A card you got wrong goes on the missed pile. Capitals, and spaces before or after your answer, don't matter.
+4. **The missed cards become the new cards** (line 13), and there is a short pause (line 14).
+5. **If any cards are left, another round begins** with only those. If none are left, it prints how many rounds you needed (line 15) and ends.
+
+## Your example, with "cat" for the dog
+
+| Round | It asks | You type | It prints |
+|---|---|---|---|
+| 1 | la maison | house | `Right!` |
+| 1 | le chien | cat | `No, it's dog.` |
+| 1 | la pomme | apple | `Right!` |
+| 2 | le chien | dog | `Right!` |
+
+After another short pause comes the last line:
+
+    Done in 2 rounds
+
+If you get everything right the first time, you get 3 questions, and it says `Done in 1 rounds`. The "s" is always there because it's a fixed part of the text.
+
+To practise more words, add lines like line 4 below it, for example `cards += "le chat", "cat"`.
+

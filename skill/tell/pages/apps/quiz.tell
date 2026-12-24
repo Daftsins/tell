@@ -1,0 +1,16 @@
+-- change a question or an answer here, and save
+questions = nothing
+questions += "How many semitones are in a fifth?", 7
+questions += "Which note is a fourth above A?", "D"
+questions += "How many semitones are in a minor third?", 3
+questions += "Which note is a fifth above D?", "A"
+questions += "How many semitones are in an octave?", 12
+
+teach question text answer
+  given = ask text
+  give right given answer
+
+each questions q
+  question q.1 q.2
+  wait 1pause
+results

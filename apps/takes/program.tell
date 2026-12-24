@@ -1,0 +1,26 @@
+-- counts takes while you record
+take = 1
+good = nothing
+show "take {take}"
+show "good takes: {good}"
+
+next
+  label = "next take"
+  when pressed
+    take += 1
+
+keep
+  label = "good one"
+  when pressed
+    good += take
+  -- once is enough
+  when good has take
+    off = yes
+  when not (good has take)
+    off = no
+
+again
+  label = "start again"
+  when pressed
+    take = 1
+    good = nothing

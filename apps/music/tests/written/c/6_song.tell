@@ -1,0 +1,26 @@
+tempo = 124
+part = "intro"
+bar = 0
+
+drums
+  while part is "intro"
+    play "bd bd bd bd"
+  while part is "full" or part is "all"
+    bar += 1
+    if (remainder bar 4) is 0
+      play "bd sd [bd bd] [sd sd sd sd]"   -- fill
+    else
+      play "bd [sd hh] bd [sd hh]"
+
+bass
+  while part is "full" or part is "break" or part is "all"
+    play "c2 c2 ~ eb2"
+
+wait 4bars
+part = "full"
+wait 8bars
+part = "break"
+wait 2bars
+part = "all"
+wait 8bars
+part = "end"

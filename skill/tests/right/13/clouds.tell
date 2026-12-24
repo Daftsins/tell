@@ -1,0 +1,6 @@
+background = blue
+cloud
+  width = 120
+  y = 100
+  while yes
+    drift 2

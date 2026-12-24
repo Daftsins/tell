@@ -1,0 +1,18 @@
+message = ""
+show "{message}"
+player
+  color = blue
+  size = 40
+  x = 400
+  y = 300
+  while key right and x < 780
+    move right 5
+  while key left and x > 20
+    move left 5
+  while key up and y > 20
+    move up 5
+  while key down and y < 580
+    move down 5
+  when x >= 780
+    message = "You made it!"
+

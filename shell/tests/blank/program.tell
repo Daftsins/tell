@@ -1,0 +1,7 @@
+-- press the button
+label = "one more"
+count = 0
+say "{count} so far"
+when pressed
+  count += 1
+  say "{count} so far"

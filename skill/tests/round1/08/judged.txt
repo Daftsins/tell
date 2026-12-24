@@ -1,0 +1,2 @@
+fact 5: yes "Tell does its lines from top to bottom, and a `repeat` with a number has to finish before the line below it gets its turn."
+

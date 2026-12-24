@@ -1,0 +1,7 @@
+-- ten takes, then we stop
+take = 1
+show "take {take}, {10 - take} left"
+next
+  label = "next take"
+  when pressed
+    take += 1

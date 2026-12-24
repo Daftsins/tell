@@ -1,0 +1,15 @@
+-- how many steps did I take this week?
+steps = 4, 8, 6, 2
+total = 0
+each steps
+  total += it
+average = total / steps.count
+print "total {total}, average {average}"
+
+best = steps.first
+each steps day
+  if day > best
+    best = day
+print "best day {best}"
+if average > 4 and best is not 4
+  print "a good week"

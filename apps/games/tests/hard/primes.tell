@@ -1,0 +1,11 @@
+primes = nothing
+n = 2
+repeat 60
+  prime = yes
+  each primes p
+    if (remainder n p) is 0
+      prime = no
+  if prime
+    primes += n
+  n += 1
+show "{primes}"

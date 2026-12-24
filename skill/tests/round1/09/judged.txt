@@ -1,0 +1,7 @@
+fact 1: yes "It shows you French words, you type the English, and it keeps asking the ones you got wrong until you've had each one right once."
+fact 2: yes "If any cards are left, a new round starts with only those."
+fact 3: yes "It shows you French words, you type the English, and it keeps asking the ones you got wrong until you've had each one right once."
+fact 4: yes "You get **4 questions**, and the last line is:"
+fact 5: yes "You get **4 questions**, and the last line is: Done in 2 rounds"
+wrong: "It doesn't tell you whether an answer was right or show you the correct one." It does both: after each right answer it prints "Right!", and after the wrong one it prints "No, it's dog."
+wrong: "You only notice a mistake because the word comes back." You notice it at once, because "No, it's dog." is printed right after "cat" is typed, before the next question.

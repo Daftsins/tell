@@ -1,0 +1,59 @@
+ 0.000  hats plays hh
+  0.02  screen: 
+ 0.250  hats plays hh
+ 0.500  hats plays hh
+ 0.750  hats plays hh
+ 1.000  hats plays hh
+ 1.250  hats plays hh
+ 1.500  hats plays hh
+ 1.750  hats plays hh
+ 2.000  hats plays hh
+ 2.250  hats plays hh
+ 2.500  hats plays hh
+ 2.750  hats plays hh
+ 3.000  hats plays hh
+ 3.250  hats plays hh
+ 3.500  hats plays hh
+ 3.750  hats plays hh
+ 4.000  hats plays hh
+ 4.250  hats plays hh
+ 4.500  hats plays hh
+ 4.750  hats plays hh
+ 5.000  hats plays hh
+ 5.250  hats plays hh
+ 5.500  hats plays hh
+ 5.750  hats plays hh
+ 6.000  hats plays hh
+ 6.250  hats plays hh
+ 6.500  hats plays hh
+ 6.750  hats plays hh
+ 7.000  hats plays hh
+ 7.250  hats plays hh
+ 7.500  hats plays hh
+ 7.750  hats plays hh
+ 8.000  hats plays hh
+ 8.000  drums plays bd
+ 8.250  hats plays hh
+ 8.500  hats plays hh
+ 8.500  drums plays sd
+ 8.750  hats plays hh
+ 9.000  hats plays hh
+ 9.000  drums plays bd
+ 9.250  hats plays hh
+ 9.500  hats plays hh
+ 9.500  drums plays sd
+ 9.750  hats plays hh
+10.000  hats plays hh
+10.000  drums plays bd
+10.250  hats plays hh
+10.500  hats plays hh
+10.500  drums plays sd
+10.750  hats plays hh
+11.000  hats plays hh
+11.000  drums plays bd
+11.250  hats plays hh
+11.500  hats plays hh
+11.500  drums plays sd
+11.750  hats plays hh
+12.000  hats plays hh
+12.000  drums plays bd

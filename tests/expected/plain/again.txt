@@ -1,0 +1,9 @@
+  0.00  hip
+  0.00  hip
+  0.00  hip
+  0.00  128
+  0.00  tick
+  0.25  tick
+  0.50  tick
+  0.75  tick
+  1.00  tick

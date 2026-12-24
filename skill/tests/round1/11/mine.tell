@@ -1,0 +1,17 @@
+gravity = 1
+show "gravity {gravity}"
+when key space
+  gravity = 0
+  wait 2s
+  gravity = 1
+every 3s
+  make drop
+drop
+  shape = circle
+  color = blue
+  x = random 40 760
+  y = 0
+  while yes
+    fall 3
+  when y > 300
+    color = red

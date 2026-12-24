@@ -1,0 +1,28 @@
+anna
+  hidden = yes
+  owner = "Anna"
+  balance = 100
+
+ben
+  hidden = yes
+  owner = "Ben"
+  balance = 50
+
+cara
+  hidden = yes
+  owner = "Cara"
+  balance = 20
+
+teach transfer payer payee amount
+  if payer.balance < amount
+    say "{payer.owner} does not have {amount}"
+  else
+    payer.balance -= amount
+    payee.balance += amount
+
+transfer anna ben 30
+transfer cara anna 500
+
+show "{anna.owner}: {anna.balance}"
+show "{ben.owner}: {ben.balance}"
+show "{cara.owner}: {cara.balance}"

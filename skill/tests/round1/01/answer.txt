@@ -1,0 +1,28 @@
+The program is written to `mine.tell`. I'm now checking one detail in Tell's pages: whether the program itself can read `points` for the "Perfect!" line.
+
+The quiz is in `mine.tell`. I haven't run it: I can't start programs here, so I only checked it line by line against Tell's pages.
+
+```
+-- five sums, each with two numbers by chance
+repeat 5
+  a = random 2 9
+  b = random 2 9
+  given = ask "What is {a} times {b}?"
+  right given (a * b)
+  wait 1pause
+results
+if points is 5
+  print "Perfect!"
+```
+
+- **Each round:** it picks two whole numbers from 2 to 9 and asks the sum. The quiz app's word `right` then says whether the answer was right, and adds a point if so. After that it rests for one pause.
+- **At the end:** `results` prints the score, like `3 of 5`. The quiz app counts `points` itself, so "Perfect!" comes only when all five were right.
+
+The same sum can come up twice, since each one is picked by chance.
+
+To try it, type this in Tell's folder, with the path to your file:
+
+    lua run.lua /path/to/mine.tell 30 --app quiz --answers "12|20|21|36|49"
+
+Those answers are made up, so most will be wrong, but you'll see the whole quiz go through.
+

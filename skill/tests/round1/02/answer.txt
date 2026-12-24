@@ -1,0 +1,28 @@
+I've written the break timer in `mine.tell`. I haven't run it, because I can't run commands here; I only checked it line by line against Tell's pages.
+
+```
+-- a timer for a break of a minute and a half
+line = "break 1:30"
+show "{line}"
+
+start
+  label = "start the break"
+  when pressed
+    off = yes
+    left = 90
+    repeat 90
+      minutes = rounded (left / 60) down
+      seconds = filled (remainder left 60) 2
+      line = "break {minutes}:{seconds}"
+      wait 1s
+      left -= 1
+    line = "back to work"
+    off = no
+```
+
+- **At the start:** the line says "break 1:30", and the button can be pressed.
+- **When you press:** the button turns gray, so a second press does nothing. The line stays at 1:30 for the first second, then goes 1:29, 1:28 and so on. `filled` keeps two digits, so you get 1:05 and not 1:5.
+- **After 1:30:** 0:01 stands for its second, then the line changes straight to "back to work", without showing 0:00. The button works again, and the next press starts a new break from 1:30.
+
+To try it without waiting the full time, change both `left = 90` and `repeat 90` to a smaller number, like 5.
+

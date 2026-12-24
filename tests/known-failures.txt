@@ -1,0 +1,4 @@
+a/4_boss -- its writer has the boss move to a `player`, and the program has none -- line 16: There is no `player` here. If it's a thing, give it lines of its own first.
+b/3_pong -- its writer forgot the bottom edge, so the ball falls out -- ball stays in and moves; frames outside 1723
+b/7_quiz -- its writer left the quotes off the answers b, a, b -- line 4: Text needs quotes: `correct = "b", "a", "b"`
+d/4_secret -- its writer left the quotes off the letters a to z -- line 1 should be `  0.02  screen: encoded: khoor | decoded: hello` and is `line 2: Text needs quotes: `alphabet = "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"``

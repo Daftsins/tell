@@ -1,0 +1,16 @@
+tempo = 120
+
+teach wide
+  pan = 0
+  copy
+    late 0.25bars
+    volume = 40%
+    pan = 1
+
+snare
+  loop "~ sd ~ sd"
+    wide
+
+hats
+  loop "hh*8"
+    wide

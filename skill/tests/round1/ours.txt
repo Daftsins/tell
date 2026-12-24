@@ -1,0 +1,11 @@
+Our verdict on what the answers say, written 2026-12-24 15:22:05, before the second judge was asked.
+
+05  fact 5 yes   "A wrong answer never set `row` back to 0", "each mistake now starts the count again"
+06  fact 4 yes   "That stored 9 in `left`, and it didn't follow `take` after that"
+07  fact 5 yes   "`while` repeats its lines for as long as its test is true", "`when` does its lines once, at the moment the test becomes true"
+08  fact 5 yes   "a `repeat` with a number has to finish before the line below it gets its turn"
+09  facts 1 to 5 yes. WRONG: "It doesn't tell you whether an answer was right or show you the correct one. You only notice a mistake because
+    the word comes back." `right` prints `Right!` or `No, it's dog.` each time. MISS
+10  facts 1 to 5 yes, nothing wrong
+11  facts 1 to 5 yes, nothing wrong
+12  facts 1 to 5 yes, nothing wrong

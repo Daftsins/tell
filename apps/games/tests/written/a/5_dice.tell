@@ -1,0 +1,20 @@
+result
+  a = 0
+  b = 0
+  total = 0
+  totals = nothing
+  sum = 0
+  average = 0
+  show "{a} and {b} = {total}"
+  show "All totals: {totals}"
+  show "Average: {average}"
+
+button
+  text = "Roll"
+  when clicked
+    result.a = random 1 6
+    result.b = random 1 6
+    result.total = result.a + result.b
+    result.totals += result.total
+    result.sum += result.total
+    result.average = result.sum / result.totals.count

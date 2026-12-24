@@ -1,0 +1,2 @@
+  0.00  program says: Cara does not have 500
+  0.02  screen: Anna: 70 | Ben: 80 | Cara: 20

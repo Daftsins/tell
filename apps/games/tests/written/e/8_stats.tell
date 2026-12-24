@@ -1,0 +1,24 @@
+numbers = 4, 8, 15, 16, 23, 42
+
+total = 0
+largest = numbers.first
+smallest = numbers.first
+each numbers
+  total += it
+  if it > largest
+    largest = it
+  if it < smallest
+    smallest = it
+average = total / numbers.count
+
+backwards = nothing
+i = numbers.count
+repeat while i > 0
+  backwards += numbers.(i)
+  i -= 1
+
+show "sum: {total}"
+show "average: {average}"
+show "largest: {largest}"
+show "smallest: {smallest}"
+show "reversed: {backwards}"

@@ -1,0 +1,10 @@
+drums
+  turn = 1
+  repeat
+    if turn is 4
+      play "bd sd" 0.5bars
+      play "bd sd" 0.5bars
+      turn = 1
+    else
+      play "bd sd"
+      turn += 1

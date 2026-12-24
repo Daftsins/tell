@@ -1,0 +1,19 @@
+-- two clouds cross the sky, and come back in from the left
+background = blue
+
+cloud
+  width = 160
+  height = 50
+  x = 100
+  y = 80
+  while yes
+    drift 3
+
+puff
+  shape = circle
+  color = gray
+  size = 60
+  x = 500
+  y = 240
+  while yes
+    drift 1

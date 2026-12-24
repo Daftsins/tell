@@ -1,0 +1,30 @@
+-- Song at 124 bpm
+-- bars 1-4 kick only; 5-12 drums and bass; 13-14 bass only; 15-22 everything; then stop
+-- drums fill on every 4th bar of the drums
+tempo = 124
+
+kick
+  repeat 4
+    play "bd bd bd bd"
+  wait 10bars
+  repeat 8
+    play "bd ~ bd ~"
+
+drums
+  wait 4bars
+  repeat 2
+    play "hh sd hh sd"
+    play "hh sd hh sd"
+    play "hh sd hh sd"
+    play "sd sd sd sd"
+  wait 2bars
+  repeat 2
+    play "hh sd hh sd"
+    play "hh sd hh sd"
+    play "hh sd hh sd"
+    play "sd sd sd sd"
+
+bass
+  wait 4bars
+  repeat 18
+    play "bass ~ bass ~"

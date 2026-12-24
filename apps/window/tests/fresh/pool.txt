@@ -1,0 +1,51 @@
+TOOLS
+1. Ask "What is your name?" and then "What town do you live in?", and print one line such as "Hello Mia from Leeds!" using the two answers.
+2. Ask for a temperature in Celsius and print it in Fahrenheit (times 9, divided by 5, plus 32). Typing 20 prints "20 C is 68 F", with 68.0 also being fine.
+3. Ask for the bill, the tip percentage and the number of people, then print what each person pays with two decimals. A bill of 90, a tip of 10 and 3 people prints "Each person pays 33.00".
+4. Ask for a whole number and print its times table from 1 to 10, one line each. For 7, the first line is "7 x 1 = 7" and the last is "7 x 10 = 70".
+5. Ask for a whole number and print "even" if it can be divided by 2 with nothing left over, otherwise "odd". Typing 14 prints "even" and typing 9 prints "odd".
+6. Ask for three numbers one after the other and print "The largest is" followed by the biggest one. Typing 4, 19 and 7 prints "The largest is 19".
+7. Ask for a word and print it backwards. Typing "lemon" prints "nomel".
+8. Ask for a sentence and print how many of its letters are a, e, i, o or u, counting capitals too. Typing "An apple is red" prints "Vowels: 5".
+9. Keep asking "Next price?" until the person types 0, then print the sum of all prices with two decimals. Typing 2.50, 4.25 and 0 prints "Total: 6.75".
+10. Ask for a password and print "Too short" if it has fewer than 8 characters, "Add a digit" if it is long enough but has no digit, and otherwise "Good password".
+11. Ask for a year and print "leap year" or "not a leap year". 2024 and 2000 are leap years, while 2023 and 1900 are not.
+12. Ask for a number of seconds and print it as hours, minutes and seconds. Typing 3725 prints "1 h 2 min 5 s".
+13. Ask for a whole number from 1 to 20 and count down to 1, one number per line, then print "Liftoff!". Typing 3 prints 3, 2, 1 and "Liftoff!" on four lines.
+14. Ask for the length and width of a room in metres and print its floor area and the distance around it. Typing 5 and 4 prints "Area: 20" and "Around: 18".
+15. Ask for a test score from 0 to 100 and print "A" for 90 or more, "B" for 75 to 89, "C" for 50 to 74 and "F" for less than 50. Any number below 0 or above 100 prints "Not a valid score".
+16. Ask how many dice to roll, then print a random number from 1 to 6 for each die on its own line, followed by the sum. Typing 4 gives four rolls and a last line such as "Sum: 15".
+17. Ask for five names one at a time, then print them in alphabetical order, numbered 1 to 5. The names Zoe, Ben, Mia, Adam and Lily come out starting with "1. Adam" and ending with "5. Zoe".
+18. Ask for a sentence and print how many words it has, where words are separated by single spaces. Typing "the cat sat on the mat" prints "Words: 6".
+19. Ask for a trip's distance in kilometres, the car's fuel use in litres per 100 km and the price per litre, then print the fuel cost with two decimals. Typing 250, 6 and 2 prints "Fuel cost: 30.00".
+20. Ask for starting savings and an amount added every month, then print the balance after each of 12 months. Typing 100 and 50 starts with "Month 1: 150" and ends with "Month 12: 700".
+21. Ask for a full name of two or three words and print the first letter of each word as a capital followed by a dot. Typing "anna maria lopez" prints "A.M.L."
+22. Ask three quiz questions, "What is 6 x 7?", "How many days are in a week?" and "How many sides has a triangle?", printing "Right" or "Wrong" after each. The answers are 42, 7 and 3, and the last line is a result such as "You got 2 out of 3".
+23. Ask for a height from 1 to 15 and print a staircase of stars, with one star on the first line and one more on every line after it. Typing 4 prints lines of 1, 2, 3 and 4 stars.
+24. Ask for a whole number greater than 1 and print every whole number that divides it exactly, from smallest to largest, one per line. If there are only two of them, also print "Prime": 12 gives 1, 2, 3, 4, 6 and 12, while 7 gives 1, 7 and "Prime".
+
+GAMES
+1. A blue 40 by 40 square starts in the middle of the screen and moves 5 pixels per frame while an arrow key is held. It can never leave the screen, and when it touches the right edge the text "You made it!" appears at the top.
+2. A red circle of radius 30 sits at a random place, and each click inside it adds 1 to "Score: 0" at the top left and moves the circle to a new random place. At 10 points the circle disappears and "You win!" is shown in the middle.
+3. A white ball of radius 15 moves by itself and bounces off all four edges of the screen. Each bounce changes the ball to a random colour and adds 1 to "Bounces: 0" at the top left.
+4. A green 100 by 20 paddle near the bottom moves with the left and right arrow keys while a yellow ball falls from a random place at the top. Each catch adds 1 to the score and drops a new ball, and the first miss shows "Game over".
+5. A blue square starts at the bottom middle, and each press of the up arrow moves it up 40 pixels while three red squares slide left to right across the screen at different heights and start over at the left. Touching a red square puts the player back at the bottom, and reaching the top shows "Safe!".
+6. The screen starts red with the text "Wait..." and turns green after a random 2 to 5 seconds. Pressing space on green shows the reaction time in milliseconds, and pressing it on red shows "Too early!".
+7. Two squares, red at the top left and blue at the bottom left, race to a white line at x = 750. Each press of A moves red 10 pixels right, each press of L moves blue 10 pixels right, and the first to touch the line gets "Red wins!" or "Blue wins!".
+8. A square stands on a ground line at y = 500 and jumps when space is pressed, while an orange triangle slides in from the right again and again. Each triangle that passes gives 1 point, and touching one stops everything and shows "Ouch!" with the score.
+9. A white triangle at the bottom moves with the left and right arrow keys, and space fires a small yellow circle straight up at a red square sliding side to side at the top. Each hit gives 1 point, and 5 hits show "Target destroyed".
+10. Three grey squares stand in a row, and one of them, chosen at random, hides a prize. Clicking the right one turns it green and shows "Found it!", clicking a wrong one turns it red and shows "Empty", and R hides a new prize and makes all squares grey again.
+11. A purple circle starts with radius 10 and grows by 3 with each press of space, while shrinking slowly all the time but never below 10. Reaching radius 200 shows "POP!" and ends the game.
+12. A random capital letter is shown large in the middle, and pressing that key gives 1 point and shows a new letter. After 20 seconds the letter is replaced by "Time is up" and the final score.
+13. A blue circle follows the mouse while a red square chases it at 3 pixels per frame, starting from the top left corner. The seconds survived are counted at the top, and when the two touch everything stops and "Caught!" appears.
+14. Ten small yellow circles lie at random places, and a green square moved with W, A, S and D collects each one it touches. The text at the top counts down from "Left: 10", and at 0 it changes to "All collected!".
+15. A white marker slides back and forth along a grey bar 600 pixels wide that has a green zone 80 pixels wide in the middle. Pressing space stops the marker and shows "Perfect!" if it is in the green zone or "Missed!" if not, and pressing space again starts it moving.
+16. A 3 by 3 grid of 100 by 100 squares starts all black, and clicking a square switches it between black and yellow. When all nine are yellow, "Lights on!" appears below the grid.
+17. A small lander falls faster and faster from the top, and holding the up arrow slows it down and pushes it upward. If its speed is below 3 pixels per frame when it touches the ground at y = 550 the text is "Good landing", otherwise it is "Crash".
+18. A circle, a square and a triangle stand side by side, and the text at the top names one of them at random, such as "Click the triangle". A correct click gives 1 point and names a shape at random again, while a wrong click sets the score back to 0.
+19. An orange circle rests at the left edge at a random height, and a white 20 by 120 goal moves up and down at the right edge. Space shoots the circle straight to the right, and the text shows "Goal!" if it hits the goal or "Wide!" if it misses, before the circle returns to the left.
+20. A yellow circle falls all the time, and each press of space makes it hop upward, while a pair of green bars with a gap of 200 pixels between them moves in from the right over and over. Passing a pair gives 1 point, and touching a bar or the bottom shows "Game over".
+21. Two players take turns clicking a row of 15 white circles, and each click removes one circle, with the text showing "Player 1" or "Player 2" for whose turn it is. A player may press space to end the turn after removing 1, 2 or 3 circles, the turn ends by itself after 3, and whoever removes the last circle wins.
+22. Squares fall one at a time from the top middle, each either red or blue at random, and the player must press the left arrow for red or the right arrow for blue before the square reaches the bottom. A right key gives 1 point and drops the next square slightly faster, and a wrong key or a square reaching the bottom shows "Game over".
+23. A grey wall with a 100 pixel wide opening stands across the middle of the screen, and a pink square starts at the bottom left and moves with the arrow keys. Touching the wall sends it back to the start, and reaching the gold circle at the top right shows "Escaped!" and the number of wall touches.
+24. A dark blue screen shows a random number of white circles from 5 to 15 for 2 seconds, then hides them and asks "How many?". The up and down arrow keys change a number that starts at 10, and Enter shows "Correct!" or "It was 12" with the real number.

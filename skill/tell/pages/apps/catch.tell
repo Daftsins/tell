@@ -1,0 +1,62 @@
+-- move with the arrows or the mouse
+gravity = 1
+score = 0
+lives = 3
+speed = 4
+playing = no
+show "score {score}   lives {lives}"
+
+sign
+  width = 700
+  y = 260
+  x = 50
+  color = black
+  text = "click or press space to play"
+  when lives is 0
+    text = "{score} caught. click or press space to play again"
+  when playing
+    hidden = yes
+  when not playing
+    hidden = no
+
+when not playing and (key space or clicked)
+  score = 0
+  lives = 3
+  speed = 4
+  playing = yes
+when lives is 0
+  playing = no
+while playing
+  make fruit
+  wait 700ms
+
+basket
+  width = 120
+  y = 540
+  color = orange
+  last = mouse.x
+  while key left and x > 0
+    move left 12
+  while key right and x < 680
+    move right 12
+  while mouse.x is not last
+    last = mouse.x
+    x = last - 60
+
+fruit
+  shape = circle
+  color = random (red, yellow, green, pink)
+  x = random 40 760
+  y = -20
+  while playing
+    fall speed
+  when not playing
+    remove
+  when touches basket
+    score += 1
+    speed += 0.12
+    tell basket jump 12 120ms
+    remove
+  when y > 600
+    lives -= 1
+    tell basket say "missed" 500ms

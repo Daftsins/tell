@@ -1,0 +1,19 @@
+-- what goes wrong, and going on after it
+teach share amount people
+  try
+    give amount / people
+  else
+    print "can't share {amount}: {it}"
+    give 0
+print (share 10 4)
+print (share 10 0)
+print (share "a" 2)
+tries = 0
+repeat
+  try
+    tries += 1
+    print 6 / (tries - 1)
+    stop
+  else
+    print "again"
+print "tries: {tries}"

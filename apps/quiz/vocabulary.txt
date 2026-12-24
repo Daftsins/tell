@@ -1,0 +1,11 @@
+uses library
+word results
+word right
+word right takes 1 answer text
+word right takes 2 wanted text
+word right gives yes or no
+setting points number
+setting points start 0
+setting points whole
+unit pause
+unit pauses

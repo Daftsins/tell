@@ -1,0 +1,24 @@
+-- keep the balls off the floor
+lives = 5
+show "lives {lives}"
+bar
+  width = 200
+  y = 560
+  x = 300
+  while key left
+    move left 10
+  while key right
+    move right 10
+while lives > 0
+  make ball
+  wait 2s
+ball
+  shape = circle
+  x = random 40 760
+  y = 0
+  while lives > 0
+    fall 5
+  when touches bar
+    remove
+  when y > 600
+    lives -= 1

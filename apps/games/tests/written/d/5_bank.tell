@@ -1,0 +1,26 @@
+-- three accounts, and a transfer that refuses when there is not enough
+ann
+  owner = "Ann"
+  balance = 100
+
+bob
+  owner = "Bob"
+  balance = 50
+
+cy
+  owner = "Cy"
+  balance = 0
+
+teach transfer payer payee amount
+  if payer.balance < amount
+    show "{payer.owner} has not got {amount}"
+  else
+    payer.balance -= amount
+    payee.balance += amount
+
+transfer ann bob 30
+transfer cy ann 10
+
+show "{ann.owner}: {ann.balance}"
+show "{bob.owner}: {bob.balance}"
+show "{cy.owner}: {cy.balance}"

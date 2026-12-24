@@ -1,0 +1,12 @@
+uses library
+without print
+without ask
+word pressed
+word pressed gives yes or no
+word pressed changes always
+word show
+word show takes 1 text live
+setting label text
+setting label start ""
+setting off yes or no
+setting off start no

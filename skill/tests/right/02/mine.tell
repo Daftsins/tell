@@ -1,0 +1,19 @@
+says = "break 1:30"
+show says
+
+go
+  label = "start the break"
+  when pressed
+    off = yes
+    left = 90
+    repeat while left > 0
+      minutes = rounded (left / 60) down
+      seconds = remainder left 60
+      if seconds < 10
+        says = "break {minutes}:0{seconds}"
+      else
+        says = "break {minutes}:{seconds}"
+      wait 1s
+      left -= 1
+    says = "back to work"
+    off = no

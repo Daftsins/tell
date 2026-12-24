@@ -1,0 +1,13 @@
+connect strings
+connect strings bright tail
+bright
+  part = filter
+  cutoff = 400
+  repeat while cutoff < 3000
+    wait 1s
+    cutoff *= 2
+  tail.again = 80%
+tail
+  part = echo
+  gap = 500ms
+  again = 20%

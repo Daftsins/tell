@@ -1,0 +1,4 @@
+name = ask "What is your name?"
+town = ask "What town do you live in?"
+print "Hello {name} from {town}!"
+

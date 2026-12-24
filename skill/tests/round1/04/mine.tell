@@ -1,0 +1,17 @@
+connect strings rough tail
+wait 10s
+connect strings tail
+
+rough
+  part = drive
+  amount = 60%
+
+tail
+  part = echo
+  gap = 200ms
+  slide = no -- the pitch doesn't bend when gap changes
+  every 3s
+    if gap is 200ms
+      gap = 400ms
+    else
+      gap = 200ms

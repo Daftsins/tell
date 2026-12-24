@@ -1,0 +1,13 @@
+sentence = "the cat and the dog and the bird"
+best = ""
+most = 0
+each sentence.words
+  candidate = it
+  seen = 0
+  each sentence.words
+    if it is candidate
+      seen += 1
+  if seen > most
+    best = candidate
+    most = seen
+show "{best} appears {most} times"

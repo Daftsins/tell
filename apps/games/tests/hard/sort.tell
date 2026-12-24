@@ -1,0 +1,14 @@
+teach sorted list
+  result = list
+  repeat result.count
+    i = 1
+    repeat result.count - 1
+      if result.(i) > result.(i + 1)
+        kept = result.(i)
+        result.(i) = result.(i + 1)
+        result.(i + 1) = kept
+      i += 1
+  give result
+nums = 5, 3, 9, 1, 7
+answer = sorted nums
+show "{answer} from {nums}"

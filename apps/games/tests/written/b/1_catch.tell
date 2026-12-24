@@ -1,0 +1,40 @@
+-- Catch: a paddle, a falling ball, score and lives
+score = 0
+lives = 3
+
+paddle
+  shape = square
+  size = 2
+  color = blue
+  x = 400
+  y = 560
+  while key left
+    move left 8
+  while key right
+    move right 8
+
+ball
+  shape = circle
+  size = 1
+  color = red
+  x = random 40 760
+  y = 0
+  teach serve
+    x = random 40 760
+    y = 0
+  when touches paddle
+    score += 1
+    serve
+  when y > 600
+    lives -= 1
+    serve
+  every 16ms
+    move down 3
+
+hud
+  x = 400
+  y = 20
+  show "Score {score}   Lives {lives}"
+
+when lives is 0
+  say "Game over"

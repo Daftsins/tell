@@ -1,0 +1,15 @@
+word key
+word key takes 1 which name
+word key takes 1 choice left
+word key takes 1 choice right
+word key takes 1 choice up
+word key takes 1 choice down
+word key takes 1 choice space
+word key takes 1 choice enter
+word key takes 1 choice escape
+word key takes 1 choice tab
+word key takes 1 choice shift
+word key takes 1 choice backspace
+word key takes 1 signs
+word key gives yes or no
+word key changes always

@@ -1,0 +1,117 @@
+uses library
+uses keys
+word anywhere
+word anywhere gives spot
+word clicked
+word clicked gives yes or no
+word clicked changes always
+word distance
+word distance takes 1 what thing spot list
+word distance takes 1 of thing spot
+word distance gives number
+word distance changes always
+word jump
+word jump takes 1 high number
+word jump takes 1 start 120
+word jump takes 2 long time
+word jump takes 2 start 0.6s
+word jump any_order
+word jump takes_time
+word make
+word make takes 1 what new thing
+word make takes 2 where spot
+word make takes 2 maybe
+word make any_order
+word mouse
+word mouse gives spot
+word mouse part down yes or no
+word mouse part x number
+word mouse part y number
+word mouse changes always
+word move
+word move takes 1 where direction thing spot nothing
+word move takes 2 amount number
+word move takes 2 maybe
+word move takes 3 long time
+word move takes 3 maybe
+word move any_order
+word move takes_time
+word nearest
+word nearest takes 1 what thing spot list
+word nearest takes 1 of thing spot
+word nearest gives thing spot nothing
+word nearest changes always
+word remove
+word remove takes 1 what thing list
+word remove takes 1 of thing
+word remove takes 1 maybe
+word restart
+word restart gives never
+word restart takes_time
+word say
+word say takes 1 what text number
+word say takes 2 long time
+word say takes 2 maybe
+word say any_order
+word say takes_time
+word screen
+word screen gives parts
+word screen part height number
+word screen part width number
+word sees
+word sees takes 1 what thing
+word sees takes 2 far number
+word sees takes 2 start 200
+word sees any_order
+word sees finds
+word sees changes always
+word show
+word show takes 1 text live
+word sound
+word sound takes 1 name text
+word touches
+word touches takes 1 what thing list name
+word touches takes 1 of thing
+word touches takes 1 choice edge
+word touches finds
+word touches changes always
+value black color
+value blue color
+value brown color
+value circle shape
+value down direction
+value edge
+value gray color
+value green color
+value left direction
+value orange color
+value pink color
+value purple color
+value red color
+value right direction
+value square shape
+value triangle shape
+value up direction
+value white color
+value yellow color
+setting background color
+setting background start black
+setting background whole
+setting color color
+setting color start white
+setting height number
+setting height follows size
+setting hidden yes or no
+setting hidden start no
+setting shape shape
+setting shape start square
+setting size number
+setting size start 40
+setting text text
+setting text start ""
+setting width number
+setting width follows size
+setting x number
+setting x follows size width shape
+setting y number
+setting y follows size height shape

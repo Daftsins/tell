@@ -1,0 +1,8 @@
+clicks = 0
+show "{clicks} clicks"
+
+button
+  size = 120
+  text = "Click me"
+  when clicked
+    clicks += 1

@@ -1,0 +1,19 @@
+-- the word that appears most often, and how many times
+sentence = "the cat and the dog and the bird"
+words = sentence.words
+best = ""
+best_count = 0
+i = 0
+repeat words.count
+  i += 1
+  word = words.(i)
+  how_many = 0
+  j = 0
+  repeat words.count
+    j += 1
+    if words.(j) is word
+      how_many += 1
+  if how_many > best_count
+    best = word
+    best_count = how_many
+show "{best} appears {best_count} times"

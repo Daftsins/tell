@@ -1,0 +1,11 @@
+distanceKm = ask "How many kilometres is the trip?"
+usage = ask "How many litres per 100 km does the car use?"
+price = ask "What is the price per litre?"
+-- litres are km * usage / 100, and cents are 100 times the cost
+cents = rounded (distanceKm * usage * price)
+rest = remainder cents 100
+whole = (cents - rest) / 100
+if rest < 10
+  print "Fuel cost: {whole}.0{rest}"
+else
+  print "Fuel cost: {whole}.{rest}"

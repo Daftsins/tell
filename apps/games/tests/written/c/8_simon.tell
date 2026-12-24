@@ -1,0 +1,78 @@
+pads = redpad, bluepad, greenpad, yellowpad
+order = nothing
+place = 1
+listening = no
+
+redpad
+  x = 310
+  y = 210
+  size = 160
+  color = red
+  teach flash
+    color = white
+    wait 400ms
+    color = red
+  when clicked
+    press redpad
+
+bluepad
+  x = 490
+  y = 210
+  size = 160
+  color = blue
+  teach flash
+    color = white
+    wait 400ms
+    color = blue
+  when clicked
+    press bluepad
+
+greenpad
+  x = 310
+  y = 390
+  size = 160
+  color = green
+  teach flash
+    color = white
+    wait 400ms
+    color = green
+  when clicked
+    press greenpad
+
+yellowpad
+  x = 490
+  y = 390
+  size = 160
+  color = yellow
+  teach flash
+    color = white
+    wait 400ms
+    color = yellow
+  when clicked
+    press yellowpad
+
+teach nextround
+  listening = no
+  wait 1s
+  order += random pads
+  each order
+    tell it flash
+    wait 600ms
+  place = 1
+  listening = yes
+
+teach press pad
+  if listening
+    tell pad flash
+    if pad is order.(place)
+      place += 1
+      if place > order.count
+        nextround
+    else
+      listening = no
+      say "You reached {order.count}"
+      order = nothing
+      wait 2s
+      nextround
+
+nextround

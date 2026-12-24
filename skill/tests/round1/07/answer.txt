@@ -1,0 +1,13 @@
+I fixed it in `mine.tell`: line 23 now says `when y > 600` instead of `while y > 600`. I couldn't run the game here, so I only checked this against Tell's rules.
+
+**What went wrong**
+- `while` repeats its lines for as long as its test is true, about 60 times a second. A ball that got past the bar kept taking lives for as long as it was below 600.
+- `fall` normally takes a ball away once it is completely off the screen. But your balls only fall `while lives > 0`.
+- When the lives reached 0, the ball stopped just below 600 and was never taken away. Its `y` stayed above 600, so the lives kept racing down below zero.
+
+**Why this fixes it**
+- `when` does its lines once, at the moment the test becomes true. Each ball passes 600 only once, so it costs one life. Then it falls on and disappears.
+- At 0 lives, the balls stop where they are and no new ones come. The stopped balls can't take any more lives.
+
+Your other `while` lines are right as they are, because moving, falling and making balls should all repeat.
+

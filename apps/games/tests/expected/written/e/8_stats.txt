@@ -1,0 +1,1 @@
+  0.02  screen: sum: 108 | average: 18 | largest: 42 | smallest: 4 | reversed: 42, 23, 16, 15, 8, 4

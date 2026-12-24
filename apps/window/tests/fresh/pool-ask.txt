@@ -1,0 +1,7 @@
+Think up 24 small tools and 24 small games, as tasks for people who never programmed and are writing their first programs.
+
+A tool asks the person questions and prints what comes out. A game has a screen of 800 by 600 with squares, circles and triangles that move, touch, show text and react to keys and clicks. There is no sound, there are no files, no internet and no pictures.
+
+Say each one in one or two plain sentences, with exact keys, places, texts and numbers, so that a stranger can tell whether the finished program works. Each is different from all the others, and takes 5 to 25 lines of code. Don't write any code and don't name a programming language.
+
+Answer with two numbered lists and nothing else: first a line TOOLS and 1 to 24 below it, then a line GAMES and 1 to 24 below it.

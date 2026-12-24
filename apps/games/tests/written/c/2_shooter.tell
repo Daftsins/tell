@@ -1,0 +1,50 @@
+score = 0
+
+player
+  x = 400
+  y = 550
+  size = 50
+  color = blue
+  while key left
+    move left 6
+  while key right
+    move right 6
+  when key space
+    make bullet
+
+bullet
+  shape = circle
+  size = 10
+  color = yellow
+  x = player.x
+  y = player.y - 30
+  while y > -20
+    move up 10
+  when y < 0
+    remove
+  when touches enemy
+    score += 10
+    remove it
+    remove
+
+enemy
+  size = 40
+  color = red
+  x = random 20 780
+  y = 0
+  while y < 620
+    move down 3
+  when y > 600
+    remove
+  when touches player
+    say "Game over"
+    wait 2s
+    restart
+
+every 1.5s
+  make enemy
+
+board
+  x = 80
+  y = 30
+  show "Score: {score}"

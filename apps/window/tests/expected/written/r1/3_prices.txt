@@ -1,0 +1,7 @@
+  0.00  asks: Next price?
+  0.02  screen: 
+  0.53  asks: Next price?
+  1.05  asks: Next price?
+  1.58  asks: Next price?
+  2.12  asks: Next price?
+  2.65  Total: 7.50

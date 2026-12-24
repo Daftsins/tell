@@ -1,0 +1,30 @@
+tempo = 124
+
+kick
+  when tempo > 0
+    repeat 4
+      play "bd ~ bd ~"
+
+drums
+  when tempo > 0
+    wait 4bars
+    repeat 3
+      play "bd sd [hh hh] ~"
+    play "sd sd sd sd"
+    repeat 3
+      play "bd sd [hh hh] ~"
+    play "sd sd sd sd"
+    wait 2bars
+    play "bd sd [hh hh] ~"
+    play "sd sd sd sd"
+    repeat 3
+      play "bd sd [hh hh] ~"
+    play "sd sd sd sd"
+    repeat 2
+      play "bd sd [hh hh] ~"
+
+bass
+  when tempo > 0
+    wait 4bars
+    repeat 18
+      play "bass ~ bass ~"

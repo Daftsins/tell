@@ -1,0 +1,22 @@
+The `connect` line came too late, so I moved it above the `repeat` in `mine.tell`. I couldn't run it here, so I've only checked it against Tell's rules, not by ear.
+
+**What was wrong:** Tell does its lines from top to bottom, and a `repeat` with a number has to finish before the line below it gets its turn. Yours takes 20 × 500ms, which is ten seconds. All that time the volume was rising, but `connect` hadn't led any sound to your ear yet. When it finally did, the volume was already at 100%.
+
+**Now the file reads:**
+
+```
+-- comes in softly in ten seconds
+volume = 0
+connect strings tail
+repeat 20
+  volume += 5%
+  wait 500ms
+tail
+  part = echo
+  gap = 250ms
+```
+
+The strings are now connected at volume 0, so you hear nothing at that moment. The `repeat` then goes up to 5% at once and adds 5% every half second. It reaches 100% after nine and a half seconds, and the last `wait` ends at ten.
+
+`volume = 0` has to stay above `connect`, because the volume is 50% until you set it. The rest of the file is as you wrote it.
+

@@ -1,0 +1,9 @@
+vowels = "a", "e", "i", "o", "u", "A", "E", "I", "O", "U"
+found = 0
+answer = ask "Type a sentence:"
+sentence = "{answer}"
+each sentence.letters
+  if vowels has it
+    found += 1
+print "Vowels: {found}"
+

@@ -1,0 +1,17 @@
+-- three in a row and you get a star
+row = 0
+cards = nothing
+cards += "2 + 2", 4
+cards += "3 + 4", 7
+cards += "5 + 4", 9
+cards += "6 + 5", 11
+each cards c
+  given = ask c.1
+  if right given c.2
+    row += 1
+  else
+    row = 0
+  if row is 3
+    print "A star! Three in a row"
+    row = 0
+results

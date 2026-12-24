@@ -1,0 +1,13 @@
+bag = "map", "rope"
+when bag.count is 3
+  print "my bag is full:"
+  each bag
+    print it
+when bag has "key" and bag has "map"
+  print "I can open it now"
+
+wait 500ms
+bag += "key"
+wait 250ms
+bag -= "map"
+print bag

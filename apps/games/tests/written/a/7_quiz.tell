@@ -1,0 +1,34 @@
+score = 0
+q = 1
+right = "a"
+
+when q is 1
+  right = "a"
+  say "2 + 2 = ?   a: 4   b: 5"
+
+when q is 2
+  right = "a"
+  say "Capital of France?   a: Paris   b: Rome"
+
+when q is 3
+  right = "b"
+  say "Grass is?   a: blue   b: green"
+
+when q is 4
+  say "Score: {score} out of 3"
+
+when key a
+  judge "a"
+
+when key b
+  judge "b"
+
+teach judge pick
+  if q < 4
+    if pick is right
+      score += 1
+      say "Right"
+    else
+      say "Wrong"
+    wait 1s
+    q += 1

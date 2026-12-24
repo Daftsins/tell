@@ -1,0 +1,9 @@
+sword
+  damage = 5
+  title = "Rusty sword"
+bag = nothing
+teach start_game
+  bag += sword
+  each bag thing_in_bag
+    say "{it.title} does {it.damage}"
+start_game

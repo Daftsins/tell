@@ -1,0 +1,16 @@
+teach double n
+  give n * 2
+teach bigger a b
+  if a > b
+    give a
+  give b
+teach countdown n
+  if n is 0
+    print "go"
+  else
+    print n
+    countdown n - 1
+
+print (double 4) (bigger 3 7)
+print (double (bigger 3 7)) + 1
+countdown 3

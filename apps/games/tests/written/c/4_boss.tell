@@ -1,0 +1,53 @@
+player
+  x = 400
+  y = 500
+  size = 40
+  color = blue
+  while key left
+    move left 6
+  while key right
+    move right 6
+  while key up
+    move up 6
+  while key down
+    move down 6
+
+boss
+  x = 300
+  y = 150
+  size = 120
+  color = purple
+  health = 10
+  when clicked
+    health -= 1
+  while health > 5
+    move right 200 2s
+    move left 200 2s
+  when health <= 5
+    color = red
+  while health <= 5 and health > 0
+    move player 2
+  when health <= 0
+    repeat 8
+      make spark
+    remove
+
+spark
+  shape = circle
+  size = 12
+  color = orange
+  x = boss.x
+  y = boss.y
+  vx = random -8 8
+  vy = random -8 8
+  while yes
+    x += vx
+    y += vy
+  when yes
+    wait 1s
+    remove
+
+board
+  x = 100
+  y = 30
+  show "Boss health: {boss.health}"

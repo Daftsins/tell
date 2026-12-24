@@ -1,0 +1,9 @@
+gravity = 0.5
+ball
+  y = 100
+  speed = 0
+  while y < 500
+    speed += gravity
+    y += speed
+  when y > 499
+    say "landed"

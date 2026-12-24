@@ -1,0 +1,6 @@
+fact 1: yes "It's a small vocabulary trainer: it shows you a French word and you type the English one."
+fact 2: yes "If any cards are left, another round begins with only those."
+fact 3: yes "Any word you get wrong comes back in the next round, until you've had each one right once."
+fact 4: yes "You get 4 questions, and the last line says `Done in 2 rounds`."
+fact 5: yes "You get 4 questions, and the last line says `Done in 2 rounds`."
+wrong: none

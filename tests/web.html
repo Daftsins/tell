@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- Tell in a web browser. This page runs the tests; one of your own needs the same four steps: load wasmoon, give it Tell's files, make a Lua, run.
+     It stands in one folder with wasmoon.js and lua.js (tests/get-luas.sh) and files.js (tests/bundle.lua): web.sh puts them there and opens
+     web.html#PART or web.html#PART,apps/NAME. A script that is there already may be loaded from a file, and nothing else may. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Tell's tests in a web browser</title>
+<pre>The page didn't get to its end.</pre>
+<script>
+const said = []
+function show(text) { said.push(text); document.querySelector("pre").textContent = said.join("\n") }
+window.addEventListener("error", e => show(e.target.src ? "This script couldn't be loaded: " + e.target.getAttribute("src") : "The page: " + e.message), true)
+</script>
+<script src="wasmoon.js"></script>
+<script src="lua.js"></script>
+<script src="files.js"></script>
+<script>
+(async () => {
+  const factory = new wasmoon.LuaFactory(LUA_WASM)
+  for (const [path, bytes] of FILES) await factory.mountFile(path, Uint8Array.from(bytes, c => c.charCodeAt(0)))
+  await factory.mountFile("files.txt", FILES.map(f => f[0]).join("\n") + "\n")
+  const lua = await factory.createEngine()
+  const { FS } = (await factory.getLuaModule()).module
+  const parts = decodeURIComponent(location.hash.slice(1)).split(",").map(s => JSON.stringify(s))
+  try { await lua.doString(`arg = { [0] = "tests/web.lua", ${parts} } dofile("tests/web.lua")`) }
+  finally { show(new TextDecoder().decode(FS.readFile("said.txt")).trimEnd()) }
+})().catch(e => show("The page: " + e.message))
+</script>
+</html>

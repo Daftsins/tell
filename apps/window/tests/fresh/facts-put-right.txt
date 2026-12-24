@@ -1,0 +1,2 @@
+8 - fact 4: over all the runs the prize isn't always under the same square
+16 - fact 1: it starts at y 50 (the first picture is taken a frame later, when it has fallen up to 0.15) and in A falls faster and faster, 0.05 more each frame, so it is on the ground after 2.2 to 2.5 s

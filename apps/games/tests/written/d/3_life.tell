@@ -1,0 +1,49 @@
+-- Conway's Game of Life on a 10 by 10 grid, a glider to start
+-- cells are numbered 1 to 100, row by row; yes is alive
+cells = nothing
+repeat 100
+  cells += no
+cells.(2) = yes
+cells.(13) = yes
+cells.(21) = yes
+cells.(22) = yes
+cells.(23) = yes
+alive = 0
+
+every 500ms
+  upcoming = nothing
+  i = 0
+  repeat 100
+    i += 1
+    col = remainder (i - 1) 10
+    row = (i - 1 - col) / 10
+    around = 0
+    dr = -1
+    repeat 3
+      dc = -1
+      repeat 3
+        r = row + dr
+        c = col + dc
+        if not (dr is 0 and dc is 0)
+          if r >= 0 and r <= 9 and c >= 0 and c <= 9
+            if cells.((r * 10) + c + 1) is yes
+              around += 1
+        dc += 1
+      dr += 1
+    if cells.(i) is yes
+      if around is 2 or around is 3
+        upcoming += yes
+      else
+        upcoming += no
+    else
+      if around is 3
+        upcoming += yes
+      else
+        upcoming += no
+  cells = upcoming
+  alive = 0
+  each cells
+    if it is yes
+      alive += 1
+
+show "{alive} cells alive"

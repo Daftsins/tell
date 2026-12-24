@@ -1,0 +1,5 @@
+  0.00  asks: How long is the room in metres?
+  0.02  screen: 
+  0.53  asks: How wide is the room in metres?
+  1.05  Area: 7
+  1.05  Around: 11

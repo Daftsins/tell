@@ -1,0 +1,11 @@
+tempo = 120
+
+kick
+  loop "bd*4"
+
+clap
+  loop "~ cp ~ cp"
+
+-bass
+  voice = saw
+  loop "a1 a1 c2 e2"

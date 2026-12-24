@@ -1,0 +1,30 @@
+background = gray
+made = 0
+lit = 0
+cell
+  size = 100
+  color = black
+  made += 1
+  index = made - 1
+  col = remainder index 3
+  row = (index - col) / 3
+  x = 290 + col * 110
+  y = 190 + row * 110
+  when clicked
+    if color is black
+      color = yellow
+      lit += 1
+    else
+      color = black
+      lit -= 1
+message
+  y = 530
+  size = 100
+  text = "Lights on!"
+  hidden = yes
+  when lit is 9
+    hidden = no
+  when lit < 9
+    hidden = yes
+repeat 9
+  make cell

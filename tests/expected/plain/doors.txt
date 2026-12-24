@@ -1,0 +1,6 @@
+  0.00  who is there?
+  0.50  a friend
+  0.50  thank you
+  1.00  the door sleeps
+  1.00  the guest sleeps
+  1.10  the last one was the guest

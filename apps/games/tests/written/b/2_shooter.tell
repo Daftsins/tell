@@ -1,0 +1,52 @@
+-- Shooter: move, fire with space, enemies fall every 1.5s
+score = 0
+
+player
+  shape = triangle
+  size = 1.5
+  color = green
+  x = 400
+  y = 560
+  while key left
+    move left 6
+  while key right
+    move right 6
+  when key space
+    make bullet
+
+bullet
+  shape = square
+  size = 0.5
+  color = yellow
+  x = player.x
+  y = player.y
+  when y < 0
+    remove
+  when touches enemy
+    score += 10
+    remove it
+    remove
+  every 16ms
+    move up 8
+
+every 1.5s
+  make enemy
+
+enemy
+  shape = circle
+  size = 1
+  color = red
+  x = random 40 760
+  y = 0
+  when y > 600
+    remove
+  when touches player
+    say "Game over"
+    restart
+  every 16ms
+    move down 2
+
+hud
+  x = 400
+  y = 20
+  show "Score {score}"

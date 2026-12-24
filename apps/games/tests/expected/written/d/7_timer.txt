@@ -1,0 +1,4 @@
+  0.02  screen: 60 s left
+  1.00  screen: 59 s left
+  2.00  screen: 58 s left
+  3.00  screen: 57 s left

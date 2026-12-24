@@ -1,0 +1,27 @@
+tempo = 120
+
+-- intro 4, verse 8, chorus 8, verse 8, chorus 8, then silence
+
+hats
+  repeat 36
+    play "hh*8"
+
+drums
+  wait 4bars
+  repeat 32
+    play "bd sd bd sd"
+
+bass
+  voice = saw
+  wait 4bars
+  repeat 32
+    play "c2 c2 eb2 g2"
+
+lead
+  voice = pulse
+  wait 12bars
+  repeat 8
+    play "c4 eb4 g4 bb4"
+  wait 8bars
+  repeat 8
+    play "c4 eb4 g4 bb4"

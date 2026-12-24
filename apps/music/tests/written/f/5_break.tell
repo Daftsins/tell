@@ -1,0 +1,7 @@
+tempo = 120
+
+breakbeat
+  loop "0 4 2 6 1 5 3 7"
+    slices "break" 8
+    every 8bars
+      reverse

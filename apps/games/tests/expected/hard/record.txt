@@ -1,0 +1,2 @@
+  0.00  program says: Rusty sword does 5
+  0.02  screen: 
