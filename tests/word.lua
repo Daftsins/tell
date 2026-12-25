@@ -67,6 +67,11 @@ return { app = app, main = function(H)
       H.check("a new word does it: " .. c[1], table.concat(outs, " | ") == c[4] and told == "", table.concat(outs, " | ") .. told)
     end)
   end
+  H.try("a new word: the list has it, though nobody said what it does", function()
+    local rows = compiler.suggest("n = 0\nunt", 2, "unt", H.vocabulary(me))
+    H.check("a new word: the list has it, though nobody said what it does", rows and #rows == 1 and rows[1].name == "until" and rows[1].help == "" and rows[1].example == UNTIL.example,
+      rows and #rows .. " rows" or "no list")
+  end)
   local function brings(name)                                        -- an app with a word of that name
     return { name = "bells", kit = 1, setup = function(a) a.word { name = name, help = "Made up.", run = function() end } end }
   end

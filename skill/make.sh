@@ -13,7 +13,7 @@ fail() { echo "FAIL skill: $*"; bad=1; }
 fill() {                                                             # all copies, into that folder
   local to=$1 f name
   mkdir -p "$to/pages/apps" || return 1
-  cp LICENSE "$to/LICENSE" && cp CARD.md RULES.md KIT.md "$to/pages/" || return 1
+  cp LICENSE "$to/LICENSE" && cp CARD.md RULES.md SOUND.md KIT.md "$to/pages/" || return 1
   cp apps/library/EXAMPLES.md "$to/pages/EXAMPLES.md" && cp apps/window/WORDS.md "$to/pages/WINDOW.md" &&
     cp apps/music/PATTERNS.md "$to/pages/PATTERNS.md" || return 1
   for f in apps/*/REFERENCE.md apps/*/program.tell; do

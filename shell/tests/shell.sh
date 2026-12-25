@@ -3,7 +3,7 @@
 # anything is wrong. Nothing of the owner's is touched: its program goes to a new folder.   bash shell/tests/shell.sh [NAME]     without a name: blank
 NAME=${1:-blank}; MOST=60                                            # seconds for all of it
 NAMES=("opens" "a right save takes over" "a wrong save keeps the old one, and shows the line" "a save from outside" "both changed it, and nothing is lost" "cmd-S right after somebody else's save"
-  "opened again after somebody else's save" "a wrong save after it stopped by itself" "and a right one begins" "quits and keeps the text")
+  "opened again after somebody else's save" "a wrong save after it stopped by itself" "and a right one begins" "the words that fit come, and tab takes one" "quits and keeps the text")
 cd "$(dirname "$0")/../.." || exit 1
 bash shell/build.sh "$NAME" || exit 1
 APP="$PWD/.build/$NAME.app"; LS=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
@@ -28,6 +28,7 @@ fi
 cat "$D/results.txt" 2>/dev/null
 grep -q '^FAIL' "$D/results.txt" && bad=1
 for name in "${NAMES[@]}"; do grep -qxF "ok   $name" "$D/results.txt" || { bad=1; grep -qF "FAIL $name" "$D/results.txt" || echo "FAIL $name: it never ran"; }; done
+.luas/bin/lua5.4 tests/shown.lua "$NAME" "$D/shown.txt" $([ -d "apps/$NAME" ] || echo "shell/tests/$NAME") || bad=1                      # the rows that were shown are those of Tell itself
 [ ! -s "$D/errors.txt" ] || { bad=1; echo "FAIL who makes it is told:"; head -20 "$D/errors.txt"; }
 [ "$before" = "$(theirs)" ] || { bad=1; echo "FAIL the owner's own files changed"; }
 echo "$NAME: $(grep -c '^ok' "$D/results.txt") ok in $SECONDS s. Pictures: $D"

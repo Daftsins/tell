@@ -1,5 +1,5 @@
 #!/bin/bash
-# the `tell` command as a person types it: run, check, build, and what was built on every Lua there is. Takes some 8 s. Ends with 1 if anything is wrong.
+# the `tell` command as a person types it: run, check, build, sound, and what was built on every Lua there is. Takes some 15 s. Ends with 1 if anything is wrong.
 cd "$(dirname "$0")/.." || exit 1
 N="$PWD"; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; bad=0; n=0
 is() { n=$((n + 1)); [ "$2" = "$3" ] || { bad=1; echo "FAIL command: $1 gives \`$2\` and should give \`$3\`"; }; }
@@ -44,6 +44,37 @@ is "a built program has the whole licence in it" "$(sed -n '4,/^local T/p' "$D/a
 for lua in "$N/.luas/bin/lua5.1" "$N/.luas/bin/lua5.4" lua5.5 luajit; do
   is "built, on $(basename "$lua")" "$(cd /; printf 'Tom\n4\n' | "$lua" "$D/a.lua"; echo $?)" $'Name? Price? hi Tom, 8\ndone\n0'
   is "built, a mistake in the other file, on $(basename "$lua")" "$(cd /; printf 'Tom\nx\n' | "$lua" "$D/a.lua" 2>&1 | grep -c 'In `tools`, line 2')" "1"
+done
+# `tell sound`: here, and as somebody has it who got Tell with the window
+sounds() {                                                           # which Tell, and its folder
+  local W="$D/$1" T="$2/tell" old; mkdir "$W"; mine() { perl -e 'alarm 20; exec @ARGV' "$T" "$@" 2>&1; }
+  printf 'glow = knob 4.25 1 30\n\nevery sample\n  sound = soft (sound * glow)\n' > "$W/warm.tell"
+  is "$1: sound" "$(mine sound "$W/warm.tell"; echo $?)" "Made $W/warm.h. In C++ it is \`Warm\`."$'\n0'
+  is "$1: sound says which Tell made it" "$(sed -n 1p "$W/warm.h")" "// made by \`tell sound\` of Tell $VERSION from warm.tell. Change that one, not this one."
+  is "$1: the struct has the name, and the number is in it" "$(grep -c -e '^struct Warm {' -e 'start\[\] = { 4.25 }' "$W/warm.h")" "2"
+  sed -i.old 's/4.25/7.5/' "$W/warm.tell"; mine sound "$W/warm" > /dev/null
+  is "$1: made again after a change" "$(grep -c 'start\[\] = { 7.5 }' "$W/warm.h"; grep -c '4\.25' "$W/warm.h")" $'1\n0'
+  mkdir "$W/some"; is "$1: sound to a place" "$(mine sound "$W/warm.tell" "$W/some/where.h"; cmp "$W/warm.h" "$W/some/where.h"; echo $?)" "Made $W/some/where.h. In C++ it is \`Warm\`."$'\n0'
+  is "$1: a place that isn't there" "$(mine sound "$W/warm.tell" "$W/none/where.h" | cut -d: -f1; ls "$W" | grep -c none)" "$W/none/where.h can't be written"$'\n0'
+  old=$(cat "$W/warm.h"); printf 'every sample\n  sound *= 2\n  wait 1s\n' > "$W/warm.tell"; cp "$W/warm.tell" "$W/new.tell"
+  is "$1: a mistake in a sound" "$(mine sound "$W/warm.tell" | cut -d. -f1; mine sound "$W/new.tell" > /dev/null; echo $?)" $'line 3: `wait` isn\'t possible in a sound\n1'
+  is "$1: and no file is made or changed" "$(ls "$W" | grep -c new.h; [ "$(cat "$W/warm.h")" = "$old" ] && echo same)" $'0\nsame'
+  printf 'every sample\n  sound = 0\n' > "$W/own.tell"; echo mine > "$W/own.h"
+  is "$1: somebody's own .h stays" "$(mine sound "$W/own.tell"; echo $?; cat "$W/own.h")" "There is already a $W/own.h, and Tell didn't make it, so it stays as it is."$'\n1\nmine'
+  printf 'x = 1\n' > "$W/none.tell"
+  is "$1: a program that is no sound" "$(mine sound "$W/none.tell"; echo $?; ls "$W" | grep -c none.h)" $'This program is no sound: it has no line `every sample` with lines under it.\n1\n0'
+  printf 'print "mine"\n' > "$W/sound.tell"; is "$1: a program called sound" "$(cd "$W"; mine sound; echo $?)" $'mine\n0'
+  is "$1: the help names it" "$(mine help | grep -c '^tell sound ')" "1"
+}
+sounds "this Tell" "$N"
+bash pack.sh "$D/packed" apps/window; is "it can be packed" $? 0; sounds "a packed Tell" "$D/packed"
+# any name of a file becomes one that C++ takes, and none of them meets a name in the header
+for name in "my old-echo:MyOldEcho" "3 taps:Sound3Taps" "NAN:Nan" "EOF:Eof" "side:Side" "one_side:OneSide" "class:Class" "S:S" "some:Some" "Mode:Mode" "été:T" "...:Sound" "warm:Warm"; do
+  printf 'tape = memory 1ms\nevery sample\n  tape += sound\n  sound = ago tape 1ms\n' > "$D/${name%:*}.tell"; tell sound "$D/${name%:*}.tell" "$D/named.h" > "$D/said"
+  is "the struct of ${name%:*}.tell" "$(sed -n 's/^struct \(.*\) {$/\1/p' "$D/named.h")" "${name#*:}"
+  if command -v clang++ > /dev/null; then
+    printf '#include "%s"\nint main() { %s x; x.prepare(48000); const float *in[2] = {}; float *out[2] = {}; x.play(in, out, 0); }\n' "$D/named.h" "${name#*:}" > "$D/named.cpp"
+    is "C++ takes ${name#*:}" "$(clang++ -std=c++17 -Wall -Wextra -Wshadow -Werror -fsyntax-only "$D/named.cpp" 2>&1)" ""; fi
 done
 # the shopping list just as it stands on the library's page, first and second time, and built
 mkdir "$D/shop"; sed -n '/^## A whole program/,$s/^    //p' apps/library/WORDS.md > "$D/shop/shop.tell"

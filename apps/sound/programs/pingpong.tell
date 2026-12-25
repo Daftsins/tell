@@ -1,0 +1,16 @@
+-- An echo that goes from side to side.
+tennisgap = knob 70ms 1ms 250ms
+tennisagain = knob 50% 0% 90%
+lefttennis = memory 250ms
+righttennis = memory 250ms
+
+every sample
+  leftbounce = ago lefttennis tennisgap
+  rightbounce = ago righttennis tennisgap
+  bothtogether = (left + right) / 2
+  lefttennis += bothtogether + rightbounce * tennisagain
+  righttennis += leftbounce * tennisagain
+  left += leftbounce
+  right += rightbounce
+
+-- The test turns tennisagain after 45%, to 0.9, with tennisgap at 0.001: what comes again is only heard in the next echo.

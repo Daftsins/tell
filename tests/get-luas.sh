@@ -1,5 +1,5 @@
 #!/bin/bash
-# puts the Luas the tests need and this Mac may not have in .luas/bin, and the one for a web browser in .luas/web. Nothing is installed on the system.
+# puts the Luas the tests need and this Mac may not have in .luas/bin, one to build into an app in .luas/lua5.4, and the one for a web browser in .luas/web. Nothing is installed on the system.
 set -e
 cd "$(dirname "$0")/.."
 BIN="$PWD/.luas/bin"; mkdir -p "$BIN"
@@ -7,7 +7,7 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 
 fetch() {                                                            # name, address, sha256: a checked download in its own folder
   mkdir -p "$W/$1"
-  curl -sSfL -o "$W/$1/archive" "$2"
+  curl -sSfL --retry 3 --connect-timeout 20 --speed-limit 1 --speed-time 20 -o "$W/$1/archive" "$2"
   local got; got=$(shasum -a 256 "$W/$1/archive" | cut -d' ' -f1)
   if [ "$got" != "$3" ]; then echo "$2 is not the file we expected, so it wasn't opened. Its sum is $got"; exit 1; fi
 }
@@ -20,6 +20,17 @@ lua() {                                                              # name, ver
 }
 lua lua5.1 5.1.5 2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333
 lua lua5.4 5.4.9 2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6
+
+LIB="$PWD/.luas/lua5.4"                                              # that Lua to build into an app: the window of apps/sound plays with it (shell/build.sh)
+if [ "$(uname)" != Darwin ]; then :
+elif [ -f "$LIB/liblua.a" ] && [ -f "$LIB/lua.hpp" ]; then echo "Lua 5.4 to build in is here already"
+else
+  fetch lib https://www.lua.org/ftp/lua-5.4.9.tar.gz 2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6
+  tar -xzf "$W/lib/archive" -C "$W/lib"; S="$W/lib/lua-5.4.9/src"
+  # posix: with it Lua's own calls use _setjmp, and the usual setjmp of a Mac asks the system each time, which an audio thread may not
+  make -s -C "$S" liblua.a CC="cc -arch arm64 -mmacosx-version-min=13.0" SYSCFLAGS=-DLUA_USE_POSIX
+  mkdir -p "$LIB"; cp "$S"/{lua.h,luaconf.h,lualib.h,lauxlib.h,lua.hpp} "$LIB/"; cp "$S/liblua.a" "$LIB/"; echo "Lua 5.4 to build in is ready"
+fi
 
 if [ -x "$BIN/luau" ]; then echo "luau is here already"
 elif [ "$(uname)" != Darwin ]; then echo "This only knows the Mac's Luau. Put luau in $BIN by hand."; exit 1

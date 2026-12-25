@@ -1,5 +1,5 @@
 // The sound of `echoes`, in plain C, so Swift and every other host can use it. It knows nothing of Tell and nothing of this Mac.
-// One thread asks for things (the host's own), and one renders. Only core_render may be called from the thread that renders.
+// One thread asks for things (the host's own), and one renders. Only core_render and core_fill may be called from the thread that renders.
 //   A sound is described from core_begin to core_commit, all of it each time. Commit does all or nothing. What differs from
 //   the sound that plays is changed while it goes on: a part of the same name and kind keeps its state (parts.h), new and
 //   old connections cross, and a part that is taken away gets no new sound and rings out.
@@ -42,6 +42,7 @@ double core_level(const Core *core);                                // how loud 
 
 // Any number of frames, one channel
 void core_render(Core *core, float *out, int frames) ON_AUDIO;
+void core_fill(Core *core, float *left, float *right, int frames) ON_AUDIO;      // the same on both sides, for shell/Output.mm
 #ifdef __cplusplus
 }
 #endif

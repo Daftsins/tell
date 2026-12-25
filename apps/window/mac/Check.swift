@@ -31,12 +31,14 @@ struct Bad: Error { let why: String }
         NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.window.windowNumber, context: nil,
                          characters: letters, charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code)!
     }
-    private func down(_ letters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) { w.window.sendEvent(event(.keyDown, letters, code, flags)) }
+    private var pressed = 0.0                                          // when the last key went down
+    private func down(_ letters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) { pressed = Run.clock; w.window.sendEvent(event(.keyDown, letters, code, flags)) }
     private func up(_ letters: String, _ code: UInt16) { w.window.sendEvent(event(.keyUp, letters, code)) }
     private func press(_ letters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) { down(letters, code, flags); up(letters, code) }
-    private func command(_ letter: String) {
+    private func command(_ letter: String, _ flags: NSEvent.ModifierFlags = .command) {
+        pressed = Run.clock
         let items = NSApp.mainMenu!.items.flatMap { $0.submenu!.items }
-        guard let i = items.first(where: { $0.keyEquivalent == letter && $0.keyEquivalentModifierMask == .command }) else { return }
+        guard let i = items.first(where: { $0.keyEquivalent == letter && $0.keyEquivalentModifierMask == flags }) else { return }
         if i.target != nil { _ = NSApp.mainMenu!.performKeyEquivalent(with: event(.keyDown, letter, keyboard[Character(letter)]?.0 ?? 0, .command)); return }
         // undo and the like go to whoever has the keys in the window in front. This one stays in the background, so it is asked here
         if i.action == #selector(Editor.undo(_:)) && !w.editor.validateUserInterfaceItem(i) { return }
@@ -91,6 +93,55 @@ struct Bad: Error { let why: String }
         guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
         v.cacheDisplay(in: v.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
+    }
+    // the list of words
+    private var list: Suggest { w.editor.suggest! }
+    private var names: [String] { list.isOpen ? list.list.rows.map { $0.row.name } : [] }
+    private var quoted: String { list.list.rows[0].row.name }          // the last one that was on top
+    private var shown = ""
+    /// waits until the answer to what stands there now is on the screen, and says how long that took, and writes down what was shown, for tests/shown.lua
+    private func seen() async throws -> Double {
+        let from = pressed, end = from + 1
+        while list.waits { if Run.clock > end { throw Bad(why: "no answer within 1 s for `\(w.editor.string.suffix(40))`") }; try? await Task.sleep(nanoseconds: 200_000) }
+        w.window.displayIfNeeded(); let took = Run.clock - from
+        if list.isOpen {
+            let at = (w.editor.string as NSString).substring(to: w.editor.selectedRange().location).utf8.count
+            shown += "at \(at) \(Run.written(w.editor.string))\n" + list.list.rows.map { $0.row.line + "\n" }.joined()
+        }
+        return took
+    }
+    /// the line of the caret, all its rows, in the window
+    private func lineNow() -> NSRect {
+        let e = w.editor, ns = e.string as NSString, layout = e.layoutManager!, at = e.selectedRange().location, p = ns.lineRange(for: NSRange(location: at, length: 0))
+        var r = NSRect.null
+        layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(forCharacterRange: p, actualCharacterRange: nil)) { f, _, _, _, _ in r = r.union(NSRect(x: f.minX, y: f.minY, width: f.width, height: Style.codeLine)) }
+        if p.length == 0 { r = layout.extraLineFragmentRect }
+        return e.convert(r.offsetBy(dx: e.textContainerOrigin.x, dy: e.textContainerOrigin.y), to: w.root)
+    }
+    /// what says that there are more rows: the hint, and the bar at the edge, which has to be where the seen part is
+    private func goesOn(_ yes: Bool) throws {
+        let l = list.list, seen = l.scroll.contentView.bounds, all = l.scroll.documentView!.frame.height, keys = "tab takes it. up and down choose. escape closes."
+        let want = yes ? "\(l.chosen + 1) of \(l.rows.count). \(keys)" : keys
+        try need(w.hint.text == want, "the hint is `\(w.hint.text)` and not `\(want)`")
+        try need(l.bar.isHidden == !yes, "with \(l.rows.count) rows the bar is \(l.bar.isHidden ? "hidden" : "there")")
+        guard yes else { return }
+        let b = l.bar.frame, tall = l.bounds.height - 8                // the frame, and 3 at each end
+        try need(abs(b.height - tall * seen.height / all) < 1 && abs(b.minY - 4 - tall * seen.minY / all) < 1 && b.maxX == l.bounds.width - 4 && b.maxY < l.bounds.height, "the bar is at \(b), seen is \(seen) of \(all)")
+        if l.chosen == 0 && seen.minY == 0 { try need(abs(b.minY - 4) < 1, "at the first row the bar isn't at the top") }
+        if l.chosen == l.rows.count - 1 { try need(abs(b.maxY - 4 - tall) < 1, "at the last row the bar isn't at the bottom") }
+    }
+    /// it is whole, in the editor's part of the window, on top of everything, leaves its line free, and the chosen row is all there
+    private func standsRight() throws {
+        try need(list.isOpen, "there is no list after `\(w.editor.string.suffix(30))`")
+        let l = list.list, f = l.frame, room = w.editorScroll.convert(w.editorScroll.bounds, to: w.root), line = lineNow()
+        try need(room.contains(f) && f.height > 2 * Style.pageLine, "the list is at \(f), the editor at \(room)")
+        try need(w.root.subviews.last === l, "something lies on top of it")
+        try need(!f.intersects(line) && (abs(f.minY - line.maxY) < 1 || abs(f.maxY - line.minY) < 1), "the list is at \(f), its line at \(line)")
+        let clip = l.scroll.contentView.bounds, one = l.rows[l.chosen]
+        try need(clip.insetBy(dx: 0, dy: -0.5).contains(one.frame), "the chosen row is at \(one.frame), seen is \(clip)")
+        let whole = l.rows.filter { clip.insetBy(dx: 0, dy: -0.5).contains($0.frame) }.count
+        try need(whole >= min(5, l.rows.count), "\(whole) rows of \(l.rows.count) are whole")
+        try need(w.editor.selectedRange().length == 0 && w.keys == .text, "the text hasn't got the keys")
     }
     private func onDisk() -> String { (try? String(contentsOf: w.url, encoding: .utf8)) ?? "no file" }
     private func gone(_ pid: pid_t) -> Bool { kill(pid, 0) != 0 }
@@ -263,6 +314,150 @@ struct Bad: Error { let why: String }
             w.open(w.files.known(there)); try need(w.editor.string == "print 4\nprint 5" && w.url == there, "a file from somewhere else")
             return nil
         }
+        await check("suggests") {
+            try fresh(""); w.showPage("first")
+            write("p"); let first = try await seen()
+            try need(names.first == "print" && list.isOpen, "after `p` there are \(names)")
+            let top = list.list.rows[0].row
+            try need(top.help == "Writes texts and values on a line." && top.example == "print \"hello\"", "print says `\(top.help)`, `\(top.example)`")
+            try standsRight(); try goesOn(false); picture("14 the first list"); await turn()
+            press("\t", 48); try need(w.editor.string == "print" && !list.isOpen, "tab gave `\(w.editor.string)`")
+            await turn(); command("z"); try need(w.editor.string == "p", "one undo gave `\(w.editor.string)`")
+            // slowly, as a person types: the list opens once for a word, and doesn't come and go
+            try fresh(""); var changes = 0, open = false; let before = list.onChange; list.onChange = { [weak self] in if let now = self?.list.isOpen, now != open { open = now; changes += 1 }; before() }
+            for c in "print" { write(String(c)); _ = try await seen(); try need(list.isOpen, "it is gone after `\(w.editor.string)`"); await pause(0.05) }
+            list.onChange = before; try need(changes == 1, "it opened and closed \(changes) times in one word")
+            // an empty line
+            try fresh(""); command(" ", .control); _ = try await seen()
+            try need(names.count > 20 && names.contains("when") && names.contains("move"), "ctrl-space on an empty line shows \(names)"); try standsRight(); picture("15 an empty line")
+            for _ in 0..<names.count { press("\u{F701}", 125) }
+            try need(list.list.chosen == names.count - 1 && w.editor.string.isEmpty, "down doesn't go to the last one"); try standsRight()
+            press("\u{F700}", 126); try need(list.list.chosen == names.count - 2, "up doesn't go back")
+            press("\u{1b}", 53); try need(!list.isOpen && w.hint.text.contains("ctrl-space"), "escape leaves it, or the hint is `\(w.hint.text)`")
+            press("\u{1b}", 53, .option); _ = try await seen(); try need(list.isOpen, "option-escape brings no list"); press("\u{1b}", 53)
+            // colors, in a thing
+            try fresh("cat\n  color ="); write(" "); _ = try await seen()
+            try need(names.count > 5 && names.first == "black", "for a color there are \(names)"); try standsRight(); try goesOn(true); picture("16 colors to choose from")
+            let count = names.count
+            for _ in 0..<count / 2 { press("\u{F701}", 125) }; try standsRight(); try goesOn(true); picture("24 a middle row")
+            for _ in 0..<count { press("\u{F701}", 125) }; try standsRight(); try goesOn(true); picture("25 the last row")
+            for _ in 0..<count { press("\u{F700}", 126) }; try goesOn(true)
+            write("b"); _ = try await seen(); try goesOn(names.count > 5); try need(names.count < count, "`b` leaves all \(count)"); back(); _ = try await seen()
+            let second = names[1]; await turn(); press("\u{F701}", 125); press("\t", 48)
+            try need(w.editor.string == "cat\n  color = " + second, "down and tab gave `\(w.editor.string)`")
+            await turn(); command("z"); try need(w.editor.string == "cat\n  color = ", "one undo gave `\(w.editor.string)`")
+            // a value to type: its name isn't a word. And a click takes
+            try fresh("wait"); write(" "); _ = try await seen()
+            try standsRight(); try need(list.list.rows[0].row.kind == "typed" && names[0] == "2s", "after `wait ` there are \(names)"); picture("17 a value to type")
+            click(list.list.rows[0]); try need(w.editor.string == "wait 2s" && w.keys == .text, "a click gave `\(w.editor.string)`, keys \(w.keys)")
+            try fresh("x = load"); write(" "); _ = try await seen(); try standsRight()
+            try need(names[0].hasPrefix("\""), "after `load ` there are \(names)"); press("\t", 48); try need(w.editor.string == "x = load " + quoted, "a text gave `\(w.editor.string)`")
+            // the longest help, and the wheel
+            try fresh("x = sor"); _ = try await seen(); try need(names == ["sorted"], "after `sor`: \(names)")
+            let row = list.list.rows[0]; try need(row.row.help.count > 130 && row.frame.height > 4 * Style.pageLine, "its help has \(row.row.help.count) letters in a row \(row.frame.height) high"); try standsRight(); picture("18 a long help")
+            try fresh(""); command(" ", .control); _ = try await seen()
+            let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -100, wheel2: 0, wheel3: 0)!
+            let was = list.list.scroll.contentView.bounds.minY; list.list.scroll.scrollWheel(with: NSEvent(cgEvent: wheel)!)
+            try await until(1, "the wheel doesn't scroll it") { list.list.scroll.contentView.bounds.minY > was }
+            try need(list.isOpen, "the wheel closed it"); try goesOn(true)
+            // how long it takes
+            let body = String(repeating: "score = 5\nwhen score is 5\n  print \"a {score}\" -- note\ncat\n  size = 40\n", count: 200).components(separatedBy: "\n").enumerated().map { $1 == "cat" ? "cat\($0)" : $1 }.joined(separator: "\n")
+            w.editor.setText(body); w.editor.setSelectedRange(NSRange(location: (body as NSString).length, length: 0))
+            try need(w.editor.lineCount > 1000, "\(w.editor.lineCount) lines"); var slowest = 0.0, n = 0
+            for line in ["print score", "when score is", "tell cat4 to", "x = biggest sco"] { for c in line { if n < 40 { write(String(c)); slowest = max(slowest, try await seen()); n += 1 } }; enter() }
+            w.editor.setText("")
+            try need(n == 40 && first < 0.1 && slowest < 0.1, "\(n) letters: the first list took \(first) s, the slowest in 1000 lines \(slowest) s")
+            return String(format: "the first list after %.0f ms, in 1000 lines the slowest of 40 letters %.0f ms", first * 1000, slowest * 1000)
+        }
+        await check("suggests nothing by force") {
+            let program = "score = 0\ncat\n  color = orange\n  when clicked\n    move up 5\n    if score is 5\n      say \"it is {score}\"\nteach hop far\n  move up far\nhop 10\nwait 2s\nprint \"over\""
+            try fresh(program)                                         // at once, faster than any answer
+            // and with all the time for the list to come: it is there again and again, and nothing of it gets into the text
+            try fresh(""); var open = 0
+            for (i, line) in program.components(separatedBy: "\n").enumerated() {
+                if i > 0 { enter(); try need(!list.isOpen, "it is open after a return") }
+                let want = line.prefix { $0 == " " }.count, has = w.editor.string.reversed().prefix { $0 == " " }.count
+                for _ in 0..<max(0, want - has) / 2 { press("\t", 48) }
+                for _ in 0..<max(0, has - want) / 2 { back() }
+                for c in line.dropFirst(want) { write(String(c)); _ = try await seen(); if list.isOpen { open += 1; try standsRight() } }
+            }
+            try need(w.editor.string == program && open > 40, "with the list open \(open) times the text is `\(w.editor.string)`")
+            try fresh("score = 1"); enter(); write("scor"); _ = try await seen(); try need(list.isOpen, "no list for `scor`")
+            enter(); try need(w.editor.string == "score = 1\nscor\n" && !list.isOpen, "return gave `\(w.editor.string)`")
+            press("\t", 48); try need(w.editor.string.hasSuffix("\n  "), "tab on an empty line gave `\(w.editor.string)`")
+            write("pri"); _ = try await seen(); press("\u{1b}", 53); try need(!list.isOpen, "escape doesn't close it")
+            write("n"); await pause(0.1); try need(!list.isOpen, "it comes back in the same word")
+            press("\t", 48); try need(w.editor.string.hasSuffix("\n    prin"), "tab with the list closed gave `\(w.editor.string)`")
+            press("\u{19}", 48, .shift); try need(w.editor.string.hasSuffix("\n  prin"), "shift-tab gave `\(w.editor.string)`")
+            click(w.program); press("\u{1b}", 53); try need(w.menu == nil, "escape doesn't close the menu any more")
+            write("t s"); _ = try await seen(); try need(list.isOpen, "the next word brings no list")
+            press("\u{19}", 48, .shift); try need(w.editor.string.hasSuffix("\nprint s"), "shift-tab with the list open gave `\(w.editor.string)`")
+            // what closes it
+            @MainActor func closes(_ why: String, _ what: () -> Void) async throws {
+                try fresh("score = 1"); enter(); write("sc"); _ = try await seen(); try need(list.isOpen, "no list before: \(why)")
+                what(); await pause(0.05); try need(!list.isOpen, "it stays open: \(why)")
+            }
+            try await closes("the caret goes left") { press("\u{F702}", 123) }
+            try await closes("a click elsewhere") { click(w.editor, NSPoint(x: Style.gutter + 5, y: 12)) }
+            try await closes("undo") { command("z") }
+            try await closes("a save") { command("s") }
+            try await closes("the menu") { click(w.program) }; w.closeMenu()
+            try await closes("the window loses the keys") { NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: w.window) }
+            try await closes("another view has the keys") { w.window.makeFirstResponder(w.stage) }
+            let long = String(repeating: "print 1\n", count: 10) + "\n" + String(repeating: "print 1\n", count: 90)
+            w.editor.setText(long); w.window.makeFirstResponder(w.editor); w.editor.setSelectedRange(NSRange(location: 8 * 10, length: 0)); write("p"); _ = try await seen(); try need(list.isOpen, "no list in a long program")
+            w.editorScroll.contentView.scroll(to: NSPoint(x: 0, y: 60)); try need(!list.isOpen, "it stays while the text scrolls")
+            w.editor.setText("score = 1\n"); w.editor.setSelectedRange(NSRange(location: 10, length: 0))
+            w.editor.setMarkedText("s", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0)); await pause(0.05)
+            try need(!list.isOpen, "it comes while a letter is composed"); w.editor.unmarkText(); w.editor.setText("")
+            return "open after \(open) letters"
+        }
+        await check("suggests with a mistake elsewhere") {
+            w.editor.setText("name = \"never closed\nels\n  print 1\nhero\n  x = 1\nteach dance\n  print 1\nscore = 5\n")
+            for word in ["hero", "dance", "score"] {
+                w.editor.setSelectedRange(NSRange(location: (w.editor.string as NSString).length, length: 0))
+                write(word == "hero" ? "tell he" : String(word.prefix(2))); _ = try await seen()
+                try need(names.contains(word), "`\(word)` isn't in \(names)"); enter()
+            }
+            w.editor.setText(""); return nil
+        }
+        await check("suggests though its process dies") {
+            try fresh("print"); enter(); let old = list.words.pid!
+            write("p"); kill(old, SIGKILL); try await until(1, "it doesn't notice") { list.words.pid == nil }
+            write("r"); let again = try await seen(); try need(list.isOpen && names.first == "print" && list.words.pid != old, "it doesn't come again")
+            let pid = list.words.pid!; kill(pid, SIGSTOP); enter()
+            let from = Run.clock; write("print 12"); let took = Run.clock - from; await pause(0.3)
+            let stopped = !list.isOpen && w.editor.string == "print\npr\nprint 12"; kill(pid, SIGCONT)
+            try need(stopped && took < 0.5, "while it hangs the text is `\(w.editor.string)` after \(took) s")
+            enter(); write("p"); _ = try await seen(); try need(list.isOpen, "it goes on, and there is no list")
+            // one that always dies at once isn't begun for ever
+            let own = Words(resources: w.resources, app: "window", errors: .standardError)
+            for i in 1...3 { _ = own.ask("p", 1); try need(own.pid != nil, "it isn't begun again after \(i - 1) ends"); kill(own.pid!, SIGKILL); try await until(1, "it doesn't notice") { own.pid == nil } }
+            _ = own.ask("p", 1); try need(own.pid == nil, "it is begun a fourth time"); own.end()
+            return String(format: "back after %.0f ms, 8 letters in %.0f ms while it hangs", again * 1000, took * 1000)
+        }
+        await check("suggests where there is room") {
+            @MainActor func end(_ text: String) { w.editor.setText(text); let at = NSRange(location: (text as NSString).length, length: 0); w.editor.setSelectedRange(at); w.editor.scrollRangeToVisible(at) }
+            end(String(repeating: "print 1\n", count: 60)); write("p"); _ = try await seen(); try standsRight()
+            try need(list.list.frame.maxY <= lineNow().minY, "at the last line it isn't above"); let high = list.list.frame.maxY
+            write("r"); _ = try await seen(); try standsRight(); try need(list.list.frame.maxY == high, "it jumps while the word is typed on"); picture("19 at the last line")
+            end("score = 5\nx = 1"); while w.editor.spot((w.editor.string as NSString).length)!.x < w.editorScroll.contentView.bounds.width - 60 { write(" + 1") }
+            write(" + sc"); _ = try await seen(); try standsRight(); picture("20 at the right edge")
+            let left = w.editor.convert(NSPoint(x: Style.gutter, y: 0), to: w.root).x
+            try need(lineNow().height > Style.codeLine && abs(list.list.frame.minX - left) <= 1, "its word begins a new row at \(left), and the list is at \(list.list.frame.minX)")
+            for _ in 0..<12 { write(" + 1") }; write(" + sc"); _ = try await seen(); try standsRight()      // the line is broken into two rows now
+            end("café = \"é\"\nprint \"é\" "); write("caf"); _ = try await seen(); try standsRight(); try need(names == ["café"], "with é before it: \(names)")
+            press("\t", 48); try need(w.editor.string == "café = \"é\"\nprint \"é\" café", "with é before it tab gave `\(w.editor.string)`")
+            w.editor.setText("print 1\n\nnosuchword 5\nprint 2"); command("s"); try await until(1, "nothing is told") { red == [3] }
+            w.editor.setSelectedRange(NSRange(location: 8, length: 0)); write("p"); _ = try await seen()
+            try need(red == [3] && list.isOpen, "told on \(red), open \(list.isOpen)"); try standsRight()
+            try need(list.list.frame.intersects(w.editor.convert(w.editor.messages[0].view.frame, to: w.root)), "it isn't over the message"); picture("21 over a message")
+            w.editor.tell(0, "one more"); try standsRight()
+            let was = w.window.frame; w.window.setContentSize(Style.smallest); w.showPage("first"); w.root.layoutSubtreeIfNeeded()
+            end("cat\n  color ="); write(" "); _ = try await seen(); try standsRight(); picture("22 the smallest window")
+            end("x = sor"); write("t"); _ = try await seen(); try standsRight(); picture("23 a long help in the smallest window")
+            w.window.setFrame(was, display: true); w.editor.setText(""); return nil
+        }
         await check("curly quotes") {
             try fresh("print \"it's -- a (c)\"  teh"); return nil
         }
@@ -341,6 +536,7 @@ struct Bad: Error { let why: String }
             }
             return "\(w.pane.stepCount) steps"
         }
+        try? shown.write(to: folder.appendingPathComponent("shown.txt"), atomically: true, encoding: .utf8)
         // the rest is for the second start: something typed, and the end comes at once
         w.open(w.files.programs.appendingPathComponent("moon.tell")); w.editor.selectAll(nil)
         w.window.setFrame(NSRect(x: w.window.frame.minX + 10, y: w.window.frame.minY + 20, width: 1100, height: 700), display: true)

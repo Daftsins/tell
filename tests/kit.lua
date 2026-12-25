@@ -336,9 +336,15 @@ local function word(d) d.name, d.help, d.run = d.name or "ring", d.help or "Ring
 local function takes(...) return word { example = "ring 5", takes = { ... } } end
 local function setting(d) d.name, d.help, d.kind = d.name or "gap", "Made up.", d.kind or "number"; if d.start == nil then d.start = 1 end return one("setting", d) end
 local WORD, VALUE = "bells, word `ring`: ", "bells, word `ring`, value `loud`: "
+local NONE, PLAIN = {}, "a C++ part gets each value as a number, whatever it is. So say only its name and `number` or `time`."
+local function own(d)                                                -- a word that a C++ part works out, all right but for d. NONE: that field is missing
+  local r = { example = "ring 5", takes = { { "loud", "number" } }, gives = "number", sound = "own part", made_of = "warm.h Warm" }
+  for k, v in pairs(d) do if v == NONE then r[k] = nil else r[k] = v end end
+  return word(r)
+end
 local MAKER = {
   { word { exmaple = "ring" }, WORD .. "there is no field `exmaple`. Did you mean `example`?" },
-  { word { zzz = 1 }, WORD .. "there is no field `zzz`. There are: `advice`, `any_order`, `changes`, `empty_until`, `example`, `finds`, `gives`, `help`, `hints`, `name`, `opens`, `parts`, `run`, `sets`, `takes`, `takes_time`, `under`." },
+  { word { zzz = 1 }, WORD .. "there is no field `zzz`. There are: `advice`, `any_order`, `changes`, `empty_until`, `example`, `finds`, `gives`, `help`, `hints`, `made_of`, `name`, `opens`, `parts`, `run`, `sets`, `sound`, `takes`, `takes_time`, `under`." },
   { one("word", { name = "ring", run = run }), WORD .. "`help` is missing." },
   { one("word", { name = "ring", help = "Rings." }), WORD .. "`run` is missing." },
   { one("word", { help = "Rings.", run = run }), "bells, word `nil`: `name` is missing." },
@@ -395,6 +401,28 @@ local MAKER = {
   { word { advice = { { typed = "NUMBER" } } }, WORD:gsub(": $", "") .. ", advice 1: `says` is missing." },
   { word { empty_until = "ring" }, WORD .. "`empty_until` is about what it gives, and it gives nothing." },
   { word { gives = "any", empty_until = "rign" }, WORD:gsub(": $", "") .. ", `empty_until`: there is no word `rign`. Did you mean `ring`?" },
+  -- what it is in a sound
+  { word { sound = "square root" }, "" },
+  { word { sound = 5 }, WORD .. "`sound` has to be a text, and it is a number." },
+  { word { sound = "sqare root" }, "bells, word `ring`, `sound`: there is no role `sqare root`. Did you mean `square root`?" },
+  { word { sound = "left side" }, "bells, word `ring`, `sound`: there is no role `left side`. There are: `control`, `cosine`, `hiss`, `least`, `left over`, `logarithm`, `most`, `own part`, `past`, `share`, `sine`, `softened`, `square root`, `store`, `turn`, `whole`, `without minus`." },
+  { setting { sound = "each side" }, "" },
+  { setting { sound = "left sid" }, "bells, setting `gap`, `sound`: there is no role `left sid`. Did you mean `left side`?" },
+  { setting { sound = "sine" }, "bells, setting `gap`, `sound`: there is no role `sine`. There are: `each side`, `left side`, `right side`." },
+  -- and worked out by a C++ part
+  { own({}), "" },
+  { own { made_of = "parts/warm-2.hpp plum::tree::Warm_2", takes = { { "a", "time" }, { "b", "number" }, { "c", "number" }, { "d", "number" } } }, "" },
+  { own { made_of = NONE }, WORD .. "it is an `own part` in a sound, so `made_of` has to say which one, like \"warm.h Warm\"." },
+  { own { sound = NONE }, WORD .. "`made_of` goes with the role of a C++ part, so write `sound = \"own part\"` too." },
+  { own { sound = "sine" }, WORD .. "`made_of` goes with the role of a C++ part, so write `sound = \"own part\"` too." },
+  { own { made_of = 5 }, WORD .. "`made_of` has to be a header and a struct, like \"warm.h Warm\", and it is a number." },
+  { own { takes = {} }, WORD .. "a C++ part takes one to four values, in one order." },
+  { own { takes = { { "a", "number" }, { "b", "number" }, { "c", "number" }, { "d", "number" }, { "e", "number" } } }, WORD .. "a C++ part takes one to four values, in one order." },
+  { own { takes = { { "a", "number" }, { "b", "time" } }, any_order = true }, WORD .. "a C++ part takes one to four values, in one order." },
+  { own { takes = { { "loud", "text" } } }, VALUE .. PLAIN }, { own { takes = { { "loud", "number time" } } }, VALUE .. PLAIN },
+  { own { takes = { { "loud", "number", maybe = true } } }, VALUE .. PLAIN }, { own { takes = { { "loud", "number", from = 0 } } }, VALUE .. PLAIN },
+  { own { gives = NONE }, WORD .. "a C++ part gives a number, so write `gives = \"number\"`." },
+  { own { gives = "time" }, WORD .. "a C++ part gives a number, so write `gives = \"number\"`." },
   { word { hints = { mroe = "a" } }, "bells, word `ring`, `hints`: there is no field `mroe`. Did you mean `more`?" },
   { word { example = "ring", gives = "any", takes = { { "word", "taught word" } } }, WORD .. "it gives what the taught word gives, so leave out `gives` and `finds`." },
   { word { example = "ring", opens = "round", takes = { { "what", "live" } } }, WORD .. "a word with a `live` value can't open lines." },
@@ -531,6 +559,7 @@ local function makers(H)
   end
 end
 local function loading(H)
+  local KIT = H.module("version").kit
   local count = 0
   local function app(name, d) d.name, d.kit = name, d.kit or 1; d.setup = d.setup or function() count = count + 1 end; return d end
   local apps = { ["one/words"] = app("one", { uses = { "two", "three" } }), ["two/words"] = app("two", { uses = { "three" } }), ["three/words"] = app("three", {}),
@@ -541,7 +570,7 @@ local function loading(H)
   local vocabulary, why = load(H, apps, "one", "two")
   is(H, "each app once, used ones first", why .. table.concat(vocabulary.apps, " ") .. " " .. count, "three two one 3")
   is(H, "apps that use each other", select(2, load(H, apps, "round")), "round: it uses an app that uses it again.")
-  is(H, "a newer kit", select(2, load(H, apps, "new")), "new: it needs kit 99, and this Tell has kit 1. A newer Tell can run it.")
+  is(H, "a newer kit", select(2, load(H, apps, "new")), ("new: it needs kit 99, and this Tell has kit %d. A newer Tell can run it."):format(KIT))
   is(H, "a field of the app", select(2, load(H, apps, "odd")), "odd: there is no field `stup`. Did you mean `setup`?")
   is(H, "an app without a name", select(2, load(H, apps, "bare")), "bare: `name` is missing.")
   local said, bad = load(H, apps, "quiet")
@@ -557,14 +586,15 @@ local function loading(H)
   end
   is(H, "the runtime can't be reached", table.concat(reach, " "), "falsefalse falsefalse falsefalse")
 end
--- A description can get new fields: here a kit whose words may have one more, `sound`. Nothing that was written before notices
+-- A description can get new fields: here a kit whose words may have one more, `glow`. Nothing that was written before notices
 local function another_field(H)
+  local KIT = H.module("version").kit
   local need = H.file("need")(function(name)
     local file = H.file(name)
     if name ~= "kit/describe" then return file end
     return function(inner)
       local r = file(inner)
-      table.insert(r.FIELDS.word, { "sound", "a text" })
+      table.insert(r.FIELDS.word, { "glow", "a text" })
       return r
     end
   end)
@@ -583,12 +613,12 @@ local function another_field(H)
   local folders = {}
   for _, path in ipairs(H.files("apps", "/words.lua")) do folders[#folders + 1] = path:match("^apps/([^/]+)/words%.lua$") end
   is(H, "one more field, in every app there is", table.concat(list, " "), table.concat(folders, " "))
-  local bells = gives("bells", word { sound = "yes" })
+  local bells = gives("bells", word { glow = "yes" })
   local T, why = opened("bells", function() return bells end)
-  is(H, "one more field, and an app that has it", why .. tostring(why == "" and T.vocabulary.words.ring.says.sound), "yes")
-  H.check("kit: today's kit doesn't know it", select(2, load(H, { ["bells/words"] = bells }, "bells")):find("there is no field `sound`", 1, true) ~= nil, "it takes it")
-  bells.kit = 2
-  is(H, "and says which kit has it", select(2, load(H, { ["bells/words"] = bells }, "bells")), "bells: it needs kit 2, and this Tell has kit 1. A newer Tell can run it.")
+  is(H, "one more field, and an app that has it", why .. tostring(why == "" and T.vocabulary.words.ring.says.glow), "yes")
+  H.check("kit: today's kit doesn't know it", select(2, load(H, { ["bells/words"] = bells }, "bells")):find("there is no field `glow`", 1, true) ~= nil, "it takes it")
+  bells.kit = KIT + 1
+  is(H, "and says which kit has it", select(2, load(H, { ["bells/words"] = bells }, "bells")), ("bells: it needs kit %d, and this Tell has kit %d. A newer Tell can run it."):format(KIT + 1, KIT))
 end
 -- an app does a word of one that it uses, with the checks that word has
 local function calls(H)

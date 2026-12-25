@@ -22,7 +22,7 @@ Asks the person, and gives the answer: a number if it is one, else a text. It wa
     name = ask "What is your name?"
 
 ## biggest
-The biggest number, text or time of a list. Of an empty list it is `nothing`. It wants a list, and gives a number, a text, a time or nothing.
+The biggest number, text or time of a list. Of an empty list it is `nothing`. It wants a list, and gives a number, a text, a time or nothing. It is also possible in a sound.
 
     biggest bag
 
@@ -57,7 +57,7 @@ The number that Unicode gives the first letter: code "a" is 97. It wants a text,
     code "a"
 
 ## cos
-The cos of an angle in degrees. It wants a number, and gives a number.
+The cos of an angle in degrees. It wants a number, and gives a number. It is also possible in a sound.
 
     cos 45
 
@@ -129,7 +129,7 @@ Gives what `save` kept. The second value is what you get as long as nothing was 
     score = load "score" 0
 
 ## log
-How many times you multiply the second number by itself to get the first: log 8 2 is 3. It wants two numbers, and gives a number.
+How many times you multiply the second number by itself to get the first: log 8 2 is 3. It wants two numbers, and gives a number. It is also possible in a sound.
 
     log 8 2
 
@@ -160,7 +160,7 @@ The place where something is in a text or a list, or `nothing` if it isn't in it
     position bag "key"
 
 ## positive
-The number without its minus. It wants a number, and gives a number.
+The number without its minus. It wants a number, and gives a number. It is also possible in a sound.
 
     positive -5
 
@@ -180,7 +180,7 @@ The text of a file, or `nothing` if there is no such file. It wants the name of 
     notes = read "notes.txt"
 
 ## remainder
-What is left over after dividing. It wants two numbers, and gives a number.
+What is left over after dividing. It wants two numbers, and gives a number. It is also possible in a sound.
 
     remainder 7 3
 
@@ -210,12 +210,12 @@ The list the other way round, the last one first. It wants a list, and gives a l
     reversed bag
 
 ## root
-The number that gives this one when you multiply it by itself: root 9 is 3. It wants a number, and gives a number.
+The number that gives this one when you multiply it by itself: root 9 is 3. It wants a number, and gives a number. It is also possible in a sound.
 
     root 9
 
 ## rounded
-Rounds a number to the nearest whole one, or to so many digits behind the dot. `down` and `up` say which way. It wants a number. You may add a whole number from 0 to 9 (without it: 0) and `down` or `up`. Their order doesn't matter. It gives a number.
+Rounds a number to the nearest whole one, or to so many digits behind the dot. `down` and `up` say which way. It wants a number. You may add a whole number from 0 to 9 (without it: 0) and `down` or `up`. Their order doesn't matter. It gives a number. It is also possible in a sound.
 
     rounded 2.718 2
     rounded 2.7 down
@@ -242,12 +242,12 @@ The same list in an order by chance, like cards. It wants a list, and gives a li
     shuffled bag
 
 ## sin
-The sin of an angle in degrees. It wants a number, and gives a number.
+The sin of an angle in degrees. It wants a number, and gives a number. It is also possible in a sound.
 
     sin 45
 
 ## smallest
-The smallest number, text or time of a list. Of an empty list it is `nothing`. It wants a list, and gives a number, a text, a time or nothing.
+The smallest number, text or time of a list. Of an empty list it is `nothing`. It wants a list, and gives a number, a text, a time or nothing. It is also possible in a sound.
 
     smallest bag
 

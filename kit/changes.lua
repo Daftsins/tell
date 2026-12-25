@@ -78,6 +78,10 @@ local function takes_broken(tell, old, new)
     if not there and not (t.maybe or t.start) then tell(("must be given `%s` now"):format(t.name)) end
   end
 end
+local function other_in_sound(tell, old, new)                        -- a word or a setting
+  if not old.sound or old.sound == new.sound and old.made_of == new.made_of then return end
+  tell(new.sound and "is something else in a sound" or "isn't possible in a sound any more")
+end
 local function word_broken(tell, old, new)
   takes_broken(tell, old, new)
   if old.gives ~= new.gives or old.finds ~= new.finds then tell("gives another kind") end
@@ -87,6 +91,7 @@ local function word_broken(tell, old, new)
   end
   if old.opens and old.opens ~= new.opens then tell("opens no such lines any more") end
   if old.under ~= new.under then tell("goes under other lines") end
+  other_in_sound(tell, old, new)
 end
 -- Only what is more, wider or may be left out is fine.
 return function(old, new)
@@ -101,6 +106,7 @@ return function(old, new)
       if narrower(a, b) then tell("takes less than before") end
       if a.start ~= b.start or a.follows ~= b.follows then tell("begins with something else") end
       if a.whole ~= b.whole then tell("belongs to somebody else") end
+      other_in_sound(tell, a, b)
     elseif a.sort ~= b.sort then tell("is of another kind") end
   end end
   for _, name in ipairs(sorted(now.without)) do

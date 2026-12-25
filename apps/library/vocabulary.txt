@@ -12,6 +12,7 @@ word ask takes_time
 word biggest
 word biggest takes 1 list list named
 word biggest gives number text time nothing
+word biggest sound most
 word bitand
 word bitand takes 1 one number
 word bitand takes 1 from 0
@@ -62,6 +63,7 @@ word code gives number
 word cos
 word cos takes 1 angle number
 word cos gives number
+word cos sound cosine
 word date
 word date takes 1 day text
 word date takes 1 maybe
@@ -134,6 +136,7 @@ word log
 word log takes 1 number number
 word log takes 2 base number
 word log gives number
+word log sound logarithm
 word lower
 word lower takes 1 text text
 word lower gives text
@@ -160,6 +163,7 @@ word position gives number nothing
 word positive
 word positive takes 1 number number
 word positive gives number
+word positive sound without minus
 word print
 word print takes 1 values shown
 word print takes 1 many
@@ -177,6 +181,7 @@ word remainder
 word remainder takes 1 number number
 word remainder takes 2 by number
 word remainder gives number
+word remainder sound left over
 word removed
 word removed takes 1 list list named
 word removed takes 2 place number
@@ -202,6 +207,7 @@ word reversed gives list named
 word root
 word root takes 1 number number
 word root gives number
+word root sound square root
 word rounded
 word rounded takes 1 number number
 word rounded takes 2 digits number
@@ -215,6 +221,7 @@ word rounded takes 3 choice up
 word rounded takes 3 maybe
 word rounded any_order
 word rounded gives number
+word rounded sound whole
 word run
 word run takes 1 word taught word
 word run takes 2 values any
@@ -238,9 +245,11 @@ word shuffled gives list named
 word sin
 word sin takes 1 angle number
 word sin gives number
+word sin sound sine
 word smallest
 word smallest takes 1 list list named
 word smallest gives number text time nothing
+word smallest sound least
 word sorted
 word sorted takes 1 list list named
 word sorted takes 2 by text number

@@ -24,7 +24,7 @@ app.word { name = "random", help = "A number by chance, or one item of a list.",
 app.word { name = "rounded",
   help = "Rounds a number to the nearest whole one, or to so many digits behind the dot. `down` and `up` say "
     .. "which way.",
-  example = { "rounded 2.718 2", "rounded 2.7 down" }, any_order = true, gives = "number",
+  example = { "rounded 2.718 2", "rounded 2.7 down" }, any_order = true, gives = "number", sound = "whole",
   takes = { { "number", "number" }, { "digits", "number", from = 0, to = 9, whole = true, start = 0 },
     { "way", "name", choices = { "down", "up" }, maybe = true } },
   run = function(_, n, digits, way)
@@ -42,7 +42,7 @@ app.word { name = "rounded",
     return v / k + 0
   end }
 app.word { name = "remainder", help = "What is left over after dividing.", example = "remainder 7 3",
-  takes = { { "number", "number" }, { "by", "number" } }, gives = "number",
+  takes = { { "number", "number" }, { "by", "number" } }, gives = "number", sound = "left over",
   advice = TWO_NUMBERS,
   run = function(_, a, b)
     if b == 0 then fail("Nothing can be divided by 0.") end
@@ -55,7 +55,7 @@ app.word { name = "remainder", help = "What is left over after dividing.", examp
 app.word { name = "root",
   help = "The number that gives this one when you multiply it by itself: root 9 is 3.",
   example = "root 9",
-  takes = { { "number", "number" } }, gives = "number",
+  takes = { { "number", "number" } }, gives = "number", sound = "square root",
   run = function(_, n)
     if n < 0 then fail(("%s is below 0, so it has no root."):format(app.text(n))) end
     return maths.root(n)
@@ -63,6 +63,7 @@ app.word { name = "root",
 app.word { name = "log",
   help = "How many times you multiply the second number by itself to get the first: log 8 2 is 3.",
   example = "log 8 2", takes = { { "number", "number" }, { "base", "number" } }, gives = "number",
+  sound = "logarithm",
   advice = TWO_NUMBERS,
   run = function(_, n, base)
     if n <= 0 or base <= 0 or base == 1 then
@@ -72,7 +73,8 @@ app.word { name = "log",
     return maths.power(base, near) == n and near or r    -- log 1000 10 is 3, not 2.9999999999999996
   end }
 app.word { name = "positive", help = "The number without its minus.", example = "positive -5",
-  takes = { { "number", "number" } }, gives = "number", run = function(_, n) return math.abs(n) end }
+  takes = { { "number", "number" } }, gives = "number", sound = "without minus",
+  run = function(_, n) return math.abs(n) end }
 
 -- ---------------------------------------------------------------- angles, in degrees
 -- The quarters come out whole: `cos 90` is 0, not 6e-17
@@ -88,9 +90,11 @@ local function tan(n)
   if c == 0 then fail(("There is no tan of %s."):format(app.text(n))) end
   return sin(n) / c
 end
+local IN_SOUND = { sin = "sine", cos = "cosine" }
 for name, fn in pairs { sin = sin, cos = cos, tan = tan } do
   app.word { name = name, help = ("The %s of an angle in degrees."):format(name), example = name .. " 45",
-    takes = { { "angle", "number" } }, gives = "number", run = function(_, n) return fn(n) end }
+    takes = { { "angle", "number" } }, gives = "number", sound = IN_SOUND[name],
+    run = function(_, n) return fn(n) end }
 end
 app.word { name = "angle",
   help = "The angle to a point, in degrees. The first number is how much further to the right it is, the "

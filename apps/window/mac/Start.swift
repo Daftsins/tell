@@ -49,7 +49,8 @@ enum Start {
         add("Edit", [item("Undo", "z", #selector(Editor.undo(_:))), item("Redo", "z", #selector(Editor.redo(_:)), [.command, .shift]), .separator(),
                      item("Cut", "x", #selector(NSText.cut(_:))), item("Copy", "c", #selector(NSText.copy(_:))), item("Paste", "v", #selector(NSText.paste(_:))),
                      item("Select All", "a", #selector(NSText.selectAll(_:))), .separator(),
-                     find("Find", "f", .showFindInterface), find("Find Next", "g", .nextMatch), find("Find Previous", "g", .previousMatch, [.command, .shift])])
+                     find("Find", "f", .showFindInterface), find("Find Next", "g", .nextMatch), find("Find Previous", "g", .previousMatch, [.command, .shift]), .separator(),
+                     item("Show Words", " ", #selector(Editor.showWords(_:)), .control)])
         if !help.isEmpty { add("Help", help) }
         return all
     }

@@ -5,6 +5,7 @@ return function(need)
 local letters, messages, meaning = need("letters"), need("compiler/messages"), need("compiler/meaning")
 local reader, program = need("compiler/pieces"), need("compiler/program")
 local values, write, every_line = need("compiler/values"), need("compiler/write"), need("compiler/every_line")
+local to_lua = need("compiler/to_lua")
 local emit, note, parts = write.emit, write.note, need("parts")
 local lower, near, mean, PART = letters.lower, letters.near, letters.mean, letters.PART
 local oops, right, is, plain = messages.oops, messages.right, reader.is, reader.plain
@@ -12,7 +13,7 @@ local say, code, typed = messages.say, messages.code, messages.typed
 local raw, rewrite, replace, some = program.raw, program.rewrite, program.replace, program.some
 local first, name_at, sign_at, each_name = program.first, program.name_at, program.sign_at, program.each_name
 local mine, known = meaning.mine, meaning.known
-local value, place, local_value = values.value, values.place, values.local_value
+local value, named, place = values.value, values.named, to_lua.place
 
 -- ---------------------------------------------------------------- what the doubts want to know
 -- who: the scope whose value it is, or nothing if that isn't known; sort, x: what it gets, if that is typed right there
@@ -123,8 +124,7 @@ local function assign_name(P, n, scope, here, out, op, v, facts)            -- `
       oops(line, ("`%s` has no value to change yet. Give it one first: `%s = 0`"):format(a, a)) end
     -- `score += ask "bonus?"`: what `score` is when the answer is there
     if facts.calls then emit(out, line, "do local new = " .. v); v, later = "new", " end" end
-    local now = who == "lines" and local_value(here, a) or place(a, who)
-    v = ("T.math(%s,%q,%s)"):format(now, op == "+=" and op or op:sub(1, 1), v)
+    v = to_lua.sum(to_lua.lua(named(here, a, who)), op == "+=" and op or op:sub(1, 1), v)
   elseif who == "lines" then settle(here, a) end
   if whose then change(P, out, whose, a, here, n, op, sort, x) end
   if meaning.keeps_sort(P, a, scope, here) then
@@ -154,6 +154,11 @@ local function read(P, p, line, scope, here, out)
   local v, _, facts = value(P, p, 1, line, scope, here)
   note(out, facts)
   return v
+end
+-- the thing with that name, if it is one of the family: its Lua
+local function kin(P, v, scope, here)
+  local node = meaning.family(P, v, scope, here)
+  return node and to_lua.lua(node)
 end
 -- the pieces i to j, right after a dot, as a value in Lua
 local function key_of(P, p, i, j, line, scope, here, out)
@@ -222,7 +227,7 @@ local function put_in(P, n, scope, here, out, op, head, key, v)
     from = some(from, 1, dot - 1)
   end
   local a = #from == 1 and from[1].v
-  local root = a and meaning.family(P, a, scope, here) or read(P, from, line, scope, here, out)
+  local root = a and kin(P, a, scope, here) or read(P, from, line, scope, here, out)
   local who, at_first, back = nil, nil, ""
   if a and from[1].t == "name" then who, _, at_first = meaning.owner(P, a, scope, here) end
   if who and not at_first then back = place(a, who) .. " = " end
@@ -233,7 +238,7 @@ local function assign_part(P, n, scope, here, out, op, op_at, v)     -- `player.
   local p, line = n.p, n.line
   local dot = last_dot(p, op_at - 1)
   local key, head = can_change(P, n, scope, here, dot, op_at), some(p, 1, dot - 1)
-  local base = dot == 2 and meaning.family(P, p[1].v, scope, here) or read(P, head, line, scope, here, out)
+  local base = dot == 2 and kin(P, p[1].v, scope, here) or read(P, head, line, scope, here, out)
   if is(key, "(") then if dot + 2 > op_at - 2 then oops(line, "There is nothing between these brackets.") end
   elseif op_at ~= dot + 2 then oops(line, ("Tell can't tell what `%s` belongs to here."):format(p[dot + 2].v)) end
   local k = key_of(P, p, dot + 1, op_at - 1, line, scope, here, out)
@@ -254,6 +259,7 @@ local function give(P, n, scope, here, out)                          -- op_at: w
   if is(p[op_at + 1], "+") and p[op_at + 2] and op == "=" then
     right(line, "To add to a value, write ", rewrite(P, line, { replace(p, op_at, op_at + 1, "+=") })) end
   local v, _, facts = value(P, p, op_at + 1, line, scope, here)
+  P.trees[line].left = named(here, a, (meaning.owner(P, a, scope, here)))
   note(out, facts)
   if op_at > 2 then return assign_part(P, n, scope, here, out, op, op_at, v) end
   if op == "+=" and plain(p, 3, #p) == "number" and not here.vars[a] then

@@ -120,7 +120,8 @@ local function known()                                               -- name of 
     r[name] = {}
     for _, f in ipairs(fields) do r[name][tostring(f[1])] = true end
   end
-  r.kind, r.own = describe.KINDS, describe.OWN
+  r.kind, r.own, r.role = describe.KINDS, describe.OWN, {}
+  for _, roles in pairs(describe.ROLES) do for name in pairs(roles) do r.role[name] = true end end
   r.inside, r.host, r.moment, r.run = inside_app()
   return r
 end

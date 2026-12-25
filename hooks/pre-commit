@@ -1,0 +1,10 @@
+#!/bin/bash
+# stops a commit that has a private name in it: in any file as git would keep it, or in a file's name, the planning too. hooks/install.sh links it.
+# With --message FILE it looks at the commit's message, for commit-msg. The names stand outside of Tell, one on each line, and are never printed:
+# ~/.config/tell/private-names, and GSDF's own list if it is there.
+top=$(git rev-parse --show-toplevel) || exit 1
+[ $# = 2 ] || set -- --commit
+lists=("$HOME/.config/tell/private-names"); [ ! -e "$HOME/.config/gsdf/denylist.txt" ] || lists+=("$HOME/.config/gsdf/denylist.txt")
+[ -r "${lists[0]}" ] || { echo "Not committed: there is no list of private names. It belongs in ${lists[0]}, one name on each line." >&2; exit 1; }
+perl "$top/names.pl" "$@" "${lists[@]}" >&2 && exit 0
+echo "Not committed: see above." >&2; exit 1

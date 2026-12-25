@@ -11,7 +11,7 @@ Tell is a small language: 25 words of its own, and an app brings all others, for
 
 1. `pages/CARD.md`, all of it, each time.
 2. The words of the app the program is for: `pages/apps/NAME.md`. On top it says which apps' words it also has, and which it leaves out. Read those pages too, and theirs, to the end of the chain.
-3. If anything is on the screen of `window` or `catch`: `pages/WINDOW.md`. If it is music: `pages/PATTERNS.md`, for what stands in the quotes behind `play` and `loop`.
+3. If anything is on the screen of `window` or `catch`: `pages/WINDOW.md`. If it is music: `pages/PATTERNS.md`, for what stands in the quotes behind `play` and `loop`. If it has a line `every sample`: `pages/SOUND.md`, for there only a few words and lines are possible.
 
 Which app is it? Look at the folder the program is in, at a `words.lua` near it, and at the words it uses: search `pages/apps/` for them. If it stays open, ask. A program that says nothing about an app and needs none is for `library`.
 
@@ -22,6 +22,7 @@ An app that has no page here: read the `REFERENCE.md` in its folder. If there is
 | You want to know | Page |
 |---|---|
 | what exactly happens, and when | `pages/RULES.md`: look for the rule by its heading |
+| what a program with `every sample` may have: an echo, a filter, a sound for a plugin | `pages/SOUND.md` |
 | what a word of the library does, with an example | `pages/EXAMPLES.md` |
 | how a whole program of an app looks | `pages/apps/NAME.tell`, for the apps that have one |
 | how to bring your own words, and how Tell runs inside something | `pages/KIT.md` |
@@ -33,6 +34,15 @@ Where a page and this file differ, the page is right.
 - Use only words that stand on those pages, with the values they take there.
 - Make what is asked and nothing more.
 - At the end go through it line by line, as Tell would. When does this line run? If the value changes later, does anything look again?
+
+## A sound in a plugin
+
+`plugin/README.md` in Tell's folder leads from the example to a plugin of one's own, and to its release. Follow it.
+
+- The person tunes the file by ear while you work on the rest. Read it anew before each change.
+- A line they changed is theirs. Say what you want to change in it and why, and wait for their yes. In a project with GSDF, `gsdf tune` lists these lines.
+- `src/settings.txt` is never sorted or changed by hand. Saved projects find their knobs by it.
+- Only the person can say that it sounds right. Before that there is no release.
 
 ## Fix
 

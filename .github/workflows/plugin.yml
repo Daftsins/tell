@@ -1,0 +1,55 @@
+# Builds the example of plugin/ on a Windows of GitHub's, with Visual Studio 2022, and tries it there: plugin/tests/windows.sh says what it looks at.
+# Only started by hand: Actions, "plugin on Windows", "Run workflow", or `gh workflow run plugin.yml -f sdk=...`. Nothing is published. The run keeps the two plugins.
+name: plugin on Windows
+on:
+  workflow_dispatch:
+    inputs:
+      sdk:
+        description: "The GSDF SDK to build with (github.com/Daftsins/gsdf-sdk): a commit, all 40 letters of it, or a tag like v4.4.0"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash                                                  # that of Git for Windows
+    steps:
+      - name: Files as they were committed, with their own line ends
+        run: git config --global core.autocrlf false
+      # both by the commit that the tag names, looked up at GitHub on 2026-12-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tell
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Daftsins/gsdf-sdk
+          ref: ${{ inputs.sdk }}
+          path: gsdf-sdk                                             # beside Tell, as on everybody's computer
+          persist-credentials: false
+      - name: What is built with what
+        run: for f in tell gsdf-sdk; do echo "$f $(git -C "$f" rev-parse HEAD)"; done; cmake --version
+      - name: Get REAPER and the validators
+        run: bash tell/plugin/tests/windows.sh get
+      - name: Build it and try it
+        run: bash tell/plugin/tests/windows.sh
+      - name: Keep the two plugins, with their licences
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: small-echo-windows
+          path: tell/.build/plugin/for-windows
+          include-hidden-files: true                                 # .build is one
+          if-no-files-found: error
+      - name: Keep what was said, if something is wrong
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: what-was-said
+          path: |
+            tell/.build/plugin/*.txt
+            tell/.build/plugin/windows-run
+          include-hidden-files: true

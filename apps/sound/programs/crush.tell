@@ -1,0 +1,13 @@
+-- Rough, as from an old computer game: few steps, and each one held for a while.
+crushsteps = knob 6 1 64
+holdlength = knob 200ms 0ms 1s
+holdlength2 = 0.2ms
+heldcrumb = 0
+sincecrumb = 1s
+
+every sample
+  sincecrumb += sample
+  if sincecrumb >= holdlength2 * (holdlength / 200ms)
+    sincecrumb = 0s
+    heldcrumb = rounded (sound * crushsteps) / crushsteps
+  sound = heldcrumb

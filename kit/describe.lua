@@ -2,7 +2,7 @@
 -- whether it says that well. What is wrong is thrown, and it is said to who writes the app, never to the person.
 -- Takes a description. Gives it back in one shape, with what was left out filled in. Changes nothing in the app's own.
 return function(need)
-local letters, language = need("letters"), need("language")
+local letters, language, roles = need("letters"), need("language"), need("compiler/sound/roles")
 local set, lower, near, mean = letters.set, letters.lower, letters.near, letters.mean
 
 -- { a field, what stands in it, must it be there }. What may stand there: SORTS, below
@@ -13,7 +13,8 @@ local FIELDS = {
     { "any_order", "true" }, { "gives", "a text" }, { "parts", "a table" }, { "finds", "true" },
     { "changes", "a change" }, { "takes_time", "true" }, { "sets", "names" }, { "opens", "a text" },
     { "under", "a text" }, { "hints", "a table" },
-    { "advice", "a list" }, { "empty_until", "a name" }, { "run", "a function", true } },
+    { "advice", "a list" }, { "empty_until", "a name" }, { "sound", "a text" }, { "made_of", "a C++ part" },
+    { "run", "a function", true } },
   -- a value a word takes. The first two have no names: `{ "loud", "number", from = 0 }`
   take = { { 1, "a name", true }, { 2, "a text", true }, { "from", "a limit" }, { "above", "a limit" },
     { "to", "a limit" }, { "whole", "true" }, { "choices", "names" }, { "signs", "true" }, { "start", "anything" },
@@ -25,7 +26,8 @@ local FIELDS = {
   sort = { { "name", "a name", true } },                             -- one that no value has, only what a word gives
   setting = { { "name", "a name", true }, { "kind", "a text", true }, { "help", "a text", true },
     { "start", "anything", true }, { "from", "a limit" }, { "above", "a limit" }, { "to", "a limit" },
-    { "whole", "true" }, { "follows", "names" }, { "moves_along", "true" }, { "two", "names" } },
+    { "whole", "true" }, { "follows", "names" }, { "moves_along", "true" }, { "two", "names" },
+    { "sound", "a text" } },
   unit = { { "name", "a name", true }, { "shown", "a name" }, { "seconds", "a function", true } },
   hint = { { "names", "a text", true }, { "says", "a text", true }, { "given", "true" } },
   -- Between an app and whoever runs Tell. An event comes from there; one that `lasts` says how it is from now on, like
@@ -64,6 +66,14 @@ end
 local function a_list(v) return a_table(v) and (#v > 0 or next(v) == nil) end
 local function is(what) return function(v) return type(v) == what end end
 local function a_text(v) return type(v) == "string" and v ~= "" end
+-- "warm.h Warm", "parts/warm.h plumtree::Warm": the header, a space, and the struct, which may have a namespace
+local function a_part(v)
+  local header, struct = tostring(v):match("^(%S+) (%S+)$")
+  if type(v) ~= "string" or not header or header:find("[^%w_%-%./]") then return false end
+  local name = "[%a_][%w_]*"
+  return (header:find("[%w_]%.h$") or header:find("[%w_]%.hpp$")) ~= nil
+    and struct:gsub(name .. "::", ""):find("^" .. name .. "$") ~= nil
+end
 local SORTS = {
   ["a text"] = a_text, ["a name"] = is "string",
   ["a number"] = is "number", ["a function"] = is "function", ["true"] = function(v) return v == true end,
@@ -71,10 +81,12 @@ local SORTS = {
   ["names"] = texts, ["examples"] = function(v) return a_text(v) or texts(v) end,
   ["a change"] = function(v) return v == "always" or v == "between" end,
   ["a limit"] = function(v) return type(v) == "number" or type(v) == "table" and getmetatable(v) ~= nil end,
+  ["a C++ part"] = a_part,
   ["anything"] = function() return true end,
 }
 local SAID = { ["names"] = "a list of names, like { \"one\", \"two\" }", ["examples"] = "a text, or a list of texts",
-  ["a change"] = "\"always\" or \"between\"", ["a limit"] = "a number or a time" }
+  ["a change"] = "\"always\" or \"between\"", ["a limit"] = "a number or a time",
+  ["a C++ part"] = "a header and a struct, like \"warm.h Warm\"" }
 local IN_LUA = { string = "a text", number = "a number", ["function"] = "a function", table = "a table" }
 
 local function wrong(who, text) error(who .. ": " .. text, 0) end
@@ -115,6 +127,13 @@ local function good_name(who, name)
   if letters.letters_to(name, 1, true) ~= #name or not select(2, letters.character(name, 1)) then
     wrong(who, "a name is one word of letters, and numbers after them.") end
   if language[name] then wrong(who, "that is one of Tell's own words. Pick another name.") end
+end
+
+-- What it is in a sound: one of the roles in compiler/sound/roles.lua. what: "word" or "setting"
+local ROLES = { word = {}, setting = {} }
+for what, list in pairs(roles) do for _, r in ipairs(list) do ROLES[what][r[1]] = r[2] end end
+local function role(who, what, d)
+  if d.sound and not ROLES[what][d.sound] then none(who .. ", `sound`", "role", d.sound, ROLES[what]) end
 end
 
 -- ---------------------------------------------------------------- kinds
@@ -238,16 +257,36 @@ local function advice(who, d)                                        -- are its 
     end
   end
 end
+-- A word that a C++ part works out in a sound. Its struct gets plain numbers, as many each time, and gives one
+local function own_part(who, d, r)
+  if d.made_of and d.sound ~= "own part" then
+    wrong(who, "`made_of` goes with the role of a C++ part, so write `sound = \"own part\"` too.") end
+  if d.sound ~= "own part" then return end
+  if not d.made_of then
+    wrong(who, "it is an `own part` in a sound, so `made_of` has to say which one, like \"warm.h Warm\".") end
+  if #r.takes < 1 or #r.takes > 4 or d.any_order then
+    wrong(who, "a C++ part takes one to four values, in one order.") end
+  for i, t in ipairs(d.takes) do
+    local plain = t[2] == "number" or t[2] == "time"
+    for f in pairs(t) do plain = plain and (f == 1 or f == 2) end
+    if not plain then wrong(who .. (", value `%s`"):format(r.takes[i].name),
+      "a C++ part gets each value as a number, whatever it is. So say only its name and `number` or `time`.") end
+  end
+  if d.gives ~= "number" or d.finds then
+    wrong(who, "a C++ part gives a number, so write `gives = \"number\"`.") end
+end
 local function word(who, d, sorts)
   fields(who, "word", d)
   good_name(who, d.name)
   if d.hints then fields(who .. ", `hints`", "hints", d.hints) end
   advice(who, d)
+  role(who, "word", d)
   if d.empty_until and not d.gives then wrong(who, "`empty_until` is about what it gives, and it gives nothing.") end
   local r = { described = d, name = d.name, run = d.run, takes = takes(who, d, sorts), examples = examples(who, d) }
   if #r.takes > 0 and #r.examples == 0 then
     wrong(who, "`example` is missing. Every message about its values has it.") end
   r.gives, r.parts = result(who, d, sorts)
+  own_part(who, d, r)
   local first = r.takes[1] and r.takes[1].kinds[1]
   if first == "taught word" and (d.gives or d.finds) then
     wrong(who, "it gives what the taught word gives, so leave out `gives` and `finds`.") end
@@ -259,6 +298,7 @@ end
 local function setting(who, d, sorts)
   fields(who, "setting", d)
   good_name(who, d.name)
+  role(who, "setting", d)
   local kinds = kinds_of(who, d.kind, sorts)
   for _, k in ipairs(kinds) do if not (SETS[k] or sorts[k]) then
     wrong(who, "a setting is a number, a text, yes or no, a time, a list or one of the app's sorts.") end end
@@ -313,7 +353,7 @@ local function hint(who, d)
   for name in d.names:gmatch("%S+") do good_name(who .. (", name `%s`"):format(name), name) end
 end
 
-return { FIELDS = FIELDS, KINDS = KINDS, OWN = OWN, wrong = wrong, none = none, fields = fields, has = has,
-  word = word, setting = setting, value = value, sort = sort, unit = unit, hint = hint, message = message,
+return { FIELDS = FIELDS, KINDS = KINDS, ROLES = ROLES, OWN = OWN, wrong = wrong, none = none, fields = fields,
+  has = has, word = word, setting = setting, value = value, sort = sort, unit = unit, hint = hint, message = message,
   offers = offers }
 end

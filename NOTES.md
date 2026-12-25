@@ -28,16 +28,19 @@ Tell has two halves. The compiler turns Tell into Lua text and runs nothing. The
   - `meaning.lua`: what a name is at a place, what is wanted there, and what to say about a name nobody knows
   - `messages.lua`: a mistake is a table (`oops`, `right`), and its text may have a line number (`{ line = 9 }`) or a piece of the program (`{ typed = "..." }`) in it as data. `finish` makes the one text at the very end
   - `every_line.lua`: what is wrong wherever it stands. `judge.lua`: ways of writing from elsewhere, only guessed at in a line that surely is wrong. `advice.lua`: what a word of the app says itself about such ways
-  - `values.lua`: values and tests to Lua, with their sort and facts (does it change by itself, does the runtime work it out, which words are in it)
+  - `values.lua`: values and tests to trees, with their sort and facts (does it change by itself, does the runtime work it out, which words are in it)
+  - `to_lua.lua`: the Lua of such a tree. On top it says which nodes there are. The trees of a program stay in `P.trees`, for whoever writes something else than Lua
+  - `sound/`: a program with `every sample`, see `## A sound, and Tell in C++`. `roles.lua` there: what a word or a setting can be in one. A role isn't called like a word of an app, so the compiler still names none
   - `here.lua`: what the lines around a line bring for it, with one table of what each kind of body takes over
   - `giving.lua`: `score = 5`, `player.lives -= 1` to Lua. `lines.lua`: each other kind of line
   - `begins.lua`: when something begins: gates, `Later`, `Never`, loops without an end
   - `doubts.lua`: what only the whole program can say
   - `write.lua`: the Lua text and its map
+  - `place.lua`, `wanted.lua`, `suggest.lua`, `typed.lua`, `parts_said.lua`: which words fit at the caret, see `## The list while somebody types`
 - `runtime.lua`: values, the clock, things, words. One file: its parts share locals on the hottest paths, and between files each would be looked up in a table.
 - `moment.lua`: when something is due, small and pure. `maths.lua`: the sums that computers do a little differently, all comparing with tolerance, and chance. `patience.lua`: how long a calculation may go on.
 - `letters.lua`: letters and names, for both halves and the kit: capitals, slips (`near`), `PART`.
-- `language.lua`: Tell's 25 words, one entry each: what sort of line it begins, what it wants, whether it loops, its example. The compiler, the kit and the colors of the window ask it. Another word would be
+- `language.lua`: Tell's 25 words, one entry each: what sort of line it begins, what it wants, whether it loops, its example, and what the list says of it (`help`). The compiler, the kit and the colors of the window ask it. Another word would be
   an entry here, a writer in `DO` in `compiler/lines.lua`, the count in `tests/language.lua`, and its place in `CARD.md` and `RULES.md`: nothing else. `tests/word.lua` proves that with a 26th.
 - `version.lua`: which Tell this is, and the number of the kit. Nowhere else: an app, a host, the command, a built program and the windows (`shell/finish.sh`) all get it from there. See `## A new version`.
 - `sources.lua`: which file a line is from, in a program made of several.
@@ -55,10 +58,14 @@ Tell has two halves. The compiler turns Tell into Lua text and runs nothing. The
 - `files.lua`: files on the disk in the shape in which a host may give others, and the folder and name of a program.
 - `tell`, `cli.lua`, `terminal.lua`: the command, and a program in a terminal. `watch.lua`: one with the words of an app that takes a save while it runs.
 - `player.lua`: a program in a process of its own, for a host in another language.
+- `typing.lua`: the words that fit while somebody types, in a process of its own. `wire.lua`: how values stand in a line, for it and `player.lua`.
 - `pack.sh FOLDER apps/NAME`: Tell with that app and those it uses, for whoever ships it inside something. `install.sh`: builds and installs all a person opens.
 - `public.sh FOLDER [NAMES]`: the public version of Tell in a folder of its own, out of the last commit, and only if nothing private is in it. It says on top what it looks for. It commits and publishes nothing.
+- `names.pl`: the look for private names, one for `public.sh` and for each commit. `hooks/pre-commit` looks at all files as git would keep them, the planning too, and `hooks/commit-msg` at the message. A find says the file, the line
+  and which line of the list it was, never the name. In a new clone once: `bash hooks/install.sh`. The list is `~/.config/tell/private-names`, and GSDF's own list counts too if it is there. Without the first no commit goes through.
+- `plugin/`: a sound in a plugin for a DAW, see `## A plugin`.
 - `skill/tell/`: the skill for Claude, and it works on its own when somebody copies it away. Only `SKILL.md` in it is written by hand. `pages/` and `LICENSE` are copies, never changed there: `bash skill/make.sh`
-  makes them anew, after each change to `CARD.md`, `RULES.md`, `KIT.md`, `EXAMPLES.md`, the window's `WORDS.md`, the music's `PATTERNS.md`, or a `REFERENCE.md` or `program.tell` of an app. The table of what goes where is `fill` in it. A new app comes by itself.
+  makes them anew, after each change to `CARD.md`, `RULES.md`, `SOUND.md`, `KIT.md`, `EXAMPLES.md`, the window's `WORDS.md`, the music's `PATTERNS.md`, or a `REFERENCE.md` or `program.tell` of an app. The table of what goes where is `fill` in it. A new app comes by itself.
 - `play.lua` plays a program without a window, `run.lua` is that by hand:
 
     lua run.lua program.tell 5                                                   only Tell and `print`
@@ -71,7 +78,7 @@ Built ahead of time (for Luau, or any place that can't load text): save what `--
 `run:start(require("the file"))`. No compiler needed.
 
 `CARD.md` is the one card about Tell itself, with nothing from any app. `RULES.md` is every rule, each with an example and what it does; `tests/rules.lua`
-reads that page itself (its shape stands on top of that file), so a rule only changes there. Work a result out by hand before it runs. `apps/library/EXAMPLES.md` is the same for every word of the library: its tests ask the library
+reads that page itself (its shape stands on top of that file), so a rule only changes there. Work a result out by hand before it runs. `SOUND.md` is the same for sounds. `apps/library/EXAMPLES.md` is the same for every word of the library: its tests ask the library
 which words there are, so a new one fails until it stands there. The window's `library` tab shows `WORDS.md` and that below it. `apps/games/` and `apps/music/` are two examples of an app,
 each with its `words.lua`, `words/`, `examples/` and `tests/`. `apps/music/PATTERNS.md` is what stands in the quotes behind `play` and `loop`: the music's tests play each example on it. `apps/keys/` is the word `key`, for both. The games and the music both use `apps/keys/` and `apps/library/`. `apps/library/` is Tell's own library (print, ask, numbers, lists, texts, dates, files): `bring("library")` gives it to an app, and
   a program without an app has it too. `tests/print.lua` has only `print`, for the tests. The library touches the computer through `app.host.files`
@@ -94,7 +101,8 @@ each with its `words.lua`, `words/`, `examples/` and `tests/`. `apps/music/PATTE
 `shell/` is a small window for one app: its program at the left, what the app shows at the right, a save takes over while it runs. An example is `apps/NAME/` with `words.lua`, `program.tell`, `tests.lua` and `mac/` with a view (`shell/Pane.swift` is all it fills),
 C++ and Objective-C++ if it needs them; one for the terminal has an empty file `terminal` instead of `mac/`.
 - `bash shell/build.sh NAME` makes `.build/NAME.app`, `bash shell/tests/shell.sh NAME` also lets it try itself (without a name: the tiny app in `shell/tests/blank/`). `shell/command.sh` puts one for the terminal in place, `install.sh` all of them and Tell itself.
-- The four, each in `apps/NAME/`: `quiz` (terminal; green and red come by the event `colors`, which `terminal.lua` sends), `takes` (lines and buttons), `catch` (the window's words and two more) and `echoes`.
+- The five, each in `apps/NAME/`: `quiz` (terminal; green and red come by the event `colors`, which `terminal.lua` sends), `takes` (lines and buttons), `catch` (the window's words and two more), `echoes` and `sound` (`apps/sound/mac/NOTES.md`).
+- Both that are heard play through `shell/Output.mm`.
 - `echoes` makes sound: Tell only says which parts there are, how they are set and connected, as lines. `mac/core.h` and `parts.cpp` play them on the audio thread, where no Tell runs. `bash apps/echoes/tests/test.sh` measures that
   no change clicks, nothing is lost and that thread takes no memory. The two times one sets by ear, `BEND` and `FADE`, stand on top of `parts.cpp`.
 - What a view needs to try itself (a key, the mouse, a save, a picture) is in `shell/Pane.swift`.
@@ -116,7 +124,7 @@ words. Where it is written down:
 - Which fields a description may have, and which kinds: `FIELDS` and `KINDS` in `kit/describe.lua`. What stands in an entry: on top of the vocabulary in `kit.lua`. What `app` has: `USES` in `kit/surface.lua`.
 - For whoever makes an app: `KIT.md`, from an empty folder to a working app, and then all there is. `bash tests/guide.sh` saves every file and types every command of that page in a copy of Tell, on four Luas, and compares its
   second part with the kit. So a new field fails until it stands there.
-- An example of every field, right and wrong: `tests/kit.lua`. Big apps: the library, the games, the music. Small ones: `quiz`, `takes`, `catch` and `echoes`.
+- An example of every field, right and wrong: `tests/kit.lua`. Big apps: the library, the games, the music. Small ones: `quiz`, `takes`, `catch`, `echoes` and `sound`.
 - What each app brings, in plain words: its `REFERENCE.md`. As facts: its `vocabulary.txt`.
 
 What to know before writing one:
@@ -135,7 +143,7 @@ What to know before writing one:
 
 `lua vocabulary.lua` writes down what an app brings: `page APP` its `REFERENCE.md`, `release APP` its `vocabulary.txt`, `list APP` shows the facts, `colors APP` the names an editor draws in color (`build.sh` keeps them for `Tint.swift`).
 `tests/vocabulary.lua` fails if a page is an old one, if an example doesn't compile, or if programs that were right would break. For what is in `vocabulary.txt`:
-- Never: a word, value, setting or unit that is gone, another kind, another order, a narrower range, a new value that must be given, another `start`.
+- Never: a word, value, setting or unit that is gone, another kind, another order, a narrower range, a new value that must be given, another `start`, another role in a sound or none.
 - Fine: a new word, a wider range, a new value at the end that may be left out, help and hints.
 - What is new isn't counted on until it is in the list. The test says so, with the command. `release` refuses what is under Never.
 
@@ -163,14 +171,79 @@ Time inside Tell is counted in flicks from the program's beginning: 1/705,600,00
 
 So a `while` that adds `speed * deltatime` is as fast everywhere, and one that adds 1 isn't.
 
-## For Tell in C++
-Tell can't write C++ yet. Ready for it: whole time, `go_to` and `send_at`, a step apart from how time is cut, and sums, chance and patience each in one place. What is missing, and where it belongs:
-- Which words and lines a sound may use: a new field of a word (`FIELDS` in `kit/describe.lua`; `tests/kit.lua` proves that one more changes nothing for the apps there are) and of a word of Tell's own (`language.lua`).
-- Types and greatest sizes: among the compiler's facts (`facts_of` in `compiler.lua`), a table that takes more. A value's sort is known in `compiler/values.lua`.
-- One step between the tree and the Lua text, from which C++ is written too: where `compiler/values.lua`, `giving.lua` and `lines.lua` give Lua text and facts at once.
-- Functions of our own for `sin` and the others: in `maths.lua`. Lua's own go to the computer's C library, which may differ in the last digit.
-- The same sum for `+`, `-` and `+=`: what is the same has a difference of 0 (`plus` in `runtime.lua`). Without it a program gives something else in C++.
-- A generator for chance with a seed that is kept: `chance` in `maths.lua`.
+## A sound, and Tell in C++
+A program with a line `every sample` is a sound. It is the one place where Tell is done for each sample, and it isn't the runtime that does it: the compiler makes two texts of the same steps, Lua to tune with and C++ to ship. `SOUND.md` has
+all that a sound may have, and `apps/sound/` its words. How it goes, in `compiler/sound/`:
+- `compiler.lua` reads the program as always, so slips are told as always. `look.lua` then finds `every` with a word of the role `turn`, and looks at each line and value for what no sound can have. Without such a line nothing here happens.
+- `refused.lua`: one table of what isn't possible, why, and what to write instead. `<control>` in a text is the word of the app with that role. A new row needs an example in `SOUND.md` and in `tests/sound.lua`, or both tests fail.
+- `steps.lua`: the lines and `P.trees` as single steps, each into a place of its own, in the order of the line. A word of one's own is put in where it is done. Each name keeps one kind, and a name is only read where each way has given it a value.
+  What fits into one sample is counted (`MOST`; `lua5.4 apps/sound/tests/cost.lua` measures it).
+- `sums.lua`: sine, power, logarithm and the like as Tell text. They go through the same steps, so nobody has to write one twice. No `sin` of a computer is ever asked.
+- `to_lua.lua` and `to_cpp.lua` write the steps down and decide nothing. On top of the first stands what the Lua gives, in the header of the second what the C++ needs. They stay equal because both have only `+ - * /`, root, floor, comparisons, and three small
+  functions (the slack of `maths.lua` and the power of 2 in a number) that are written the same way in both.
+- It comes out as `facts.sound` (what is in it stands on top of `steps.lua`), with the Lua as `lua`. `compiler.cpp(facts.sound, "Echo")` gives the C++. The program itself becomes the Lua of an empty one, and `app.sound()` hands the sound to its app, which tells it.
+- What can't be worked out is 0 in both. Only the Lua says so, as a number in `told`, so nothing makes a text on an audio thread.
+- `told` counts lines with those of `use` before them. `before` in the Lua is how many these are.
+- `apps/sound/tests/render.lua` plays the made Lua and says on top which input it makes. `bits.txt` has a number for each program and rate, and all six places of `all.sh` have to get it. It only changes when a sound is meant to come out differently: `lua apps/sound/tests/render.lua --write`.
+- In the compiler no field can be called like a word of an app, so the Lua gives `new` and not `make`.
+
+How it is proven that the C++ is the sound that was tuned (`tell sound` in `cli.lua` makes it, `pack.sh` gives its words to every Tell that is packed):
+- `bash apps/sound/tests/test.sh` (45 s) plays each program of `apps/sound/programs/` live on Lua 5.4 and as C++, and compares every sample bit for bit, at three rates and however it is cut into blocks. The C++ is built for arm64, x86_64 and
+  x86_64 with fused sums, each at `-O0`, `-O2` and `-O3`; x86_64 runs under Rosetta. Also: a second at its pace is the same as a bounce, a knob is heard in the block in which it is turned, no memory is asked for while it plays, the compiler
+  refuses what could wait (`-Wfunction-effects`), and a processor that takes tiny numbers for 0 changes nothing. Each check then gets a mistake that it has to notice. It ends with a table.
+  Only the C++ is played at its pace: the text of the Lua can't know how fast it is asked. Its audio thread has a test of its own.
+  - `play.cpp` is the C++ side, `compare.lua` the Lua side, `build.sh` what the scripts share. A knob is turned at one place for all. If it can't be heard there, the program has a note `-- The test turns ...` that says where; `compare.lua` reads it.
+- `bash apps/sound/tests/release.sh` (5 s, `test.sh` runs it too) builds a small library (`library.cpp`) from each header, stripped and with `-g`, for both kinds of Mac and Windows, and `read.lua` looks for every line, name, note and message of the
+  program in it, and for Lua. What is in the same library without a sound too is left out, and words of one or two letters are, since they are in any build by chance. It says which.
+- `bash apps/sound/listen.sh` makes recordings to compare by ear and a page for them (`tests/page.lua`), from the numbers of the same test. `listen.sh MY.tell` does it for one program of one's own. `install.sh` puts them beside the examples.
+- On Windows, with MSVC, `plugin/tests/windows.sh` compares the numbers of all sounds with `bits.txt` (the same, 2026-12-25). **Not tried**: a Mac with an Intel processor (only Rosetta), and
+  older Macs (it is built for macOS 13 and later).
+
+## A plugin
+`plugin/README.md` is the page for whoever builds one. It needs the GSDF SDK beside Tell (`../gsdf-sdk`), which makes CLAP, VST3, AU and an app of one source. What is where in `plugin/`:
+- `tell.cmake`: `tell_add_sound`, the one line in a plugin's `CMakeLists.txt`. `make.lua` makes the headers of the sound, `take.lua` reads it, for the build and after each save. `lua.cmake` finds or builds the Lua for both. `notice.cmake` looks for the licence notice in what was built.
+- `sound.h`: `tell_plugin::Sound`, which a plugin's DSP holds. In a release the C++ of `tell sound` is in it, in a tuning build the Lua of `live.h`, turned and reset by the same lines, so both give the same bits.
+- `tune.h`, `tune.cpp`: one watcher for all copies in a process. `window.h`: the code beside the plugin's face. `formats.h`: the last line of a plugin. None of the first three is in a release.
+- **The list of words** in that code: `Code` in `window.h` asks after each letter, `Words` in `tune.h` hands the text and the caret to `take.look`, and that is `tell.look` with the words of the plugin's parts. The rows, their order and whether they come by themselves are Tell's answer; `List` only draws them, as `Suggest.swift` does.
+  It is asked on the main thread, the DAW's: the answer is there before the next key, so nothing is ever old, and a sound is short (1 ms in the example, 8 in one of 200 lines, measured 2026-12-25). It has a Lua of its own, loaded anew after each save since the parts may be others,
+  in a tick of the window and not at a key (12 ms). No lock of the watcher is held meanwhile. What takes longer than 100 ms is given up, and it rests until the next save.
+  Each answer has a `state`: it fits, it failed or it rests, and the line at the bottom says which if somebody asked and there is no list. **Why it failed** stands in `list failed.txt` in the plugin's `tuning` folder, with the place in Lua and the text it was asked about.
+- `example/`: Small Echo. `src/settings.txt` has the place of each knob for a DAW, the unit it is saved in, and its first value. It only grows, and nobody sorts it.
+- **A private core** comes in by names that say nothing: `<plugin_core/look.h>`, `<plugin_core/licence.h>` and the property `TELL_PARTS` of the target `gsdf_core`. The SDK takes one that is registered on a computer by itself, so everything here that builds sets
+  `GSDF_CORE_FILE` to a path that isn't there, for `cmake --build` as well. `plugin/tests/core/` is a made-up one.
+
+Its tests are in `plugin/tests/`, each says on top what it does, and `full.sh` runs them. What they build stays in `.build/plugin`:
+- `make` (the headers, four Luas), `release` (bits, validators, what can be read in it, Windows), `notice`, `settings` (a project in the next version), `tune` (a save while it plays), `window` (the code in it, and the list of words), `same` (tuned is what is shipped; alone, it looks at the clock)
+- `core`: with the made-up core another look, sound and licence, and without it the same bytes as if nobody had asked for one
+- `windows`: the same for Windows, with Visual Studio there: bits, validators, notice, what can be read, REAPER. `.github/workflows/plugin.yml` runs it at GitHub, only when somebody starts it by hand, and says which commit of the SDK it takes.
+  Elsewhere it only builds all of it with mingw-w64. It is in the public version too, so whoever has a copy of Tell at GitHub can run it there. What it fetches has its SHA-256 beside it, and where that is from
+- `sums.txt`: what the example plays, as sums. `release.sh --write` writes it, when it is meant to sound otherwise. `release` compares both kinds of Mac with it, `windows` Windows
+- `reaper`: three copies in REAPER, in a new one each time, with settings of its own. It ends with 2 if REAPER isn't here or somebody has it open.
+  A bounce there was silent now and then, on every
+  track, also the one without a plugin: REAPER takes audio offline while it isn't in front. `reaper.lua` puts it online before each bounce
+- `page`: types each command of `plugin/README.md` in an empty folder. `stop`: GSDF hands it over, keeps a person's line, and waits with the release for their yes. Both get Lua from lua.org
+**Not tried**: a real Intel Mac or an older macOS, other DAWs than REAPER, and on Windows a person who looks at the window (`windows` ran green there on 2026-12-25, with MSVC 19.44).
+
+Still missing, for a program with `when`, `wait` and things in a release: types and greatest sizes for what they keep, a generator for chance with a seed that is kept (`chance` in `maths.lua`), and a runtime in C++. Ready for it: whole time, `go_to` and `send_at`, a step
+apart from how time is cut, and the tree of each value (`P.trees`).
+
+## The list while somebody types
+`tell.look` gives the words that fit at the caret, each with what it does and an example. An editor sends the text and the caret and draws the rows. It has no list of words and no rule of its own: also whether the list comes by itself (`comes`) is Tell's answer.
+No app says more for it than before: `help`, `example`, `takes` and the settings are enough. Only Tell's own words have a `help` in `language.lua`, and the parts behind a dot in `compiler/parts_said.lua`.
+- **How the caret is read** (`compiler/place.lua`). A name nobody can type (`HERE`) stands in for the word that is being typed, so the first look of `names.lua` goes over a program with nothing half in it, and an empty line has its place in the tree.
+  If that look throws, the line it names is mended and it looks again. Each line gets one turn, so that all names around it stay: the line put right, if the message knows it; another name behind `teach`; one thing out of two of a name.
+  If that didn't help, the line is taken out, with an `if yes` in its place if there are lines under it, and the value it gave stays known.
+  What the lines around bring is `here`, as for the compiler. The line itself is read from left to right by a small reader (`compiler/wanted.lua`) that keeps which word waits for which value, and which kind came out so far. `values.lua` can't be asked: it throws at the first thing missing.
+- **What fits** (`compiler/suggest.lua`) goes by the kinds in the descriptions. The kind of a person's own value, or of what a taught word gives, is worked out by the same reader from the lines that give it; if nobody knows, it fits everywhere. With `knob` it is that of the value typed first. What fits only by a part of it (`bag` for `bag.count`) or in a sum comes further down.
+- **It stays away** in a text (not between { and }), a note, a number and its unit, a line that is off, the middle of a word, behind `teach` and `use`, and for the name behind `each bag`.
+- **It comes by itself** after the first letter, after a dot, and after a space where the place asks for names or a typed value: colors, directions, `down` and `up` for `rounded`, a thing, a time. Else only when somebody asks.
+- **A value to type** (`compiler/typed.lua`): behind `wait ` the first row is `2s`, of the kind `typed`, and it comes by itself. What to type is the first value the app gives, else what stands there in the word's examples, else something plain within the limits. What it is says the name of the value, `phrase` in the vocabulary (kinds and limits in plain words, from `kit/check.lua`), and the first sentence about the word. For `wait`, `every` and `repeat` it is `asks` in `language.lua`.
+  In any order the values that must be given come first. Where any value will do, like behind `print`, there is none. It is gone with the first thing typed. Behind `knob` and `memory` there is nothing else, for there all is typed.
+- **Where lines stand under the caret's line already**, only what takes lines is there, and behind `tell ` only things.
+- **The order**: a value to type, what the place asks for by name, the person's own (the nearest first), settings, words of the open app, those of apps it uses, Tell's own. A name typed in full is on top.
+- An app with a word of the role `turn` is one for sounds, and its lists have only what a sound may have, also before there is an `every sample`. What it goes by stands where the compiler refuses, never a second time here: `NEVER`, `EDGE` and `LEFT_EDGE` in `compiler/sound/look.lua`; `PLAYS` (too early for a first value), `both_ways` (`sound`, or `left` and `right`) and `GIVES` (which kinds go together) in `steps.lua`.
+- `tell.typing` keeps the words of the apps loaded. `typing.lua` is that for another process, and says on top which lines go in and out. A file that a program `use`s and that isn't there is left out.
+- Time: 12 ms in a program of 1000 lines, 16 ms with a mistake in it (Lua 5.4, M4 Pro, 2026-12-25). With many mistakes it takes as many looks as there are.
 
 ## Mistakes
 Every message has a line, says one thing in plain words and, if it can, shows the person's own line put right. In
@@ -254,13 +327,15 @@ and Luau in `.luas/` (not on the system), and wasmoon, real Lua 5.4 for web page
   keep a copy first, and how a list of what may differ works.
 - `tests/work.lua` counts what a frame with 500 moving things costs, on Lua 5.4: at most 1,055,000 instructions, which is 4 ms. It says the same on a busy computer.
   `all.sh` runs it; by hand: `.luas/bin/lua5.4 tests/work.lua`. `lua apps/games/tests/speed.lua` gives the milliseconds of the same program.
-- Tell's own suites: `word` (a 26th word needs its entry and its writer, no third place), `separate` (compiler and runtime apart, the facts the compiler gives), `units`, `run` (all a host can do, `reload` too), `language` (the 25 words; no app in the language, and no word of one in the compiler), `vocabulary` (each app's page and list, and what may change in one), `kit` (each field and kind, right and wrong; mistakes of who writes an app; clashes; the same slip in
+- Tell's own suites: `word` (a 26th word needs its entry and its writer, no third place), `separate` (compiler and runtime apart, the facts the compiler gives, the trees it keeps), `units`, `run` (all a host can do, `reload` too), `language` (the 25 words; no app in the language, and no word of one in the compiler), `vocabulary` (each app's page and list, and what may change in one), `kit` (each field and kind, right and wrong; mistakes of who writes an app; clashes; the same slip in
   Tell's own and in an app's), `plain`
   (programs with only `print`), `differences` (what once differed between Luas), `time` (however a host cuts time, the same comes out; `every_way` in it does that for the suites of apps), `maths` (each such sum goes through `maths.lua`, patience by rounds), `names` (any name, any place), `own` (a thing's own value first), `mistakes` (told while
   it runs), `once` (an `if` that looks only once), `planted` (slips with their exact message; every line shown is put in and has to compile),
-  `small` (224 small programs in `tests/small/`, results worked out by hand, never recorded), `rules` (every example of `RULES.md`, with two apps), `shake` (300 damaged programs, only compiled).
+  `small` (224 small programs in `tests/small/`, results worked out by hand, never recorded), `rules` (every example of `RULES.md`, with two apps), `sound` (each step of a sound, worked out by hand, and each message), `sound_page` (every example of `SOUND.md`), `shake` (300 damaged programs, only compiled), `suggest` (the list while somebody types: the places in `places.lua`; each value that is typed is shown, compiles there and is within its limits; each name of each program here has to be in it where it stands; what stands behind each word and setting has to be of the right kind; rows are taken in real programs and the compiler has to take them; no error whatever is typed; how much work it is).
 - Tools the apps' `tests.lua` use: `programs.lua` plays and compares, `check.lua` checks what a task asked, `slips.lua` counts
   spelling slips, with floors. A small program inside a suite stands in its `small` table, or Luau can't have it.
+- `bash tests/typing.sh` (1 s, `all.sh` runs it) talks to `typing.lua` through a pipe, on four Luas. `lua tests/shown.lua APP FILE` is for the tests of an editor: are the rows it showed those of Tell?
+- By hand: `lua tests/taken.lua [WHICH]` takes every row at every place of the programs with WHICH in their name, lets the compiler say what it thinks, and lists what is refused, with a reason where that is right (`RIGHT` in it). `suggest` does it with one row of many.
 - `bash skill/make.sh check`: is each page of the skill what its source says now, does `SKILL.md` keep the limits of a skill, is each page there that it names, and does each program in it start? `all.sh` runs it.
 - `expected/`: what each program must do, line by line. A new program: `lua tests/host.lua record d/9_new`, then read the result
   against its task before believing it. It never writes over one that is there.
@@ -277,7 +352,7 @@ and Luau in `.luas/` (not on the system), and wasmoon, real Lua 5.4 for web page
 - `skill/tests/`: can a Claude that has only the skill write, fix and explain programs, and bring a word? `results.md` says how it went. `bash skill/tests/round.sh ROUND TASK...` asks a new Claude for each task,
   `check.lua TASK FOLDER` plays what came, `judge.sh ROUND TASK...` asks a second judge what the answers say; `prove.lua` (30 s, asks nobody) shows that the checks notice what is wrong.
   All thirteen cost 17 calls to Claude and some three minutes, so asking is never part of `all.sh` or `full.sh`. After a change to the skill use a new round: nothing is written over.
-- `bash tests/public.sh` (40 s, `full.sh` runs it) tries `public.sh` on a small made-up repo: the good ways, and that each thing that may not go out stops it.
+- `bash tests/public.sh` (40 s, `full.sh` runs it) tries `public.sh` on a small made-up repo: the good ways, and that each thing that may not go out stops it. `bash tests/hooks.sh` (5 s) does the same for a commit.
 - By hand, 3 s: `bash apps/window/tests/player.sh` talks to the player through a pipe, on Lua 5.4. It plays every example of `RULES.md` and `EXAMPLES.md` too.
 - By hand: `tests/shake.sh [seconds]` damages programs at random and runs them on four Luas; `lua tests/shake.lua one SEED` shows one again.
   `lua tests/untold.lua` lists every place that gives a message no check has seen: there has to be none.
@@ -301,5 +376,5 @@ No test notices by itself that a row of `KIT.md` went away together with what it
 - People agree on what a moment is in a "when" rule (76%) and not on what a lasting state is (37%). So Tell has `when` for the one and `while` for the other. Justin Huang and Maya Cakmak,
   "Supporting mental model accuracy in trigger-action programming", 2015, https://doi.org/10.1145/2750858.2805830
 - `debug.sethook` can't stop a loop: code that LuaJIT has compiled ignores it (https://luajit.org/faq.html, about Ctrl-C). So the checks are in the loops that the compiler writes.
-- Music: Lua runs on a control thread and sends events ahead with their time, never in the audio callback. What may take a while has no place there: Ross Bencina, "Real-time audio programming 101",
+- Music: Lua runs on a control thread and sends events ahead with their time, never in the audio callback. The one exception is a sound (`every sample`) while it is tuned: its Lua takes no memory and has no loop without an end. What may take a while has no place there: Ross Bencina, "Real-time audio programming 101",
   http://www.rossbencina.com/code/real-time-audio-programming-101-time-waits-for-nothing

@@ -36,7 +36,9 @@ for i in "${!LUAS[@]}"; do wait "${uses[$i]}" || { bad=1; echo "FAIL ${NAMES[$i]
 if [ $# = 0 ]; then "$LUA54" tests/work.lua > "$D/work" 2>&1 || { fail "a big game is too much work for one frame:"; cat "$D/work"; }; fi
 bash tests/guide.sh > "$D/guide" 2>&1 & guide=$!
 skill=; if [ $# = 0 ]; then bash skill/make.sh check > "$D/skill" 2>&1 & skill=$!; fi
+bash tests/typing.sh > "$D/typing" 2>&1 & typing=$!
 bash tests/command.sh > "$D/command" || { bad=1; cat "$D/command"; }
+wait $typing || { bad=1; cat "$D/typing"; }
 wait $guide || { bad=1; cat "$D/guide"; }
 [ -z "$skill" ] || wait $skill || { bad=1; cat "$D/skill"; }
 grep -h ' now: take it off' "$D"/*.{main,slips} | LC_ALL=C sort -u

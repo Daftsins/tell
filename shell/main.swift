@@ -30,6 +30,38 @@ final class App: NSObject, NSApplicationDelegate {
         let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: shell.window.windowNumber, context: nil, characters: "s", charactersIgnoringModifiers: "s", isARepeat: false, keyCode: 1)!
         _ = NSApp.mainMenu!.performKeyEquivalent(with: e)
     }
+    /// the list of words: the first one the example itself brings, by its first letter, with real keys. What was shown goes to shown.txt, for tests/shown.lua
+    private func words(_ s: Shell, _ folder: URL) -> String {
+        let name = "the words that fit come, and tab takes one", e = s.editor, list = e.suggest!
+        var shown = ""
+        func tap(_ code: UInt16, _ letters: String) { shell.window.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: shell.window.windowNumber, context: nil, characters: letters, charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code)!) }
+        func key(_ code: UInt16, _ letters: String, _ why: String) -> String? {
+            tap(code, letters)
+            guard until(1, { !list.waits }) else { return "no answer: \(why)" }
+            if list.isOpen { shown += "at \((e.string as NSString).substring(to: e.selectedRange().location).utf8.count) \(Run.written(e.string))\n" + list.list.rows.map { $0.row.line + "\n" }.joined() }
+            return nil
+        }
+        type(""); e.showWords(nil)
+        guard until(1, { list.isOpen }) else { return result(name, false, "asked on an empty line, no list comes") }
+        let all = list.list.rows.map { $0.row }, keys = "tab takes it. up and down choose. escape closes."
+        func says(_ n: Int) -> Bool { let more = list.list.rows.count > 5; return s.hint.text == (more ? "\(n) of \(list.list.rows.count). " : "") + keys && list.list.bar.isHidden == !more }      // 5: so many are seen
+        var right = says(1); picture(s.root, "4 the first of all", folder)
+        for _ in 0..<all.count / 2 { tap(125, "\u{F701}") }; right = right && says(all.count / 2 + 1); picture(s.root, "4 a middle one", folder)
+        for _ in 0..<all.count { tap(125, "\u{F701}") }; right = right && says(all.count); picture(s.root, "4 the last of all", folder)
+        if !right { return result(name, false, "with \(all.count) rows the hint is `\(s.hint.text)`, the bar \(list.list.bar.isHidden ? "hidden" : "there")") }
+        guard let word = (all.first { $0.kind == "app" } ?? all.first)?.name else { return result(name, false, "no word at all") }
+        if let bad = key(0, String(word.prefix(1)), "a letter") { return result(name, false, bad) }
+        guard list.isOpen, let at = list.list.rows.firstIndex(where: { $0.row.name == word }) else { return result(name, false, "`\(word)` isn't there after `\(e.string)`") }
+        let caret = e.convert(e.spot(0)!.line, to: s.root), stands = s.root.bounds.contains(list.list.frame) && !list.list.frame.intersects(caret), hint = says(1)
+        picture(s.root, "3 the words", folder)
+        for _ in 0..<at { tap(125, "\u{F701}") }
+        tap(48, "\t"); let taken = e.string
+        tap(36, "\r"); if let bad = key(0, String(word.prefix(1)), "a letter below") { return result(name, false, bad) }
+        let again = list.isOpen; tap(36, "\r")
+        try? shown.write(to: folder.appendingPathComponent("shown.txt"), atomically: true, encoding: .utf8)
+        return result(name, stands && hint && taken == word && again && !list.isOpen && e.string == word + "\n" + word.prefix(1) + "\n",
+                      "it stands at \(list.list.frame), its line at \(caret), the hint is right: \(hint), tab gave `\(taken)`, open again: \(again), and then `\(e.string)`")
+    }
     private func check(_ folder: URL) {
         let s = shell!, first = (try? String(contentsOf: s.url, encoding: .utf8)) ?? ""
         var lines: [String] = []
@@ -82,6 +114,10 @@ final class App: NSObject, NSApplicationDelegate {
         type(first); press()
         ok = until(2) { red().isEmpty && s.hint.text == "change something and press cmd-S." }
         put(result("and a right one begins", ok, "`\(s.hint.text)`, told on \(red())"))
+
+        put(words(s, folder))
+        type(first); press()                                           // the program as it was, for what the view tries
+        _ = until(2) { red().isEmpty }
 
         s.window.makeFirstResponder(s.pane.view)
         s.pane.check(folder).forEach(put)

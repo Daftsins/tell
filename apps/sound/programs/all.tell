@@ -1,0 +1,66 @@
+-- Every form a sound may have, one after the other. What it does to the sound is only there so that each can be heard.
+teach halfway firstone secondone
+  give (firstone + secondone) / 2
+teach biggerstep amountnow
+  if amountnow > 0.5
+    give 0.5
+  else if amountnow < -0.5
+    give -0.5
+  give amountnow * 1.5
+teach countup howmuch
+  countedrounds += howmuch
+teach readback whichtape howlong
+  if howlong > 20ms
+    give 0
+  give ago whichtape howlong
+
+knobnumber = knob 0.5 -1 1
+knobtime = knob 5ms 0ms 40ms
+knobswitch = knob yes
+countedrounds = 0
+passedtime = 0s
+flipflop = no
+smoothed = 1 / 4
+exampletape = memory 50ms
+
+every sample
+  passedtime += sample
+  if passedtime is 10ms or passedtime > 10ms and not flipflop
+    flipflop = yes
+  else if passedtime >= 25ms
+    flipflop = no
+    passedtime = 0s
+  tenthsleft = 1
+  repeat 10
+    tenthsleft -= 0.1
+  dividedbytenths = 5
+  if tenthsleft is not 0
+    dividedbytenths = 1 / tenthsleft
+  - dividedbytenths = 7 / tenthsleft
+  roundsdone = 0
+  repeat 8
+    roundsdone += 1
+    if roundsdone * roundsdone >= 20
+      stop
+    repeat 2
+      if roundsdone is 3
+        stop
+      countup 1
+  if countedrounds > 1000
+    countedrounds = 0
+  exampletape += sound + (noise * 0.01) * (countedrounds / 1000)
+  curved = (positive sound) ^ 1.5 + (root (positive sound)) * 0.1 + sound ^ 3
+  curved += (log (2 + sound ^ 2) 2) - 1
+  curved -= (cos (sound * 90)) * 0.05
+  curved = smallest (curved, biggest (knobnumber, 0.25, sound), 2 ^ knobnumber)
+  smoothed += (curved - smoothed) * (follow 3000)
+  tinystep = rounded (sound * 100) / 100
+  remainderstep = remainder (passedtime / 1ms) 7
+  mixedup = halfway (biggerstep smoothed) (readback exampletape knobtime)
+  if knobswitch and flipflop
+    mixedup = -mixedup
+  if remainderstep <= 3 or dividedbytenths < 5
+    mixedup += tinystep * 10%
+  sound = soft mixedup
+
+-- The test turns knobswitch after 48%, to 0: flipflop is yes there, and only then the switch does something.

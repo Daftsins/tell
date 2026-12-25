@@ -6,12 +6,13 @@ local function made_up(change)
   return { name = "bells", kit = 1, setup = function(app)
     local function say(what, d) d = change and change(d.name, d) or d; if d ~= "gone" then app[what](d) end end
     for _, name in ipairs { "gold", "tin" } do say("value", { name = name, sort = "metal" }) end
-    say("setting", { name = "loudness", kind = "number", start = 5, from = 0, to = 10, help = "How loud it is." })
+    say("setting", { name = "loudness", kind = "number", start = 5, from = 0, to = 10, sound = "each side", help = "How loud it is." })
     say("setting", { name = "gap", kind = "time", start = app.time(1, "s"), help = "How long it waits." })
     say("unit", { name = "swing", shown = "swings", seconds = function() return 0.5 end })
     say("word", { name = "ring", help = "Lets a bell sound.", example = 'ring "C" 3', run = nothing,
       takes = { { "note", "text list" }, { "loud", "number", from = 0, to = 10, start = 5 }, { "long", "time", maybe = true } } })
-    say("word", { name = "swap", help = "Puts one for the other.", example = "swap 1 2", takes = { { "old", "number" }, { "new", "number" } }, run = nothing })
+    say("word", { name = "swap", help = "Puts one for the other.", example = "swap 1 2", takes = { { "old", "number" }, { "new", "number" } }, sound = "left over", run = nothing })
+    say("word", { name = "warm", help = "Makes it warmer.", example = "x = warm 1", takes = { { "number", "number" } }, gives = "number", sound = "own part", made_of = "warm.h Warm", run = nothing })
     say("word", { name = "hang", help = "Hangs it up.", example = "hang gold", any_order = true, run = nothing,
       takes = { { "what", "metal" }, { "high", "number", above = 0, maybe = true }, { "way", "name", choices = { "left", "right" }, maybe = true } } })
     say("word", { name = "tower", help = "The tower it hangs in.", gives = "any", parts = { height = "number", age = "number" }, run = function() return { height = 9, age = 5 } end })
@@ -56,6 +57,13 @@ local BREAKS = {
   { "another kind it gives", "weight", function(d) d.gives, d.run = "text", nothing return d end, "word `weight` gives another kind" },
   { "a part that is gone", "tower", with("parts", { height = "number" }), "word `tower` has no part `age` any more" },
   { "a part of another kind", "tower", with("parts", { height = "number", age = "text" }), "word `tower` has another kind of `age`" },
+  { "no longer in a sound", "swap", with("sound", nil), "word `swap` isn't possible in a sound any more" },
+  { "something else in a sound", "swap", with("sound", "least"), "word `swap` is something else in a sound" },
+  { "a setting no longer in a sound", "loudness", with("sound", nil), "setting `loudness` isn't possible in a sound any more" },
+  { "a setting on one side only", "loudness", with("sound", "left side"), "setting `loudness` is something else in a sound" },
+  { "another C++ part", "warm", with("made_of", "warm.h Warmer"), "word `warm` is something else in a sound" },
+  { "no C++ part any more", "warm", function(d) d.sound, d.made_of = nil, nil return d end, "word `warm` isn't possible in a sound any more" },
+  { "Tell's own in place of a C++ part", "warm", function(d) d.sound, d.made_of = "sine", nil return d end, "word `warm` is something else in a sound" },
   { "no lines under it", "round", function(d) d.opens = nil return d end, "word `faster` goes under other lines | word `round` opens no such lines any more" },
 }
 local FINE = {                                                       -- what may change: { what, name, what changes }
@@ -69,6 +77,8 @@ local FINE = {                                                       -- what may
   { "one that may be left out now", "swap", take(2, "maybe", true) },
   { "a part more", "tower", with("parts", { height = "number", age = "number", bells = "number" }) },
   { "any order", "ring", with("any_order", true) },
+  { "in a sound too", "weight", with("sound", "hiss") },
+  { "a setting in a sound too", "gap", with("sound", "left side") },
   { "a setting that goes further", "loudness", with("to", 11) },
 }
 local SAME = { { "other help", "ring", with("help", "Rings.") }, { "another example", "ring", with("example", 'ring "D"') }, { "other hints", "ring", with("hints", { more = "Only one bell." }) } }
@@ -116,8 +126,11 @@ local function pages(H)                                              -- does a p
     return H.module("kit/page")(T)("bells"), T.vocabulary
   end
   local text, V = page {}
+  local _, times = text:gsub("It is also possible in a sound%.", "")
+  H.check("a page: what is possible in a sound", times == 3, times .. " times and not 3")
+  H.check("a page: a word made of C++", text:find("It is also possible in a sound. There the C++ part `warm.h Warm` works it out.", 1, true) ~= nil, "it doesn't say so")
   H.check("a page: a value can't stand alone", text:find("\n# Words\n\n" .. ALONE, 1, true) ~= nil, "it doesn't say so")
-  H.check("a page without such a word", not page({ tower = true, weight = true }):find(ALONE, 1, true), "it says so for nothing")
+  H.check("a page without such a word", not page({ tower = true, weight = true, warm = true }):find(ALONE, 1, true), "it says so for nothing")
   local ok, _, told = H.compiler.compile("weight", V)
   H.check("a value alone on a line", not ok and told == "`weight` is a value. Use it somewhere, like: `x = weight`", told)
 end

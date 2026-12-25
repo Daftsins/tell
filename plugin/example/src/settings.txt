@@ -1,0 +1,7 @@
+-- The knobs this plugin ever had, in the order in which they came. Tell adds new ones at the end, and writes behind
+-- the = what a new copy begins with. Nobody sorts this file, changes a line or takes one out: a DAW finds a saved
+-- setting by its place in here, and saves it in the unit that stands there.
+gap time ms = 300
+again number % = 40
+bright number = 4000
+amount number % = 35

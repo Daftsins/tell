@@ -3,9 +3,16 @@
 --   local tell = dofile("tell.lua")
 --   local run = tell.open { apps = { "library" }, folder = ".", name = "first", hears = { ... } }     see host.lua
 --   tell.compile(options, source)     the program ready to begin (`T.run` in runtime.lua says what is in it), with its
---                                     Lua as `lua`. Nothing is done yet. Or nil, the line and the text of a mistake
+--                                     Lua as `lua` and all its lines as `whole`, with those it uses. Nothing is done
+--                                     yet. Or nil, the line and the text of a mistake
+--   tell.look(T, source, at, options)     the words that fit where somebody types: `at` bytes stand before the caret.
+--                                     Gives { from = the bytes before the word that is typed, comes = does the list
+--                                     come by itself, list = { { name, kind, help, example }, ... } }, the likeliest
+--                                     first (compiler/suggest.lua has the kinds). T: a runtime with the apps
+--   tell.typing(options)              the same as a function of `source, at`, which keeps the words of the apps
 --   tell.split(path)                  the folder of a program and its name
 --   tell.SECOND, tell.patience        see host.lua
+--   tell.cpp(sound, name)             the C++ of a program that is a sound (its `sound`), see compiler/sound/to_cpp.lua
 --   tell.version                      which Tell this is, see version.lua
 local here = debug.getinfo(1, "S").source:match("^@(.*)[/\\]") or "."
 local function file(name) return dofile(here .. "/" .. name .. ".lua") end
@@ -83,7 +90,22 @@ local function load_program(T, source, options)
   end
   local program = chunk()
   program.lua, program.parts, program.words, program.outside = lua, parts, facts.words, facts.outside
+  program.sound, program.whole = facts.sound, whole
   return program
+end
+-- A program that is `use`d and can't be read is left out: the list has the words of all the others
+local function look(T, source, at, options)
+  local files = options.files
+  local function read(name) return files and files.read(name) or "" end
+  at = math.max(0, math.min(at, #source))
+  local mark = source:match("^\239\187\191") or ""                   -- some editors put it at the very beginning
+  source, at = source:sub(#mark + 1), math.max(0, at - #mark)
+  local whole, parts = together(source, options.name, read)
+  local head, before = source:sub(1, at), parts[#parts].before
+  local line, typed = before + select(2, head:gsub("\n", "")) + 1, head:match("[^\n]*$")
+  local rows, comes, letters = compiler.suggest(whole, line, typed, T.vocabulary,
+    { shared = before, where = function(...) return sources.where(parts, ...) end })
+  return { from = #mark + at - letters, comes = comes, list = rows or {} }
 end
 
 local function fetch_apps()                                          -- each file once: a new program needs them again
@@ -105,5 +127,10 @@ local function compile(options, source)
   local function hear(name, detail) if name == "bug" then (hears.bug or print)(detail) end end
   return load_program(host.runtime(options, fetch_apps(), hear), source, options)
 end
-return { open = open, compile = compile, load = load_program, split = files.split, SECOND = host.SECOND,
-  patience = host.patience, version = need("version") }
+local function typing(options)
+  options = with_files(options)
+  local T = host.runtime(options, fetch_apps())
+  return function(source, at) return look(T, source, at, options) end
+end
+return { open = open, compile = compile, load = load_program, look = look, typing = typing,
+  split = files.split, SECOND = host.SECOND, patience = host.patience, version = need("version"), cpp = compiler.cpp }

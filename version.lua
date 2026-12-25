@@ -5,6 +5,6 @@
 --           0 again
 --   kit     the kit's own number: an app says with it what it needs (`kit = 1`). It goes up when something is added to
 --           the kit, and only together with `minor`
-local version = { major = 1, minor = 0, kit = 1 }
+local version = { major = 1, minor = 1, kit = 2 }
 version.text = ("%d.%d"):format(version.major, version.minor)
 return version

@@ -138,10 +138,11 @@ app.word { name = "sum", help = "All numbers of a list added up.", example = "su
   run = function(_, v) local n = 0 for _, x in ipairs(items(v)) do n = app.plus(n, x) end return n end }
 -- numbers, texts or times, in the order `sorted` has
 local ENDS = { smallest = function() return 1 end, biggest = function(l) return #l end }
+local IN_SOUND = { smallest = "least", biggest = "most" }
 for name, place in pairs(ENDS) do
   app.word { name = name, example = name .. " bag",
     help = ("The %s number, text or time of a list. Of an empty list it is `nothing`."):format(name),
-    takes = { LIST }, gives = "number text time nothing",
+    takes = { LIST }, gives = "number text time nothing", sound = IN_SOUND[name],
     run = function(_, v) local l = in_order(items(v)); return l[place(l)] or app.nothing end }
 end
 end

@@ -85,6 +85,7 @@ local function versions(H)
   end
   H.check("run: its text is made of the numbers", v.text == v.major .. "." .. v.minor, tostring(v.text))
   for name in pairs(v) do H.check("run: an app gets the same as a host, " .. name, seen and seen[name] == v[name], tostring(seen and seen[name])) end
+  for kit = 1, v.kit do H.check("run: an app written for kit " .. kit, bring(kit), "it isn't taken") end
   local _, why = bring(v.kit + 1)
   local want = ("it needs kit %d, and this Tell has kit %d. A newer Tell can run it."):format(v.kit + 1, v.kit)
   H.check("run: an app for a newer kit", tostring(why):find(want, 1, true) ~= nil, tostring(why))

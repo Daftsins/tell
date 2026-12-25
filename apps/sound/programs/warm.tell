@@ -1,0 +1,6 @@
+-- Rounds off what is loud, as an old amplifier does.
+glowstrength = knob 4 1 30
+loudnessafter = knob 60% 0% 100%
+
+every sample
+  sound = soft (sound * glowstrength) * loudnessafter

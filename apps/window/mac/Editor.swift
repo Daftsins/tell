@@ -25,6 +25,8 @@ final class MessageView: Flipped {
 
 final class Editor: NSTextView, NSLayoutManagerDelegate {
     var onEdit: () -> Void = {}, onCaret: () -> Void = {}, onEscape: () -> Void = {}
+    var suggest: Suggest?                                              // the list of words that fit. Without one all keys do what they do when it is closed
+    private(set) var types = false                                     // a letter is just being typed or deleted, so what changes and scrolls now does so because of that
     private(set) var messages: [(line: Int, view: MessageView)] = []   // `line` is where it stands now, 0 is under the last line
     private var ran: [Int?] = []                                       // where the lines of the running program are now. nil: changed since
     private var before = ""
@@ -53,6 +55,7 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
         switch item.action {
         case #selector(undo(_:)): return steps.canUndo
         case #selector(redo(_:)): return steps.canRedo
+        case #selector(showWords(_:)): return suggest != nil
         default: return super.validateUserInterfaceItem(item)
         }
     }
@@ -71,6 +74,7 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
 
     func setText(_ s: String, keepCaret: Bool = false) {
         let caret = min(selectedRange().location, (s as NSString).length)
+        suggest?.close()
         messages.forEach { $0.view.removeFromSuperview() }; messages = []; ran = []
         textStorage?.setAttributedString(NSAttributedString(string: s, attributes: Self.base))
         typingAttributes = Self.base; steps.removeAllActions(); before = s
@@ -79,6 +83,7 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
     }
     override func didChangeText() {
         super.didChangeText()
+        if !types { suggest?.close() }
         follow(); typingAttributes = Self.base; colors(); arrange(); onEdit()
     }
     /// only how it is drawn: the text itself stays as it is, so undo, copying and saving know nothing of it
@@ -88,7 +93,9 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
         for p in tint.pieces(string) { layout.addTemporaryAttribute(.foregroundColor, value: Tint.color(p.kind), forCharacterRange: p.range) }
     }
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
-        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting); onCaret()
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        if !types { suggest?.looked() }
+        onCaret()
     }
     /// after an edit: lines above it stay where they are, lines below move, and what was said about the changed ones goes
     private func follow() {
@@ -159,6 +166,7 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
             y[l] = top + heights[i]
         }
         needsDisplay = true
+        if !types { suggest?.place() }                                 // a message above it moved its line
     }
     /// where the text of a line ends, without the room under it
     private func bottom(of line: Int, _ starts: [Int]) -> CGFloat {
@@ -171,6 +179,20 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
         return textContainerOrigin.y + layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: end), effectiveRange: nil).minY + Style.codeLine
     }
     func bottom(of line: Int) -> CGFloat { bottom(of: line, lineStarts) }
+    /// for the list of words: the whole line at this place, all its rows if it is broken into several, and how far to the right the place is
+    func spot(_ place: Int) -> (line: NSRect, x: CGFloat)? {
+        guard let layout = layoutManager, let box = textContainer, let window, place <= (string as NSString).length else { return nil }
+        layout.ensureLayout(for: box)
+        let starts = lineStarts, line = line(at: place), start = starts[line - 1], end = bottom(of: line, starts)
+        let top = start == (string as NSString).length ? end - Style.codeLine : textContainerOrigin.y + layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: start), effectiveRange: nil).minY
+        let whole = NSRect(x: 0, y: top, width: bounds.width, height: end - top), ns = string as NSString
+        if place < ns.length, ns.character(at: place) != 10 {          // its own letter: a word that begins a new row of a broken line stands there, and not behind the row above
+            let glyph = layout.glyphIndexForCharacter(at: place)
+            return (whole, textContainerOrigin.x + layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minX + layout.location(forGlyphAt: glyph).x)
+        }
+        let caret = window.convertFromScreen(firstRect(forCharacterRange: NSRange(location: place, length: 0), actualRange: nil))
+        return (whole, convert(caret.origin, from: nil).x)
+    }
     override func setFrameSize(_ size: NSSize) {
         let other = size.width != frame.width
         super.setFrameSize(NSSize(width: size.width, height: max(size.height, enclosingScrollView?.contentSize.height ?? 0)))
@@ -205,15 +227,45 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
         let ns = string as NSString, at = selectedRange().location, start = ns.lineRange(for: NSRange(location: at, length: 0)).location
         return Substring(ns.substring(with: NSRange(location: start, length: at - start)))
     }
-    override func insertNewline(_ sender: Any?) {
-        insertText("\n" + String(repeating: " ", count: Self.spaces(beforeCaret)), replacementRange: selectedRange())
+    /// what keys and the Mac's ways to write accents and signs bring. What the editor itself writes, and what is pasted, goes past this
+    override func insertText(_ s: Any, replacementRange r: NSRange) {
+        let text = (s as? NSAttributedString)?.string ?? s as? String ?? ""
+        guard suggest != nil, text.count == 1, text != "\n", !mine else { return super.insertText(s, replacementRange: r) }
+        types = true; super.insertText(s, replacementRange: r); types = false
+        suggest?.typed()
     }
-    override func insertTab(_ sender: Any?) { shift(inward: true) }
+    private var mine = false
+    private func put(_ text: String, _ r: NSRange) { mine = true; insertText(text, replacementRange: r); mine = false }
+    override func setMarkedText(_ s: Any, selectedRange: NSRange, replacementRange: NSRange) {      // a letter that is still being composed
+        suggest?.close(); super.setMarkedText(s, selectedRange: selectedRange, replacementRange: replacementRange)
+    }
+    /// a row of the list, in place of what was typed of it. One step for undo
+    func take(_ name: String, _ typed: NSRange) { breakUndoCoalescing(); put(name, typed); breakUndoCoalescing() }
+    private var isOpen: Bool { suggest?.isOpen ?? false }
+    @objc func showWords(_ sender: Any?) {
+        onEscape()                                                     // the menu of the window closes, as with escape
+        types = true; scrollRangeToVisible(selectedRange()); types = false
+        suggest?.ask(byKey: true)
+    }
+    override func moveUp(_ sender: Any?) { if isOpen { suggest?.choose(-1) } else { super.moveUp(sender) } }
+    override func moveDown(_ sender: Any?) { if isOpen { suggest?.choose(1) } else { super.moveDown(sender) } }
+    override func resignFirstResponder() -> Bool { suggest?.close(); return super.resignFirstResponder() }
+    var lineIsEmpty: Bool {                                            // nothing but spaces in the line of the caret
+        let ns = string as NSString; return ns.substring(with: ns.lineRange(for: selectedRange())).allSatisfy(\.isWhitespace)
+    }
+    override func insertNewline(_ sender: Any?) {                      // always a new line, and never a word from the list
+        put("\n" + String(repeating: " ", count: Self.spaces(beforeCaret)), selectedRange())
+    }
+    override func insertTab(_ sender: Any?) { if isOpen { suggest?.take() } else { shift(inward: true) } }
     override func insertBacktab(_ sender: Any?) { shift(inward: false) }
     override func deleteBackward(_ sender: Any?) {
+        types = selectedRange().length == 0; deleteOne(sender)
+        if types { types = false; suggest?.deleted() }
+    }
+    private func deleteOne(_ sender: Any?) {
         let front = beforeCaret
         guard selectedRange().length == 0, front.count >= 2, Self.spaces(front) == front.count, front.count % 2 == 0 else { return super.deleteBackward(sender) }
-        insertText("", replacementRange: NSRange(location: selectedRange().location - 2, length: 2))
+        put("", NSRange(location: selectedRange().location - 2, length: 2))
     }
     private func shift(inward: Bool) {
         let ns = string as NSString, chosen = selectedRange()
@@ -226,7 +278,7 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
         }
         if new == old { return }
         let text = new.joined(separator: "\n")
-        insertText(text, replacementRange: range)
+        put(text, range)
         if chosen.length == 0 {                                        // the caret stays at its letter
             let moved = (new[0] as NSString).length - (old[0] as NSString).length
             setSelectedRange(NSRange(location: max(range.location, chosen.location + moved), length: 0))
@@ -234,10 +286,10 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
     }
     override func paste(_ sender: Any?) {                              // only words, with the line ends and spaces Tell has
         guard let s = NSPasteboard.general.string(forType: .string) else { return }
-        insertText(s.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").replacingOccurrences(of: "\t", with: "  "), replacementRange: selectedRange())
+        put(s.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").replacingOccurrences(of: "\t", with: "  "), selectedRange())
     }
-    override func complete(_ sender: Any?) { onEscape() }              // escape would offer English words to choose from
-    override func cancelOperation(_ sender: Any?) { onEscape() }
+    override func complete(_ sender: Any?) { showWords(sender) }       // option-escape. The Mac would offer English words to choose from
+    override func cancelOperation(_ sender: Any?) { if isOpen { suggest?.escape() } else { onEscape() } }
     override func pasteAsPlainText(_ sender: Any?) { paste(sender) }
 }
 

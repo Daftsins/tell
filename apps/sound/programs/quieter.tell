@@ -1,0 +1,5 @@
+-- All of it at a third of its loudness.
+thirdpart = knob 33% 0% 100%
+
+every sample
+  sound *= thirdpart

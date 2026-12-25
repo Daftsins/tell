@@ -16,9 +16,11 @@ function H.make(T, source)
   if not p.built then return nil, p.line, p.text end
   local program = require("./" .. p.built)
   program.words, program.outside = p.words, p.outside
+  program.sound = p.sound and select(2, H.compiler.compile(source, T.vocabulary)).sound
   return program
 end
 function H.program(app, source) return require("./" .. known(app, source).built) end
+function H.sound(app, source) return require("./" .. known(app, source).sound) end
 H.from_file = H.program                                              -- here they all come from files
 
 local only = rest and rest:match("^apps/([^/]+)/?$")
@@ -30,7 +32,8 @@ if part == "main" then                                               -- the comp
   for _, p in ipairs(index.programs) do if not only or p.app == only then
     local lua, line, text = H.compiler.compile(p.source, H.vocabulary(p.app))
     local same
-    if p.built then same = lua ~= nil and lua == p.lua else same = lua == nil and line == p.line and text == p.text end
+    if p.sound then same = lua ~= nil and line.sound.lua == p.sound_lua and H.compiler.cpp(line.sound, "Echo") == p.cpp
+    elseif p.built then same = lua ~= nil and lua == p.lua else same = lua == nil and line == p.line and text == p.text end
     if same then n = n + 1 else fine = false; print(("FAIL %s  Luau turns it into something else%s"):format(p.name, text and (": line %d: %s"):format(line, text) or "")) end
   end end
   if n == 0 then fine = false; print("FAIL texts  nothing was compared") end

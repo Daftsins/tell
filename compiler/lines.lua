@@ -9,7 +9,7 @@ local letters, messages, meaning = need("letters"), need("compiler/messages"), n
 local reader, program, judge = need("compiler/pieces"), need("compiler/program"), need("compiler/judge")
 local every_line, here_for = need("compiler/every_line"), need("compiler/here")
 local values, giving, begins = need("compiler/values"), need("compiler/giving"), need("compiler/begins")
-local names, write = need("compiler/names"), need("compiler/write")
+local names, write, to_lua = need("compiler/names"), need("compiler/write"), need("compiler/to_lua")
 local set, near, mean = letters.set, letters.near, letters.mean
 local oops, right, is, plain, COMPARE = messages.oops, messages.right, reader.is, reader.plain, reader.COMPARE
 local say = messages.say
@@ -17,7 +17,7 @@ local raw, rewrite, cut, some, names_of = program.raw, program.rewrite, program.
 local first, name_at, sign_at, last_line = program.first, program.name_at, program.sign_at, program.last_line
 local each_name, word_at, is_rule, same_run = program.each_name, program.word_at, program.is_rule, program.same_run
 local mine, known = meaning.mine, meaning.known
-local value, test, lua_name, gate = values.value, values.test, values.lua_name, begins.gate
+local value, test, lua_name, gate = values.value, values.test, to_lua.lua_name, begins.gate
 local writer, emit, note = write.writer, write.emit, write.note
 
 -- ---------------------------------------------------------------- lines under a line

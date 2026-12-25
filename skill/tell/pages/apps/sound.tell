@@ -1,0 +1,8 @@
+gap = knob 300ms 1ms 1s
+again = knob 40% 0% 90%
+tape = memory 1s
+
+every sample
+  old = ago tape gap
+  tape += sound + old * again
+  sound += old

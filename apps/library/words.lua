@@ -17,7 +17,7 @@ local HINTS = {
   ["min"] = "Write `smallest`, like: `smallest bag`",
   ["delta_time delta"] = "Write `deltatime`.",
 }
-return { name = "library", kit = 1, setup = function(app)
+return { name = "library", kit = 2, setup = function(app)
   for names, says in pairs(HINTS) do app.hint { names = names, says = says } end
   for _, part in ipairs { "asking", "numbers", "lists", "texts", "time", "files" } do
     app.file("words/" .. part)(app)

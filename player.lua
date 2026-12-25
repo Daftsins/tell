@@ -14,15 +14,16 @@
 -- then the lines that the app's offer `lines` gives, if it has one: a list of lists, { "size", 5 } is `size 5`
 --   end
 -- VALUES have a space between them. In a text a `\` is `\\` and a new line is `\n`. The last value goes to the end of
--- its line and may be empty; in one before it a space is `\s`. A LINE nobody knows is 0.
+-- its line and may be empty; in one before it a space is `\s` (wire.lua). A LINE nobody knows is 0.
 local folder, path, app = arg[1], arg[2], arg[3] or "library"
 if not folder or not path then
   io.stderr:write("Which folder and which program? lua player.lua FOLDER PROGRAM\n")
   os.exit(1)
 end
 local stdout, stderr = io.stdout, io.stderr
-stdout:setvbuf("full")
-function print(...) stderr:write(table.concat({ ... }, " "), "\n") end      -- nothing but the lines above goes out
+local wire = dofile(folder .. "/wire.lua")
+wire.only_lines()
+local line_of = wire.line
 
 local MOST = 1000                                           -- lines of one name in one step: more than any screen shows
 local MEMORY = 1000000                                               -- KB: an eighth of 8 GB, the least a new Mac has
@@ -31,18 +32,6 @@ local TOO_BIG = "This got too big for the computer. Something keeps growing."
 local tell, read = dofile(folder .. "/tell.lua"), dofile(folder .. "/files.lua").read
 
 -- ---------------------------------------------------------------- values in lines
-local ESCAPE = { ["\\"] = "\\\\", ["\n"] = "\\n", [" "] = "\\s" }
-local PLAIN = { ["\\\\"] = "\\", ["\\n"] = "\n", ["\\s"] = " " }
-local function written(v, last)
-  if type(v) == "boolean" then return v and "yes" or "no" end
-  if type(v) == "number" then return ("%.14g"):format(v) end         -- as many digits as Lua itself shows
-  return (v:gsub(last and "[\\\n]" or "[\\\n ]", ESCAPE))
-end
-local function line_of(list)
-  local r = {}
-  for i, v in ipairs(list) do r[i] = written(v, i == #list) end
-  return table.concat(r, " ")
-end
 local FITS = { ["number"] = true, ["text"] = true, ["shown"] = true, ["name"] = true, ["yes or no"] = true }
 local function fits(takes)                                           -- can all its values stand in a line?
   for _, t in ipairs(takes) do for _, kind in ipairs(t.kinds) do if not FITS[kind] then return false end end end
@@ -53,7 +42,7 @@ local function value(t, text)                                        -- of that 
     if kind == "number" and tonumber(text) then return tonumber(text) end
     if kind == "yes or no" and (text == "yes" or text == "no") then return text == "yes" end
   end
-  return (text:gsub("\\.", PLAIN))
+  return wire.text(text)
 end
 local function may_be_empty(t)                                       -- else nothing was given for it
   for _, kind in ipairs(t.kinds) do if kind == "text" or kind == "shown" then return true end end

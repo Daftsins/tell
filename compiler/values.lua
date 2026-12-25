@@ -1,13 +1,13 @@
--- Values and tests to Lua.
+-- Values and tests to trees, and with to_lua.lua to Lua. Which nodes there are stands there.
 -- Takes P, the pieces p and where to begin, the line's number, its scope and `here` (see here.lua).
 -- Gives the Lua, its sort if that is sure (only a `yesno` can be a test), and facts about it:
 --   live: its answer changes by itself. calls: the runtime works something out for it, so that may take time
 --   plain: a number, `yes` or `no`, just as typed. did: a taught word is done in it. words: the app's words in it
--- Notes which values were asked, in `used` of a scope, main.read and here.used.
+-- Notes which values were asked, in `used` of a scope, main.read and here.used. Keeps each tree in P.trees.
 return function(need)
 local letters, messages, meaning = need("letters"), need("compiler/messages"), need("compiler/meaning")
 local reader, program, advice = need("compiler/pieces"), need("compiler/program"), need("compiler/advice")
-local parts = need("parts")
+local parts, to_lua = need("parts"), need("compiler/to_lua")
 local set, lower, near, mean, character = letters.set, letters.lower, letters.near, letters.mean, letters.character
 local PART = letters.PART
 local oops, right, is, plain, COMPARE = messages.oops, messages.right, reader.is, reader.plain, reader.COMPARE
@@ -17,26 +17,13 @@ local replace, name_at, word_at, sign_at = program.replace, program.name_at, pro
 local first = program.first
 local mine = meaning.mine
 
--- Lua's own words, from the Lua 5.1 and 5.5 manuals together (`goto` came in 5.2, `global` in 5.5)
-local LUA = set [[and break do else elseif end false for function global goto if in local nil not or repeat return then
-  true until while]]
-local function at(base, name)
-  return (LUA[name] or not name:find("^[%a_][%w_]*$")) and ("%s[%q]"):format(base, name) or base .. "." .. name
-end
-local function lua_name(name)                                        -- names have no capitals, so nothing clashes
-  return "v_" .. name:gsub("[\128-\255]", function(c) return ("X%02X"):format(c:byte()) end)
-end
-local IN = { opened = "on", thing = "me", program = "G" }
-local function place(v, who)                                         -- where a value is in Lua. who: see meaning.owner
-  return who == "lines" and lua_name(v) or at(IN[who], v)
-end
--- one that begins in the lines around, to read it: not every way through may have given it
-local function local_value(here, v)
-  return here.vars[v] == "maybe" and ("T.own(%s,%q)"):format(lua_name(v), v) or lua_name(v)
+-- a node for a value, see to_lua.lua. who: see meaning.owner
+local function named(here, v, who)
+  return { k = "name", v = v, who = who, maybe = who == "lines" and here.vars[v] == "maybe" or nil }
 end
 
--- a whole value; a list or test; one value without a sign after it
-local value, expr, one
+-- a whole value; a list or test; one value without a sign after it. Each gives a node and its sort
+local whole, expr, one
 
 -- ---------------------------------------------------------------- what is wrong with a value
 local CAN_COMPARE = set "number text time list"
@@ -126,8 +113,8 @@ end
 local function reading(P, p, i, line, scope, here, in_text)
   return { P = P, p = p, i = i, line = line, scope = scope, here = here, in_text = in_text, facts = { words = {} } }
 end
--- the Lua for something the runtime works out
-local function asks(s, form, ...) s.facts.calls = true; return form:format(...) end
+-- a node for something the runtime works out
+local function asks(s, node) s.facts.calls = true; return node end
 local function peek(s) return s.p[s.i] end
 local function next_is(s, i, v) return name_at(s.p, s.i + i, v) end
 -- what stands between two values: a sign, or a word of Tell. Never a text
@@ -150,19 +137,19 @@ local function close(s)                                              -- the brac
 end
 
 local function text(s, t)
-  local r, from, n, line = {}, 1, 0, s.line
+  local r, from, n, line = { k = "text" }, 1, 0, s.line
   while true do
     local a, b = reader.braces(t.v, from, #t.v)
-    r[#r + 1] = ("%q"):format(t.v:sub(from, (a or 0) - 1))
+    r[#r + 1] = t.v:sub(from, (a or 0) - 1)
     if not a then break end
     n = n + 1
     local q = program.inside(s.P, t)[n]
     for _, x in ipairs(q) do if x.t == "bad" then oops(line, x.why) end end
     if not q[1] then oops(line, "There is nothing between { and } in this text.") end
-    r[#r + 1] = asks(s, "T.text(%s)", (value(s.P, q, 1, line, s.scope, s.here, true, s.facts)))
+    r[#r + 1] = asks(s, (whole(s.P, q, 1, line, s.scope, s.here, true, s.facts)))
     from = b + 1
   end
-  return #r == 1 and r[1] or "(" .. table.concat(r, "..") .. ")", "text"
+  return r, "text"
 end
 
 -- ---------------------------------------------------------------- a word that gives something, with its values
@@ -172,7 +159,7 @@ local function one_name(s, v, w)                                     -- `key spa
     local slip, others = near(key, w.names)
     oops(s.line, ("There is no %s called `%s`.%s"):format(v, key, mean(slip, others)), slip) end
   s.i = s.i + 1
-  return ("%q"):format(key)
+  return { k = "own name", v = key }
 end
 local NO_LIST = set "number text time yesno"
 -- `sum 1, 2, 3`: a list among the values of a word stands in brackets. The how many-th value it is, where it begins and
@@ -199,7 +186,7 @@ local function word_value(s, v, w, inside)
   end
   if w.taught then facts.did = true else facts.words[v] = true end
   if w.changes == "always" then facts.live = true end
-  local args, outer = {}, s.choices
+  local args, outer = { k = "word", v = v, w = w, on = s.here.on }, s.choices
   s.choices = w.choices
   if w.names and peek(s) and peek(s).t ~= "op" then args[1] = one_name(s, v, w)
   elseif (w.most or 9) > 0 and starts_value(s) then
@@ -219,7 +206,7 @@ local function word_value(s, v, w, inside)
     oops(line, ("Which part of `%s`? There is %s."):format(v, all_parts(v, w))) end
   counted(P, line, v, w, #args)
   same_again(s, from, s.i, v, w, inside)
-  return asks(s, "T.call(%s,%q%s)", s.here.on and "on" or "me", v, #args > 0 and "," .. table.concat(args, ",") or "")
+  return asks(s, args)
 end
 
 -- ---------------------------------------------------------------- a name
@@ -227,17 +214,17 @@ local function language_name(s, v)                                   -- one of T
   local here, line = s.here, s.line
   local always = s.P.language[v].value
   if type(always) == "table" then
-    if always[2] ~= "yesno" then s.facts.calls = true end             -- `yes` and `no` are Lua's own
-    return always[1], always[2]
+    if always[2] == "yesno" then return { k = "yes or no", v = v }, "yesno" end
+    return asks(s, { k = "fixed", v = v }), always[2]
   end
   if v == "it" then
     if not here.it then oops(line, "`it` means what the `when` or `each` above is about, and there isn't one here.") end
-    return "it"
+    return { k = "it" }
   end
   if v == "me" then
     if s.scope == s.P.main and not here.on and not here.word then
       oops(line, "`me` is the thing whose lines these are, and at the left edge there is none.") end
-    return here.on and "on" or "me", "thing"
+    return { k = "me", on = here.on }, "thing"
   end
   oops(line, ("`%s` is in a strange place."):format(v))
 end
@@ -245,8 +232,8 @@ local function local_name(s, v)                                      -- one that
   local here = s.here
   if here.vars[v] == "later" then oops(s.line, ("`%s` has no value yet. Give it one first: `%s = 0`"):format(v, v)) end
   here.used[v] = true
-  if here.vars[v] == "maybe" then s.facts.calls = true end
-  return local_value(here, v)
+  local node = named(here, v, "lines")
+  return node.maybe and asks(s, node) or node
 end
 local function thing_name(s, v)
   local p, from, words = s.p, s.i - 1, s.P.app.words
@@ -254,18 +241,18 @@ local function thing_name(s, v)
   local told = from == 2 and name_at(p, 1)
     and (p[1].v == "tell" or p[1].v == "each" or words[p[1].v] and words[p[1].v].own)
   local all = name_at(p, 1, "each") and from == 2 or dot and next_is(s, 1, "count")
-  return asks(s, "%s", (dot or told) and meaning.family(s.P, v, s.scope, s.here, all) or at("T.kinds", v)), "thing"
+  return asks(s, (dot or told) and meaning.family(s.P, v, s.scope, s.here, all) or { k = "thing", v = v }), "thing"
 end
 local SORT = { ["yes or no"] = "yesno", ["text"] = "text", ["number"] = "number", ["time"] = "time", ["list"] = "list" }
 local function owned(s, v, who, whose)                               -- a value: notes that it is asked
   if who == "lines" then return local_name(s, v) end
   if whose and whose.vars[v] then
     whose.used[v] = true
-    return place(v, who), whose.sort[v] or nil
+    return named(s.here, v, who), whose.sort[v] or nil
   end
   if whose == s.P.main then whose.read[v] = true end
   local kind, maybe = meaning.kind_of(s.P, v)
-  return place(v, who), not maybe and (SORT[kind] or "own") or nil
+  return named(s.here, v, who), not maybe and (SORT[kind] or "own") or nil
 end
 local function name(s, t, inside)
   local P, scope, here, v = s.P, s.scope, s.here, t.v
@@ -276,8 +263,8 @@ local function name(s, t, inside)
   local w = meaning.word_of(P, scope, v)
   if w then return word_value(s, v, w, inside) end
   if who then return owned(s, v, who, whose) end
-  if P.app.values[v] then return asks(s, "%s", at("T.names", v)), "own" end
-  if s.choices and s.choices[v] then return asks(s, "T.name(%q)", v), "own" end
+  if P.app.values[v] then return asks(s, { k = "value", v = v }), "own" end
+  if s.choices and s.choices[v] then return asks(s, { k = "choice", v = v }), "own" end
   meaning.stranger(P, s.p, s.i - 1, s.line, scope, here, s.in_text, s.choices)
 end
 
@@ -304,7 +291,7 @@ local function part_of_any(s, k)
   local slip, others = near(v, all, settings)
   oops(line, ("Nothing here has a `%s`.%s"):format(v, mean(slip, others)), slip)
 end
--- t: what the value begins with, k: the name after the dot
+-- r: the node before the dot, t: what the value begins with, k: the name after the dot
 local function named_part(s, r, t, k)
   local P, v, line = s.P, t.v, s.line
   local straight = t.t == "name" and s.p[s.i - 3] == t
@@ -323,7 +310,7 @@ local function named_part(s, r, t, k)
       oops(line, ("`%s` has no `%s`.%s"):format(v, k.v, mean(slip, others)), slip) end
   else part_of_any(s, k) end
   local all_of = is(peek(s), ".") and next_is(s, 1, "count")         -- `b.wheel.count`
-  return asks(s, all_of and "T.all_of(%s,%q)" or "T.part(%s,%q)", r, k.v)
+  return asks(s, { k = "part", v = k.v, a = r, all = all_of })
 end
 local function dotted(s, r, t)
   local line = s.line
@@ -332,10 +319,10 @@ local function dotted(s, r, t)
     s.i = s.i + 2
     if is(k, "(") then
       if is(peek(s), ")") then oops(line, "There is nothing between these brackets.") end
-      r = asks(s, "T.at(%s,%s)", r, (expr(s, false)))
+      r = asks(s, { k = "at", a = r, b = (expr(s, false)) })
       close(s)
-    elseif k.t == "number" and not k.unit then r = asks(s, "T.part(%s,%s)", r, k.v)
-    elseif k.t == "text" then r = asks(s, "T.at(%s,%s)", r, (text(s, k)))
+    elseif k.t == "number" and not k.unit then r = asks(s, { k = "item", v = k.v, a = r })
+    elseif k.t == "text" then r = asks(s, { k = "at", a = r, b = (text(s, k)) })
     elseif k.t ~= "name" then oops(line, "After a dot comes a name or a number, like: `bag.count`, `bag.2`")
     else r = named_part(s, r, t, k) end
   end
@@ -349,26 +336,26 @@ local function power(s, inside)
   local a, sort = one(s, inside, true)
   if not is(peek(s), "^") then return a, sort end
   s.i = s.i + 1
-  return asks(s, "T.math(%s,\"^\",%s)", a, (power(s, inside))), "maths"
+  return asks(s, { k = "math", v = "^", a = a, b = (power(s, inside)) }), "maths"
 end
 local function number(s, t)
-  if t.unit == "%" then return "(" .. t.v .. "/100)", "number" end
-  if not t.unit then return t.v, "number" end
-  return asks(s, "T.time(%s,%q)", t.v, reader.OWN[t.unit] and t.unit or s.P.app.units[t.unit].name), "time"
+  if t.unit == "%" or not t.unit then return { k = "number", v = t.v, unit = t.unit }, "number" end
+  local unit = reader.OWN[t.unit] and t.unit or s.P.app.units[t.unit].name
+  return asks(s, { k = "number", v = t.v, unit = unit }), "time"
 end
 local function bracket(s)
   if is(peek(s), ")") then oops(s.line, "There is nothing between these brackets. An empty list is `nothing`.") end
   local r, sort = expr(s, false)
   if not is(peek(s), ")") then meaning.hidden(s.P, s.p, s.i - 1, s.line, s.scope, s.here) end
   close(s)
-  return "(" .. r .. ")", sort
+  return { k = "bracket", a = r }, sort
 end
 local function minus(s, inside, powers)
   local x = peek(s)
   local typed = x and x.t == "number" and not x.unit and not is(s.p[s.i + 1], ".")
   local r, sort = (powers and power or one)(s, inside)
-  if typed then return "(-" .. r .. ")", "number" end
-  return asks(s, "T.minus(%s)", r), sort == "time" and sort or "number"
+  if typed then return { k = "minus", a = r, typed = true }, "number" end
+  return asks(s, { k = "minus", a = r }), sort == "time" and sort or "number"
 end
 function one(s, inside, powers)
   local t = peek(s) or oops(s.line, "Something is missing at the end of this line.")
@@ -389,7 +376,7 @@ local function counting(s, inside, signs, next_level)                -- + and -,
     local t = peek(s)
     if not t or t.t ~= "op" or not signs[t.v] or t.v == "-" and t.gap and t.tight and inside then return a, sort end
     s.i = s.i + 1
-    a, sort = asks(s, "T.math(%s,%q,%s)", a, t.v, (next_level(s, inside))), "maths"
+    a, sort = asks(s, { k = "math", v = t.v, a = a, b = (next_level(s, inside)) }), "maths"
   end
 end
 local TIMES, PLUS = set "* /", set "+ -"
@@ -435,7 +422,7 @@ local function begin_test(s, inside)
   return part, last, false
 end
 local TURNED = { ["<"] = ">=", [">"] = "<=", ["<="] = ">", [">="] = "<" }
-local function same(s, part, a, inside)                              -- after `is`: gives the Lua of the whole test
+local function same(s, part, a, inside)                              -- after `is`: gives the node of the whole test
   local P, p, line, at_sign = s.P, s.p, s.line, s.i
   if is(peek(s), "=") then oops(line, "`=` gives a value. To compare, write `is`.") end
   local function yes_or_no(i) return next_is(s, i, "yes") or next_is(s, i, "no") end
@@ -448,12 +435,11 @@ local function same(s, part, a, inside)                              -- after `i
     if no then oops(line, ("Tell has no `is not %s`. Turn it around: `%s`"):format(typed.v, TURNED[typed.v])) end
     right(line, "Leave out `is`: ", rewrite(P, line, { cut(p, at_sign) }))
   end
-  local how = yes_or_no(0) and "T.same_yes" or "T.same"
+  local how = yes_or_no(0) and "yes" or nil
   if typed and (typed.t == "number" and not typed.unit or typed.t == "text" and tonumber(typed.v))
-    and not (more and more.t == "op" and ("+-*/^."):find(more.v, 1, true)) then how = "T.same_number" end
-  a = asks(s, no and "(not %s(%s,%s))" or "%s(%s,%s)", how, a, (sum(s, inside)))
+    and not (more and more.t == "op" and ("+-*/^."):find(more.v, 1, true)) then how = "number" end
   part.no, part.chain = no, true
-  return a
+  return asks(s, { k = "same", a = a, b = (sum(s, inside)), no = no, how = how })
 end
 local function comparison(s, inside)
   local P, p = s.P, s.p
@@ -462,17 +448,19 @@ local function comparison(s, inside)
     local from = s.i
     local a, sort = comparison(s, inside)
     if sort and sort ~= "yesno" then no_test(P, s.line, p, from, s.i - 1, sort) end
-    return asks(s, "(not T.test(%s))", a), "yesno"
+    return asks(s, { k = "not", a = a }), "yesno"
   end
   local part, last, read = begin_test(s, inside)
-  if read then return "true", "yesno" end
+  if read then return { k = "yes or no", v = "yes" }, "yesno" end      -- `whole_tests` tells it
   local a, sort = sum(s, inside)
   while true do
     local v, at_sign = sign(s), s.i
     if part.left and v and COMPARE[v] then two_tests(s, part) end
     if v == "is" or v == "=" then a = same(s, part, a, inside)
-    elseif v == "has" then s.i = s.i + 1; a = asks(s, "T.has(%s,%s)", a, (sum(s, inside)))
-    elseif v and COMPARE[v] then s.i = s.i + 1; a = asks(s, "T.compare(%s,%q,%s)", a, v, (sum(s, inside)))
+    elseif v == "has" then s.i = s.i + 1; a = asks(s, { k = "has", a = a, b = (sum(s, inside)) })
+    elseif v and COMPARE[v] then
+      s.i = s.i + 1
+      a = asks(s, { k = "compare", v = v, a = a, b = (sum(s, inside)) })
     else break end
     sort = "yesno"
     part.left, part.sign = at_sign - 1, at_sign + (part.no and 1 or 0)
@@ -496,7 +484,7 @@ local function joined(s, inside, word, next_level)                   -- tests wi
     local right_from = s.i
     local b, other = next_level(s, inside)
     if other and other ~= "yesno" then no_test(s.P, s.line, s.p, right_from, s.i - 1, other) end
-    a, sort = asks(s, "(T.test(%s) %s T.test(%s))", a, word, b), "yesno"
+    a, sort = asks(s, { k = word, a = a, b = b }), "yesno"
   end
   return a, sort
 end
@@ -528,17 +516,21 @@ function expr(s, inside)
   local outer = s.chain
   local a, sort = any_of(s, inside)
   if is(peek(s), ",") then
-    local items = { a }
+    local items = { k = "list", a }
     while is(peek(s), ",") do s.i = s.i + 1; items[#items + 1] = (any_of(s, inside)) end
-    a, sort = asks(s, "T.list({%s})", table.concat(items, ",")), "list"
+    a, sort = asks(s, items), "list"
   end
   s.chain = outer
   return a, sort
 end
 
 -- ---------------------------------------------------------------- from outside
+local function keep(P, line, piece, node)                            -- see P.trees in program.lua
+  P.trees[line] = P.trees[line] or {}
+  P.trees[line][piece] = node
+end
 -- a whole value, to the end of the line. facts: those of the value it stands in, if it does
-function value(P, p, i, line, scope, here, in_text, facts)
+function whole(P, p, i, line, scope, here, in_text, facts)
   local like = i == 2 and #p == 1 and word_at(p, 1).example
   if like then oops(line, ("Something is missing after `%s`. For example: `%s`"):format(p[1].v, like)) end
   if not p[i] then oops(line, "A value is missing at the end of this line.") end
@@ -547,33 +539,40 @@ function value(P, p, i, line, scope, here, in_text, facts)
   local r, sort = expr(s, false)
   if peek(s) then leftover(P, p, s.i, line, scope, here) end
   s.facts.plain = i == #p and (p[i].t == "number" and not p[i].unit or name_at(p, i, "yes") or name_at(p, i, "no"))
+  if not in_text then keep(P, line, p[i], r) end
   return r, sort, s.facts
+end
+-- the same, for a line: gives its Lua
+local function value(P, p, i, line, scope, here)
+  local r, sort, facts = whole(P, p, i, line, scope, here)
+  return to_lua.lua(r), sort, facts
 end
 -- the same, where only a yes or no will do. Gives its Lua and the facts
 local function test(P, p, i, line, scope, here)
-  local r, sort, facts = value(P, p, i, line, scope, here)
+  local r, sort, facts = whole(P, p, i, line, scope, here)
   if sort and sort ~= "yesno" then no_test(P, line, p, i, #p, sort) end
-  return "T.test(" .. r .. ")", facts
+  return to_lua.test(r), facts
 end
--- Values one after another, and their facts. w: the word of the app that gets them, if it is one
+-- The Lua of values one after another, and their facts. w: the word of the app that gets them, if it is one
 local function values(P, p, i, line, scope, here, w)
   local s, r = reading(P, p, i, line, scope, here), {}
+  local function add(from, node, way) keep(P, line, p[from], node); r[#r + 1] = way(node) end
   s.choices = w and w.choices
-  if w and w.names and not w.taught and name_at(p, i) then r[1] = one_name(s, p[i - 1].v, w) end      -- `turn left`
+  if w and w.names and not w.taught and name_at(p, i) then            -- `turn left`
+    add(i, one_name(s, p[i - 1].v, w), to_lua.lua) end
   while peek(s) do
     if is(peek(s), ")") or word_at(p, s.i).between then leftover(P, p, s.i, line, scope, here) end
-    local e = expr(s, true)
-    -- a value handed back stands in brackets: without them it is a tail call, and Lua forgets which line it was on
-    r[#r + 1] = w and w.live and ("function() return (%s) end"):format(e) or e
+    add(s.i, expr(s, true), w and w.live and to_lua.live or to_lua.lua)
   end
   return r, s.facts
 end
 -- one value among others: its Lua, where the next piece is, and the facts
 local function value_at(P, p, i, line, scope, here)
   local s = reading(P, p, i, line, scope, here)
-  return (one(s, true)), s.i, s.facts
+  local r = one(s, true)
+  keep(P, line, p[i], r)
+  return to_lua.lua(r), s.i, s.facts
 end
 
-return { lua_name = lua_name, place = place, local_value = local_value, value = value, test = test,
-  values = values, value_at = value_at, counted = counted }
+return { named = named, value = value, test = test, values = values, value_at = value_at, counted = counted }
 end

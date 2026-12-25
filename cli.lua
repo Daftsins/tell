@@ -4,12 +4,16 @@ local HELP = [[
 tell program.tell          does the program
 tell check program.tell    looks for mistakes and doesn't do it
 tell build program.tell    makes program.lua, which runs with any Lua from 5.1 on, without Tell
+tell sound program.tell    makes program.h, the C++ of a sound, for a plugin.
+                           With some/where.h behind it, it goes there
 tell --version             says which Tell this is]]
 local function stop(text) io.stderr:write(text, "\n") os.exit(1) end
-local read, tell = dofile(here .. "/files.lua").read, dofile(here .. "/tell.lua")
+local files, tell = dofile(here .. "/files.lua"), dofile(here .. "/tell.lua")
+local read = files.read
 if arg[1] == "--version" then print("Tell " .. tell.version.text) os.exit(0) end
 local what, file = "run", arg[1]
 if arg[1] == "check" or arg[1] == "build" then what, file = arg[1], arg[2] end
+if arg[1] == "sound" and arg[2] then what, file = "sound", arg[2] end    -- alone it is a program of that name
 if not file or file == "help" or file:sub(1, 1) == "-" then print(HELP) os.exit(file and 0 or 1) end
 local source = read(file)
 if not source and not file:find("%.tell$") then
@@ -20,6 +24,27 @@ if not source then stop(("There is no program %s"):format(file)) end
 
 local folder, name = tell.split(file)
 local function with(app, hears) return { apps = { app }, folder = folder, name = name, hears = hears } end
+local function ours(to, mark)                                        -- nobody's own file is written over
+  local old = read(to)
+  if old and old:sub(1, #mark) ~= mark then
+    stop(("There is already a %s, and Tell didn't make it, so it stays as it is."):format(to)) end
+end
+if what == "sound" then
+  local program, line, text = tell.compile(with("sound"), source)
+  if not program then stop(("line %s: %s"):format(tostring(line), text)) end
+  if not program.sound then stop("This program is no sound: it has no line `every sample` with lines under it.") end
+  local to, MARK = arg[3] or file:gsub("%.tell$", "") .. ".h", "// made by `tell sound`"
+  ours(to, MARK)
+  -- `my old-echo` becomes MyOldEcho, `3 taps` Sound3Taps and `NAN`, a word of C++, Nan
+  local struct = name:gsub("%f[%a]%u+%f[%A]", string.lower):gsub("[^%w]*(%w)([%w]*)", function(first, rest)
+    return first:upper() .. rest end):gsub("[^%w]", "")
+  if not struct:find("^%a") then struct = "Sound" .. struct end
+  local ok, why = files.at(".").write(to, ("%s of Tell %s from %s. Change that one, not this one.\n%s"):format(MARK,
+    tell.version.text, file:match("[^/\\]*$"):gsub("%c", " "), tell.cpp(program.sound, struct)))
+  if not ok then stop(("%s can't be written: %s"):format(to, why)) end
+  print(("Made %s. In C++ it is `%s`."):format(to, struct))
+  os.exit(0)
+end
 local program, line, text = tell.compile(with("library"), source)
 -- a game, for the window? Then the mistake is told with the words of the window
 if not program then
@@ -38,19 +63,17 @@ end
 if what == "check" then print("No mistakes.") os.exit(0) end
 
 local to = file:gsub("%.tell$", "") .. ".lua"
-local old = read(to)
 local MARK = "-- made by `tell build`"
-if old and old:sub(1, #MARK) ~= MARK then
-  stop(("There is already a %s, and Tell didn't make it, so it stays as it is."):format(to)) end
+ours(to, MARK)
 local function part(name) return "(function(...)\n" .. read(here .. "/" .. name) .. "\nend)()" end
 local need, needed = dofile(here .. "/need.lua")(function(name) return dofile(here .. "/" .. name .. ".lua") end)
 -- so `needed` has all that a running program needs, and `apps` the files of the library
 local apps = {}
 local function fetch(path) apps[#apps + 1] = "apps/" .. path; return dofile(here .. "/apps/" .. path .. ".lua") end
 need("files"); need("host").runtime(with("library"), fetch)
-local files = {}                                                     -- in the built one: name -> what loads it
+local inside = {}                                                    -- in the built one: name -> what loads it
 for _, list in ipairs { needed, apps } do for _, path in ipairs(list) do
-  files[#files + 1] = ("Tell[%q] = function() return %s end\n"):format(path, part(path .. ".lua")) end end
+  inside[#inside + 1] = ("Tell[%q] = function() return %s end\n"):format(path, part(path .. ".lua")) end end
 local parts = {}
 for i, p in ipairs(program.parts) do
   local own = p.name and ("%q"):format(p.name) or "nil"
@@ -59,7 +82,7 @@ local licence = read(here .. "/LICENSE"):gsub("[^\n]*\n", function(l) return l =
 local f = io.open(to, "wb") or stop(("%s can't be written."):format(to))
 f:write(MARK, " of Tell ", tell.version.text, " from ", file:match("[^/\\]*$"), ". Change that one, not this one.\n",
   "-- It has Tell itself in it, so this notice stays with it:\n--\n", licence,
-  "local Tell = {}\n", table.concat(files),
+  "local Tell = {}\n", table.concat(inside),
   "local need = ", part("need.lua"), "(function(name) return Tell[name]() end)\n",
   "local program = (function()\n", program.lua, "\nend)()\n",
   ("program.parts, program.outside = { %s }, %s\n"):format(table.concat(parts, ", "), tostring(program.outside)),

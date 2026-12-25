@@ -1,0 +1,11 @@
+-- Each sound comes again and again, quieter each time.
+canyonwidth = knob 90ms 1ms 400ms
+canyonagain = knob 45% 0% 90%
+canyontape = memory 400ms
+
+every sample
+  comesback = ago canyontape canyonwidth
+  canyontape += sound + comesback * canyonagain
+  sound += comesback
+
+-- The test turns canyonagain after 45%, to 0.9, with canyonwidth at 0.001: what comes again is only heard in the next echo.

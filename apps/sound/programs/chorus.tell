@@ -1,0 +1,11 @@
+-- As if several played it: a copy beside it that is always a little too early or too late.
+swayspeed = knob 0.8 0.05 5
+swaywidth = knob 3ms 0ms 8ms
+swayangle = 0
+swaytape = memory 30ms
+
+every sample
+  swaytape += sound
+  swayangle = remainder (swayangle + 360 * swayspeed * (sample / 1s)) 360
+  swaycopy = ago swaytape (12ms + swaywidth * (sin swayangle))
+  sound = (sound + swaycopy) * 70%

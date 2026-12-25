@@ -98,5 +98,12 @@ local function mean(w, others)
   return " Did you mean " .. before .. "`" .. last .. "`?"
 end
 
-return { PART = PART, set = set, lower = lower, character = character,
+local function sorted(t)                                             -- the names in a table, by the alphabet
+  local r = {}
+  for k in pairs(t) do if type(k) == "string" then r[#r + 1] = k end end
+  table.sort(r)
+  return r
+end
+
+return { PART = PART, set = set, sorted = sorted, lower = lower, character = character,
   letters_to = letters_to, near = near, two_swapped = two_swapped, mean = mean }

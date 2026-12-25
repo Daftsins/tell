@@ -19,18 +19,23 @@ function H.file(path) if kept[path] == nil then kept[path] = dofile(path .. ".lu
 H.load = loadstring or load
 function H.make(T, source, options) return H.file("tell").load(T, source, options) end
 local function made(app, source)
-  return (assert(H.compiler.compile(source, H.vocabulary(app))))
+  local lua, facts, text = H.compiler.compile(source, H.vocabulary(app))
+  return assert(lua, text), facts
+end
+function H.sound(app, source)                                         -- what the made Lua of a sound gives, loaded
+  local _, facts = made(app, source)
+  return assert(H.load(assert(facts.sound, "this is no sound").lua, "=sound"))()
 end
 function H.program(app, source) return assert(H.load(made(app, source), "=tell"))() end
 function H.from_file(app, source)
   local path = os.tmpname()
-  local f = assert(io.open(path, "wb")); f:write(made(app, source)); f:close()
+  local f = assert(io.open(path, "wb")); f:write((made(app, source))); f:close()
   local program = dofile(path); os.remove(path); return program
 end
 if not arg[0]:find("host%.lua$") then return H end
 
 local part, rest = arg[1], arg[2]
-local only = rest and (rest:match("^apps/([^/]+)/?$") or part == "main" and rest:match("^tests/%w+$"))
+local only = rest and (rest:match("^apps/([^/]+)/?$") or part == "main" and rest:match("^tests/[%w_]+$"))
 if part == "record" then
   H.record = rest or error("Record which one? For example: record d/1_fizz", 0)
   local wrote

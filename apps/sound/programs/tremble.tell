@@ -1,0 +1,10 @@
+-- Gets louder and quieter some times in each second.
+wobblespeed = knob 6 0.1 20
+wobbledepth = knob 70% 0% 100%
+wobbleangle = 0
+
+every sample
+  wobbleangle += 360 * wobblespeed * (sample / 1s)
+  if wobbleangle >= 360
+    wobbleangle -= 360
+  sound *= 1 - wobbledepth * (sin wobbleangle + 1) / 2

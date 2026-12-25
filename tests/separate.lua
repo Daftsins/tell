@@ -16,6 +16,55 @@ local P = {
   mistake = 'n = 2\nout n\notu n',
 }
 local me = "tests/separate"
+
+-- What the compiler keeps of the values it read, for whoever writes something else than Lua (P.trees). A compiler of its own hands over its `P`.
+-- A node in short: what it is, then all it has. { a program, line, the name at the left or "", then each value of that line in order }
+local TREES = {
+  { "n = 2\nn += 3 * 50%", 2, "name(v=n who=program)", "math(a=number(v=3) b=number(unit=% v=50) v=*)" },
+  { 'n = 2\nout "{n} of {5}" -4', 2, "", "text(name(v=n who=program) ' of ' number(v=5))", "minus(a=number(v=4) typed=true)" },
+  { "x = 500ms", 1, "name(v=x who=program)", "number(unit=ms v=500)" },
+  { "n = 1\nif not n is not 2 and yes or n <= 3\n  out 1", 2, "",
+    "or(a=and(a=not(a=same(a=name(v=n who=program) b=number(v=2) how=number no=true)) b=yes or no(v=yes)) b=compare(a=name(v=n who=program) b=number(v=3) v=<=))" },
+  { "teach half x\n  y = (x / 2)\n  give y\nout (half 3)", 2, "name(v=y who=lines)", "bracket(a=math(a=name(v=x who=lines) b=number(v=2) v=/))" },
+  { "teach half x\n  give x\nout (half 3)", 3, "", "bracket(a=word(number(v=3) v=half w=taught))" },
+  { "x = depth", 1, "name(v=x who=program)", "word(v=depth w=depth)" },
+  { "bag = 1, nothing\nbag.1 = bag.count", 1, "name(v=bag who=program)", "list(number(v=1) fixed(v=nothing))" },
+  { "bag = 1, 2\nbag.1 = bag.count", 2, "name(v=bag who=program)", "name(v=bag who=program)", "part(a=name(v=bag who=program) v=count)" },
+}
+local function short(x)
+  if type(x) ~= "table" then return type(x) == "string" and "'" .. x .. "'" or tostring(x) end
+  local all, fields = {}, {}
+  for _, y in ipairs(x) do if y ~= "" then all[#all + 1] = short(y) end end
+  for k in pairs(x) do if type(k) == "string" and k ~= "k" and x[k] then fields[#fields + 1] = k end end
+  table.sort(fields)
+  for _, k in ipairs(fields) do
+    local v = x[k]
+    all[#all + 1] = k .. "=" .. (k == "w" and (v.taught and "taught" or v.name) or type(v) == "table" and short(v) or tostring(v))
+  end
+  return x.k .. "(" .. table.concat(all, " ") .. ")"
+end
+local function trees(H)
+  local P
+  local need = H.file("need")(function(name)
+    local file = H.file(name)
+    if name ~= "compiler/doubts" then return file end
+    return function(inner)
+      local r = file(inner)
+      local look = r.look
+      function r.look(p) P = p; return look(p) end
+      return r
+    end
+  end)
+  local compile, vocabulary = need("compiler").compile, H.vocabulary(me)
+  for i, c in ipairs(TREES) do H.try("trees " .. i, function()
+    local ok, line, why = compile(c[1], vocabulary)
+    local got, there = {}, ok and P.trees[c[2]] or {}
+    got[1] = there.left and short(there.left) or ""
+    for _, piece in ipairs(ok and P.root.lines[c[2]].p or {}) do if there[piece] then got[#got + 1] = short(there[piece]) end end
+    local all, want = table.concat(got, " | "), table.concat(c, " | ", 3)
+    H.check("trees " .. i, ok and all == want, ok and ("gives `%s` and should give `%s`"):format(all, want) or ("line %s: %s"):format(tostring(line), tostring(why)))
+  end) end
+end
 local function main(H)
   local function size(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return n end
   local text = H.compiler.compile(P.works, plain)
@@ -30,6 +79,7 @@ local function main(H)
   local _, round = pcall(H.file("need")(function(name) return made_up[name] end), "a")
   H.check("files that need each other are named", round == "These files need each other: a -> b -> a", tostring(round))
 
+  trees(H)
   local function facts(source)
     local lua, f, more = H.compiler.compile(source, H.vocabulary(me))
     if not lua then return ("line %d: %s"):format(f, more) end

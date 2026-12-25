@@ -1381,6 +1381,7 @@ function T.about(who, fn) for _, me in ipairs(T.items(who)) do fn(me) end end
 --   run; map: where Tell's lines are, counted from the line where `run` begins
 --   parts: the files it is made of (sources.lua). words: those of apps in it, as { [name] = true }
 --   outside: a `when` in it asks something that changes from outside
+--   sound: if it is one, what the compiler made of it (compiler/sound/steps.lua). Only an app asks for that
 function T.run(program)
   T.order, T.kinds, T.things, T.tasks, current = {}, {}, {}, {}, nil
   T.program = program

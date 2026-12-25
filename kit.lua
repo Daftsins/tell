@@ -20,13 +20,17 @@ local unpack = table.unpack or unpack
 -- worked out here, once:
 --   words: example ("For example: ..."), more (`hints.more`), parts (part -> its kinds), goes_under (what is told when
 --       an `under` word stands elsewhere), run (with its checks before it)
---     takes, result: its values and what it gives, looked through (describe.lua): kinds as lists, not as a text
+--     takes, result: its values and what it gives, looked through (describe.lua): kinds as lists, not as a text;
+--       phrase: what may stand there, in plain words
 --     least, most: how many values. wants: what each one is, for a name nobody knows: "text", "thing", "list" ...
 --     names, signs: the first value is one of these names, or any one sign. choices: names it takes further on
 --     lists: which values can only be a list. value: it gives something
+--     sound: its role in a sound (compiler/sound/roles.lua), also of a setting. Without one it isn't possible there
+--     made_of: the header and the struct of the C++ part that works it out there, for the role `own part`
 --     makes, live, by_name, own: its first value is a new thing, stays up to date, is a taught word, is one's own part
 --   values: name, sort. settings: name, kinds, kind (the first of them), start, maybe, follows, work_out, whole,
---     moves_along, two, fits (gives the value back, or tells). units: name, shown, seconds; also in order, from 1 on
+--     moves_along, two, sound, phrase, fits (gives the value back, or tells)
+--   units: name, shown, seconds; also in order, from 1 on
 --   events, tells, offers: see kit/outside.lua. Not for the compiler
 --   hints, given_hints: name -> what is told. apps: in order, used ones first, and each by its name: its description
 
@@ -80,7 +84,7 @@ local function word_entry(w, app, example)
   local d = w.described
   local r = { name = w.name, app = app, says = d, example = example, more = d.hints and d.hints.more, parts = w.parts,
     advice = d.advice, empty_until = d.empty_until, gives = d.gives, finds = d.finds, changes = d.changes,
-    takes_time = d.takes_time, sets = d.sets, opens = d.opens, under = d.under }
+    takes_time = d.takes_time, sets = d.sets, opens = d.opens, under = d.under, sound = d.sound, made_of = d.made_of }
   r.takes, r.result = w.takes, w.gives
   takes_into(w, r)
   r.value = w.gives ~= nil or w.parts ~= nil or d.finds or r.by_name
@@ -137,8 +141,8 @@ end
 -- ---------------------------------------------------------------- what an app brings, one by one
 -- `K` is one Tell with its apps: T, the runtime; vocabulary, its own; fetch, gives a file; checks (check.lua); app_for
 -- (surface.lua); guard, for this T; on, see `hooks`; claim and owners, see `claims`; sorts: sort -> its first value;
--- loaded; left: word -> who left it out; with: app -> the words a program gets with it; wanted: word -> an app that was
--- asked for and has it.
+-- loaded; uses: app -> the apps it uses; left: word -> who left it out; with: app -> the words a program gets
+-- with it; wanted: word -> an app that was asked for and has it.
 local function who_is(app, what, name) return ("%s, %s `%s`"):format(app, what, tostring(name)) end
 
 local ADD = {}
@@ -171,16 +175,30 @@ function ADD.unit(K, app, d)
   end
   units[d.name], units[shown], units[#units + 1] = u, u, u
 end
+local function used_by(K, app, other)                                -- also through one that it uses
+  for _, name in ipairs(K.uses[app] or {}) do if name == other or used_by(K, name, other) then return true end end
+  return false
+end
+-- In an app a word may be wrong for another reason than in one it uses, so its own hint takes the place of that one
 function ADD.hint(K, app, d)
   describe.hint(who_is(app, "hint", d.names), d)
   local list = d.given and K.vocabulary.given_hints or K.vocabulary.hints
+  local what = d.given and "hint about a value" or "hint"
   for name in d.names:gmatch("%S+") do
-    K.claim(app, d.given and "hint about a value" or "hint", name)
+    local was = K.owners[what][name]
+    if was and used_by(K, app, was.app) then K.owners[what][name] = nil end
+    K.claim(app, what, name)
     list[name] = d.says
   end
 end
 
 -- What takes values waits until all of its app is said: it may take a sort that comes further down.
+-- "a number from 0 to 9". Nobody is asked to give nothing
+local function said_kinds(K, t, kinds)
+  local r = {}
+  for _, k in ipairs(kinds) do if k ~= "nothing" then r[#r + 1] = k end end
+  return #r > 0 and K.checks.phrase(t, r, false) or nil
+end
 local LATER = { event = outside.event, tells = outside.tells, offers = outside.offers }
 function LATER.setting(K, app, d)
   local who, name = who_is(app, "setting", d.name), d.name
@@ -195,7 +213,8 @@ function LATER.setting(K, app, d)
   end
   K.vocabulary.settings[name] = { name = name, app = app, says = d, kinds = s.kinds, kind = s.kinds[1],
     fits = K.checks.setting(s), start = start, maybe = maybe, follows = d.follows, work_out = d.follows and d.start,
-    whole = d.whole, moves_along = d.moves_along, two = d.two }
+    whole = d.whole, moves_along = d.moves_along, two = d.two, sound = d.sound,
+    phrase = said_kinds(K, s, s.kinds) }
   return s
 end
 function LATER.word(K, app, d)
@@ -203,6 +222,7 @@ function LATER.word(K, app, d)
   local w = describe.word(who, d, K.sorts)
   w.app = app
   for _, t in ipairs(w.takes) do
+    t.phrase = said_kinds(K, t, t.kinds)
     if t.start ~= nil then
       local bad, fitted = K.checks.wrong_start(t, t.start)
       if bad then wrong(("%s, value `%s`"):format(who, t.name), bad) end
@@ -332,6 +352,7 @@ local function load_app(K, name)
   if d.kit > KIT then
     wrong(d.name, ("it needs kit %d, and this Tell has kit %d. A newer Tell can run it."):format(d.kit, KIT)) end
   for _, other in ipairs(d.uses or {}) do load_app(K, other) end
+  K.uses[d.name] = d.uses or {}
   leave_out(K, d.name, d.without or {})
   setup(K, name, d)
   K.loaded[name], K.with[name] = true, words_with(K, d)
@@ -344,7 +365,8 @@ end
 local function open(T, fetch)
   local claim, owners = claims()
   local K = { T = T, vocabulary = T.vocabulary, fetch = fetch, checks = check(T), app_for = surface(T), on = hooks(T),
-    claim = claim, owners = owners, sorts = {}, loaded = {}, left = {}, with = {}, wanted = {} }
+    claim = claim, owners = owners, sorts = {}, loaded = {}, left = {}, with = {}, uses = {},
+    wanted = {} }
   function K.guard(...) return guard(T, ...) end
   function K.bring(name) load_app(K, name); asked_for(K, name) end
   return K.bring

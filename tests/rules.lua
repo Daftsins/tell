@@ -13,14 +13,15 @@ local AFTER, QUIET = 10, 5                                           -- seconds 
 local APPS = { { "window", 2 }, { "library", 0 } }                   -- where it runs, and how long the person thinks. How fast one types may change nothing
 
 local function length(s) return select(2, s:gsub("[^\128-\191]", "")) end
-local function examples(source)                                      -- { rule, says, program, at, other, answers, prints, tells }, and what is wrong with the page
+-- more(l, example): for a page whose examples say what happens in another way (tests/sound_page.lua). Gives yes if it took the line, or yes and what is wrong with it
+local function examples(source, more)                                    -- { rule, says, program, at, other, answers, prints, tells }, and what is wrong with the page
   local list, wrong, names = {}, {}, {}
   local rule, example, code, wants, n = nil, nil, nil, "program", 0  -- wants: what the next piece of code is
   local function bad(line, why) wrong[#wrong + 1] = ("line %d: %s"):format(line, why) end
   local function example_ends()
     if not example then return end
     if not example.program then bad(example.at, "there is no program here")
-    elseif not example.prints and #example.tells == 0 then bad(example.at, "this example doesn't say what happens")
+    elseif not example.prints and not example.shows and #example.tells == 0 then bad(example.at, "this example doesn't say what happens")
     else list[#list + 1] = example; if rule then rule.count = rule.count + 1; example.number = rule.count end end
     if wants == "prints" then bad(n, "`It prints:` and nothing after it") end
     example, wants = nil, "program"
@@ -52,6 +53,8 @@ local function examples(source)                                      -- { rule, 
       code[#code + 1] = c
     else
       code_ends()
+      local takes, why
+      if more and example and example.program then takes, why = more(l, example) end
       if l == "" then                                                -- only ends what stands above it
       elseif l:find("^## %S") then
         rule_ends()
@@ -77,6 +80,8 @@ local function examples(source)                                      -- { rule, 
         end
       elseif l:find("^It prints") then
         if l ~= "It prints:" or not example or example.prints or #example.tells > 0 then bad(n, "write: It prints: It stands below the program, before `On line`") else wants = "prints" end
+      elseif takes then
+        if why then bad(n, why) end
       elseif l:find("^On line") then
         local line, text = l:match("^On line (%d+) Tell says: (.+)$")
         if not line or not example then bad(n, "write: On line 3 Tell says: ... It stands below the program")
@@ -229,7 +234,7 @@ local function page(H, label, path, language, whose)
   table.sort(missed); H.check(label .. ": a word without an example is noticed", #missed == 0, table.concat(missed, " "))
 end
 return {
-  long = "long", examples = examples, page = page, programs = programs,
+  long = "long", examples = examples, joined = joined, uncovered = uncovered, page = page, programs = programs,
   small = function(H) return programs(H, PAGE) end,
   main = function(H)
     page(H, "rules", PAGE, H.compiler.language, "Tell's words")

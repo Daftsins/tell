@@ -1,0 +1,4 @@
+#!/bin/bash
+# stops a commit that has a private name in its message. hooks/install.sh links it, and pre-commit beside this does the looking.
+top=$(git rev-parse --show-toplevel) && exec bash "$top/hooks/pre-commit" --message "$1"
+exit 1

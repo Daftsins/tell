@@ -1,0 +1,11 @@
+-- What goes wrong in it: an echo that gets louder each time, a division by 0, and the root of a number below 0.
+runawayecho = knob 150% 0% 200%
+runawaytape = memory 1ms
+zerodivider = 0
+
+every sample
+  growinglouder = ago runawaytape 1ms
+  runawaytape += sound + growinglouder * runawayecho
+  dividednowhere = sound / zerodivider
+  rootless = root (-1 - positive sound)
+  sound = growinglouder * 0.000000000001 + dividednowhere + rootless + sound * 10%

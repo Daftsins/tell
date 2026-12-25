@@ -4,7 +4,7 @@ A native Mac app, made with `swiftc` from the files here. No packages, nothing t
 
     bash apps/window/mac/build.sh            makes .build/Tell.app (some 10 s)
     bash apps/window/mac/build.sh install    also puts it in ~/Applications. An open Tell keeps its text, quits and comes back
-    bash apps/window/tests/window.sh         builds it and lets it try itself, 14 checks in under a minute, and says where its pictures are
+    bash apps/window/tests/window.sh         builds it and lets it try itself, 19 checks in some 15 s, and says where its pictures are
 
 (from the top folder).
 
@@ -18,18 +18,31 @@ A native Mac app, made with `swiftc` from the files here. No packages, nothing t
 - `Window.swift`: where everything stands, who has the keys, saving, running, the `program` menu, the hint line.
 - `Frame.swift`: the lines between the panes, the bar on top, the hint line, the frame around whoever has the keys.
 - `Editor.swift`: the text, line numbers, moving lines in, mistakes under their line. `follow` moves them along with their line.
+- `Suggest.swift`: the words that fit while somebody types. `Words` is a second small process, `typing.lua` from the top of Tell, that stays open with the window and is told which
+  file is typed in. `WordList` draws its rows, `Suggest` brings, narrows and closes the list. Which words fit, their order, and when the list comes by itself is Tell's answer: no word and no such rule stands here.
 - `Tint.swift`: the colors of a program, in the editor and on the pages. Tell's 25 words, and the words, values and settings of the library and the window (`move`, `red`, `size`), come from `vocabulary.lua colors window` when it is built. They are only drawn (temporary attributes), so undo and
   saving know nothing of them. A color for each kind, while the rest of the window has one (the owner, 2026-12-24).
 - `Files.swift`: programs, unsaved text, state. Nothing is ever written over that has that name already: if something else changed the file since the
   text was begun, saving puts that version beside it (`moon 2`). Text that can't be kept stays in the window, and no other program opens over it.
-- `Run.swift`: a program as a process of its own, lines in and lines out, with the words of any app. What they say stands on top of `player.lua` at the top of Tell.
+- `Run.swift`: `Lua`, a script of Tell as a process, lines in and answers out, for the two that need one. `Run`, a program as a process of its own, lines in and lines out, with the words of any app. What they say stands on top of `player.lua` at the top of Tell.
 - `Picture.swift`: the lines of the window's words as events and a picture. What they are stands in `../words.lua`.
 - `Stage.swift`: the screen, keys and mouse, what is printed, the box for an answer.
 - `Pages.swift`: the pages. It reads `CARD.md`, `RULES.md`, both `WORDS.md`, `EXAMPLES.md` (below the library's `WORDS.md`, in one tab) and `FIRST.md` and draws only what those use.
 - `Style.swift`: every color and size, and the controls. `product` is Tell's own color, one line to change.
 - `Check.swift`: what the app does by itself for `window.sh`. A new check also goes in the list of names there.
-- `shell/`, the small window for examples, compiles `Style`, `Tint`, `Editor`, `Run`, `Picture`, `Stage`, `Files`, `Frame` and `Start` from here. So nothing in those knows this window: what does stands in `Window`, `Pages`, `Check` and `main`.
+- `shell/`, the small window for examples, compiles `Style`, `Tint`, `Editor`, `Suggest`, `Run`, `Picture`, `Stage`, `Files`, `Frame` and `Start` from here. So nothing in those knows this window: what does stands in `Window`, `Pages`, `Check` and `main`.
 - `fonts/` with their licences, `LUA-LICENSE.txt`, `Info.plist`.
+
+## The list of words
+- It comes by itself while typing, or with ctrl-space or option-escape (Edit, Show Words). On some Macs ctrl-space changes the keyboard's language; then option-escape is left.
+- Open: tab or a click takes a row, up and down choose, escape closes it until the next word. Return is never taken. Closed: all keys do what they always did.
+- It lies under the line somebody types in, or above it if there is no room for a whole list. That goes by the height of a full one, so it doesn't jump while it gets shorter.
+- With more rows than one sees the hint line begins with the place, `1 of 18.`, and a thin bar at the right edge shows which part is seen (`PlaceBar`). The Mac's own bar is off there: it comes and goes by itself.
+- The name has the color it has in a program. A value to type, like `2s`, also has a line under it.
+- Nobody waits for the process. One question is on its way, only the newest waits, an answer to an older text is dropped, and until the new one is there the rows are narrowed by what
+  was typed. If it ends, the next letter begins it again; after three ends without an answer it stays off until the window opens again.
+- A letter counts as typed if it comes through `insertText` of `Editor.swift` alone. What the editor writes itself, and what is pasted, goes through `put`.
+- The checks write what was shown to `shown.txt`, and `tests/shown.lua` compares it with Tell's own answer.
 
 ## Good to know
 - A window in the background gets no first click and isn't the one the Mac's menu acts on, so `Check.swift` gives clicks to the view that lies there and undo to whoever has the keys. All else goes the way a person's keys go.

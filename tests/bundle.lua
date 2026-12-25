@@ -43,6 +43,10 @@ local function build(app, name, source)
     n = n + 1
     local words = {} for w in pairs(line.words) do words[#words + 1] = ("[%q] = true"):format(w) end
     how = ("built = %q, lua = %q, outside = %s, words = { %s }"):format("built/" .. n, lua, tostring(line.outside), table.concat(words, ", ")); write("built/" .. n .. ".lua", lua)
+    if line.sound then                                               -- the Lua that plays it, and the C++, to compare
+      how = how .. (", sound = %q, sound_lua = %q, cpp = %q"):format("built/sound" .. n, line.sound.lua, H.compiler.cpp(line.sound, "Echo"))
+      write("built/sound" .. n .. ".lua", line.sound.lua)
+    end
   else how = ("line = %d, text = %q"):format(line, text) end
   index[#index + 1] = ("{ app = %q, name = %q, source = %q, %s },"):format(app, name, source, how)
   if not lua and name:find("%.tell$") and not H.known[H.name(name)] then wrong[#wrong + 1] = ("FAIL %s  line %d: %s"):format(name, line, text) end

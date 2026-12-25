@@ -17,14 +17,14 @@ save() { git -C "$R" add -A && git -C "$R" commit -qm "$1"; }
 public() { ( cd "$R" && PATH="$D/bin:$PATH" bash public.sh "$@" 2>&1; echo "exit $?" ); }
 state() { ( cd "$1" 2> /dev/null && find . -path ./.git/index -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum ) | shasum; }
 printf '# a list\nSecretgarden\n  Köttbullar  \r\n' > "$LIST"
-cp public.sh version.lua "$R/"; echo 'print "hi"' > "$R/first.tell"; echo "old" > "$R/gone.txt"; echo "what comes next" > "$R/$P/NEXT.md"; printf '/.luas/\n' > "$R/.gitignore"
+cp public.sh names.pl version.lua "$R/"; echo 'print "hi"' > "$R/first.tell"; echo "old" > "$R/gone.txt"; echo "what comes next" > "$R/$P/NEXT.md"; printf '/.luas/\n' > "$R/.gitignore"
 printf '\211PNG\r\n\0\1\2 nothing \377' > "$R/pictures/a.png"; ln -s first.tell "$R/link.tell"; save one
 VERSION=$(sed -nE 's/^local version = \{ major = ([0-9]+), minor = ([0-9]+).*/\1.\2/p' version.lua)
 
 # a new folder
 said=$(public "$NEW" "$LIST")
-has "a new folder" "$said" "Tell $VERSION is in $NEW: 7 files, and none of the 2 private names"; has "a new folder" "$said" "Nothing is published."; has "a new folder" "$said" "exit 0"
-is "what is in it" "$(ls -A "$NEW" | tr '\n' ' ')" ".gitignore first.tell gone.txt link.tell pictures public.sh version.lua "
+has "a new folder" "$said" "Tell $VERSION is in $NEW: 8 files, and none of the 2 private names"; has "a new folder" "$said" "Nothing is published."; has "a new folder" "$said" "exit 0"
+is "what is in it" "$(ls -A "$NEW" | tr '\n' ' ')" ".gitignore first.tell gone.txt link.tell names.pl pictures public.sh version.lua "
 is "each file as it was committed" "$(diff -r -x .git -x "$P" "$R" "$NEW")" ""
 is "an empty folder is as good" "$(mkdir "$D/empty"; public "$D/empty" "$LIST" | tail -1; diff -r "$NEW" "$D/empty")" "exit 0"
 is "a folder beside it, said from here" "$(public ../beside "$LIST" | tail -1; diff -r "$NEW" "$D/beside")" "exit 0"

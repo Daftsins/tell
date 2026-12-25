@@ -1,6 +1,6 @@
 -- does Tell's own code read well? Five rules, for every file of the folders that are done. There is no list of exceptions.
 local LETTERS, LINES, EQUAL = 120, 80, 4                             -- in one line, in one function, equal in a row: chosen 2026-12-24
-local DONE = { "", "compiler", "kit", "apps" }               -- "": the files at the top
+local DONE = { "", "compiler", "kit", "apps", "plugin" }     -- "": the files at the top
 local TESTS = "^apps/[^/]+/tests"                                    -- tables of programs and what these print, not code
 
 -- A file in pieces: { v, line, is it a name or a word of Lua }, without texts and notes. Also its lines without notes.

@@ -1,7 +1,7 @@
 -- the tests on any Lua. No files and no system here: whoever runs it hands over H (host.lua for a Lua with files, luau.lua
 -- for programs built ahead of time) with
 --   source(path), expected(path), files(folder, ending), file(path), out(line), make(T, source, options): what `start` of a run needs (`load` in
---   host.lua), program(app, source) and from_file(app, source): what the compiler made, loaded
+--   host.lua), program(app, source) and from_file(app, source): what the compiler made, loaded; sound(app, source): the same for a sound
 -- A suite is a file that gives { main = function(H), slips = function(H), long = "long" or "longest" if its main takes long, small = { [app] = { name = source } }, app = its stand-in }.
 -- Every small program a suite starts stands in its `small`, so it can be built ahead. `app` is what the words.lua of an app gives (kit.lua), with words of its own.
 return function(H)
@@ -52,7 +52,7 @@ return function(H)
     if run.offers.shows then function T.shown() return table.concat(run:look("shows"), " | ") end end
     return run, T, all.hears
   end
-  local OWN = { "clean", "word", "separate", "units", "language", "kit", "vocabulary", "plain", "names", "own", "mistakes", "time", "maths", "run", "once", "planted", "meant", "small", "rules", "shake", "differences" }
+  local OWN = { "clean", "word", "separate", "units", "language", "kit", "vocabulary", "plain", "names", "own", "mistakes", "time", "maths", "run", "once", "planted", "meant", "small", "rules", "shake", "differences", "sound", "sound_page", "suggest" }
   local function apps(only) return only and { not only:find("/") and only or nil } or H.apps() end
   function H.suites(only)                                            -- all, or those of one app, or one of Tell's own: "tests/names"
     local r = {}

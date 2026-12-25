@@ -1,0 +1,13 @@
+-- Small Echo: each sound comes again and again, darker and quieter each time.
+gap = knob 300ms 20ms 1s         -- how long until it comes again
+again = knob 40% 0% 90%          -- how much of it comes again
+bright = knob 4000 200 18000     -- what is above so many Hz gets quieter
+amount = knob 35% 0% 100%        -- how loud the echoes are
+tapeloop = memory 1s
+darker = 0
+
+every sample
+  comesback = ago tapeloop gap
+  darker += (comesback - darker) * (follow bright)
+  tapeloop += sound + (warm darker) * again
+  sound += darker * amount

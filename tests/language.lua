@@ -16,6 +16,14 @@ local function called(source)
   end
   return r
 end
+-- what stands around the example of each word, where LIKE is. `use` needs a second file, which tell.lua brings
+local NAMES = 'score = 5\nready = yes\nbag = "key", "map"\n'
+local UNDER = { ["when"] = NAMES .. "LIKE\n  print 1", ["while"] = NAMES .. "LIKE\n  print 1", ["every"] = "LIKE\n  print 1", ["teach"] = "LIKE\n  print 1\nexplode",
+  ["if"] = NAMES .. "LIKE\n  print 1", ["else"] = "if no\n  print 1\nLIKE\n  print 2", ["try"] = "LIKE\n  print 1\nelse\n  print 2", ["repeat"] = "LIKE\n  print 1",
+  ["each"] = NAMES .. "LIKE\n  print it", ["wait"] = "LIKE", ["tell"] = "door\n  teach open\n    print 1\nLIKE", ["give"] = "teach add a b\n  LIKE\nprint (add 1 2)",
+  ["stop"] = "repeat\n  LIKE", ["is"] = NAMES .. "LIKE\n  print 1", ["has"] = NAMES .. "LIKE\n  print 1", ["and"] = NAMES .. "LIKE\n  print 1", ["or"] = NAMES .. "LIKE\n  print 1",
+  ["not"] = NAMES .. "LIKE\n  print 1", ["it"] = NAMES .. "last = nothing\neach bag\n  LIKE\nprint last", ["me"] = "cat\n  LIKE\n  print friend", ["yes"] = "LIKE\nprint ready",
+  ["no"] = "LIKE\nprint ready", ["nothing"] = "LIKE\nprint bag", ["everyone"] = "teach hello\n  print 1\ncat\n  print 2\nLIKE" }
 local function set(s) local r = {} for w in s:gmatch("%S+") do r[w] = true end return r end
 local function sorted(t) local r = {} for w in pairs(t) do r[#r + 1] = w end table.sort(r) return r end
 
@@ -24,6 +32,15 @@ local function main(H)
   for _, w in ipairs(sorted(H.compiler.language)) do if not want[w] then wrong[#wrong + 1] = "`" .. w .. "` was added" end end
   for _, w in ipairs(sorted(want)) do if not H.compiler.language[w] then wrong[#wrong + 1] = "`" .. w .. "` is gone" end end
   H.check("the words of the language", #wrong == 0 and #sorted(want) == 25, table.concat(wrong, ", "))
+
+  -- what the list says of each while somebody types (compiler/suggest.lua): one sentence, and a line one can type
+  for _, w in ipairs(sorted(want)) do
+    local l = H.compiler.language[w] or {}
+    local help, like = tostring(l.help), l.example or l.like
+    H.check("`" .. w .. "` says what it does", l.help and #help <= 60 and help:find("^%u.*[.?]$") ~= nil, help .. ", and it is one sentence of at most 60 letters")
+    local fine, line, why = pcall(function() return assert(H.compiler.compile(UNDER[w] and UNDER[w]:gsub("LIKE", (tostring(like):gsub("%%", "%%%%"))) or tostring(like), H.vocabulary("print"))) end)
+    H.check("the example of `" .. w .. "` is right", like and (" " .. like .. " "):find(" " .. w .. " ", 1, true) ~= nil and (fine or w == "use"), tostring(like) .. ": " .. tostring(line) .. tostring(why or ""))
+  end
 
   local used = {}
   for _, path in ipairs(H.programs("tests/plain")) do

@@ -3,13 +3,7 @@
 -- value of the word `filled` goes from 0 up. Also the names an editor draws in color.
 -- Takes a runtime with the app in it. Gives each as a function that gives the text.
 return function(need)
-local language = need("language")
-local function sorted(t)
-  local r = {}
-  for k in pairs(t) do if type(k) == "string" then r[#r + 1] = k end end
-  table.sort(r)
-  return r
-end
+local language, sorted = need("language"), need("letters").sorted
 local function own(list, app)                                        -- the names of what this app itself brings
   local r = {}
   for _, name in ipairs(sorted(list)) do if list[name].app == app then r[#r + 1] = name end end
@@ -43,7 +37,7 @@ local function facts(T, app)
     if w.gives then fact(about, "gives", w.gives) end
     for _, part in ipairs(sorted(w.parts or {})) do fact(about, "part", part, w.says.parts[part]) end
     for _, f in ipairs { "finds", "takes_time" } do if w[f] then fact(about, f) end end
-    for _, f in ipairs { "changes", "opens", "under" } do if w[f] then fact(about, f, w[f]) end end
+    for _, f in ipairs { "changes", "opens", "under", "sound", "made_of" } do if w[f] then fact(about, f, w[f]) end end
   end
   for _, name in ipairs(own(V.values, app)) do fact("value", name, V.values[name].sort) end
   for _, name in ipairs(own(V.settings, app)) do
@@ -54,6 +48,7 @@ local function facts(T, app)
     if s.follows then fact(about, "follows", table.concat(s.follows, " "))
     else fact(about, "start", as_typed(s.start)) end
     if s.whole then fact(about, "whole") end
+    if s.sound then fact(about, "sound", s.sound) end
   end
   for _, name in ipairs(own(V.units, app)) do fact("unit", name) end
   return table.concat(r, "\n") .. "\n"

@@ -60,6 +60,9 @@ local USES = {
   layer = T.layer,                                                   -- what lines under a word like `loop` are about
   -- is this word of an app in the program that runs? One that was built ahead may not know, then it says no
   uses = function(word) return T.program ~= nil and T.program.words ~= nil and T.program.words[word] == true end,
+  -- What the program became if it is a sound, or nothing: `lua`, the text that plays it, and `knobs` (steps.lua in
+  -- compiler/sound/ says what is in it). Nothing of such a program is done by the runtime
+  sound = function() return T.program and T.program.sound or nil end,
   again = function() T.hear("again") end,                            -- whoever runs the program may begin it again
 }
 

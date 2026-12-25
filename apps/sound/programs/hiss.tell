@@ -1,0 +1,11 @@
+-- A little noise that is there only while something sounds.
+hissamount = knob 8% 0% 50%
+hisslevel = 0
+
+every sample
+  howloudnow = positive sound
+  if howloudnow > hisslevel
+    hisslevel = howloudnow
+  else
+    hisslevel += (howloudnow - hisslevel) * (follow 5)
+  sound += noise * hisslevel * hissamount

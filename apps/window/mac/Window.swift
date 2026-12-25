@@ -53,6 +53,7 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         window = NSWindow(contentRect: NSRect(origin: .zero, size: Style.first), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         super.init()
         editor.tint = pane.view.tint
+        editor.suggest = Suggest(editor, Words(resources: resources, app: "window", errors: .standardError))
         window.title = "Tell"; window.titleVisibility = .hidden; window.titlebarAppearsTransparent = true; window.isReleasedWhenClosed = false
         window.backgroundColor = Style.bg; window.contentMinSize = Style.smallest; window.delegate = self; window.tabbingMode = .disallowed
         window.contentView = root; window.acceptsMouseMovedEvents = true
@@ -89,6 +90,7 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         editor.onEdit = { [weak self] in self?.edited() }
         editor.onCaret = { [weak self] in self?.refresh() }
         editor.onEscape = { [weak self] in self?.closeMenu() }
+        editor.suggest?.onChange = { [weak self] in guard let self else { return }; if self.wordsOpen { self.closeMenu() }; self.refresh() }
         stage.send = { [weak self] in self?.run?.send($0) }; stage.isLive = { [weak self] in self?.run != nil }
         printed.onAnswer = { [weak self] in self?.answer($0) }
         stageStrip.status = "nothing runs yet"
@@ -131,6 +133,7 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if let t = r as? NSTextView, t.isFieldEditor { return (t.delegate as? NSTextField) === nameField ? .name : .question }
         return .page
     }
+    private var wordsOpen: Bool { editor.suggest?.isOpen ?? false }
     func refresh() {
         guard url != nil else { return }
         let k = keys
@@ -155,7 +158,7 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             case .stage: hint.say("", "keys go to the program. click the text to write on.", place)
             case .question: hint.say("", "type your answer and press enter.", place)
             case .name: hint.say("", "type the name and press enter. escape leaves it as it was.", place)
-            default: hint.say("", "type your program. cmd-S saves and runs it.", place)
+            default: hint.say("", wordsOpen ? editor.suggest!.hint : k == .text && editor.lineIsEmpty ? "ctrl-space shows the words that fit here." : "type your program. cmd-S saves and runs it.", place)
             }
         }
     }
@@ -183,7 +186,7 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             guard keep() else { closeMenu(); return }
             end(); notice = ""; closeMenu(); closeName()
             let typed = files.unsavedText(of: to)
-            url = to; saved = typed == nil ? text : files.began(of: to); editor.setText(typed ?? text ?? "")
+            url = to; editor.suggest?.words.program(to); saved = typed == nil ? text : files.began(of: to); editor.setText(typed ?? text ?? "")
             printed.clear(); stage.picture = Picture(); stageStrip.status = "nothing runs yet"
             files.state.last = to.path; files.keepState()
             window.makeFirstResponder(editor); refresh()
@@ -203,7 +206,7 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         refresh()
     }
     func save() {
-        closeMenu(); closeName(); notice = ""
+        closeMenu(); closeName(); editor.suggest?.close(); notice = ""
         editor.breakUndoCoalescing()                                   // one undo never goes back past a save
         let text = editor.string
         var other: URL?                                                // what something else wrote there in the meantime, put beside it
@@ -291,7 +294,7 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
     func toggleMenu() {
         if menu != nil { return closeMenu() }
-        closeName(); keep()
+        closeName(); editor.suggest?.close(); keep()
         func row(_ title: String, _ detail: String, _ hint: String, _ act: @escaping (Window) -> Void) -> Control {
             let c = Control(.row, title, hint: hint) { [weak self] in guard let self else { return }; self.closeMenu(); act(self) }
             c.detail = detail; return c
@@ -324,7 +327,7 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if what == #selector(NSResponder.cancelOperation(_:)) { notice = ""; closeName(); return true }
         guard what == #selector(NSResponder.insertNewline(_:)) else { return false }
         keep()
-        do { url = try files.rename(url, to: textView.string); files.state.last = url.path; files.keepState(); notice = ""; closeName() } catch { tell((error as? Told)?.text ?? "") }
+        do { url = try files.rename(url, to: textView.string); editor.suggest?.words.program(url); files.state.last = url.path; files.keepState(); notice = ""; closeName() } catch { tell((error as? Told)?.text ?? "") }
         return true
     }
     func controlTextDidEndEditing(_ n: Notification) { if keys != .name { closeName() } }
@@ -342,7 +345,7 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         return a.runModal() == .alertSecondButtonReturn
     }
     func quit() {
-        run?.kill()
+        run?.kill(); editor.suggest?.words.end()
         let f = window.frame; files.state.frame = [f.minX, f.minY, f.width, f.height].map(Double.init); files.keepState()
     }
 }

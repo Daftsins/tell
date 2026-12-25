@@ -1,0 +1,7 @@
+-- Takes away what is high, all above the pitch you turn to.
+muffledpitch = knob 900 20 18000
+lastmuffled = 0
+
+every sample
+  lastmuffled += (sound - lastmuffled) * (follow muffledpitch)
+  sound = lastmuffled

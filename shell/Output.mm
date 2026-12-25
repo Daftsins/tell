@@ -1,8 +1,19 @@
-#import "bridge.h"
+#import "Output.h"
 #include <atomic>
-#include <cstring>
 #include <memory>
 #include <pthread.h>
+
+// What an example brings: its mac/core.h has these. One thread asks for things (the main one here), and only core_fill is for the one that renders
+#define ON_AUDIO noexcept [[clang::nonblocking]]                    // the compiler refuses what could wait in there: locks, malloc, free
+extern "C" {
+Core *core_make(double rate);                                       // rate: samples a second. It begins without a sound
+void core_free(Core *core);                                         // when nobody renders any more
+void core_fill(Core *core, float *left, float *right, int frames) ON_AUDIO;
+void core_play(Core *core, bool on);                                // with a fade
+bool core_rests(const Core *core);                                  // off, and the fade is over
+void core_halt(Core *core);                                         // nobody renders any more, so it rests at once
+void core_tidy(Core *core);                                         // some 30 times a second: frees what nobody hears any more
+}
 
 namespace {
 constexpr double USUAL = 48000;                                     // samples a second, until the output says its own: that of the Mac's own speakers
@@ -18,9 +29,7 @@ uint64_t this_thread() ON_AUDIO {
 // The audio thread is only ever in here
 OSStatus render(Core *core, Thread *thread, AVAudioFrameCount frames, AudioBufferList *to) ON_AUDIO {
     thread->store(this_thread(), std::memory_order_relaxed);
-    float *first = static_cast<float *>(to->mBuffers[0].mData);
-    core_render(core, first, int(frames));
-    for (UInt32 i = 1; i < to->mNumberBuffers; i++) std::memcpy(to->mBuffers[i].mData, first, frames * sizeof(float));      // the same on both sides
+    core_fill(core, static_cast<float *>(to->mBuffers[0].mData), static_cast<float *>(to->mBuffers[1].mData), int(frames));      // two sides: `format` below
     return noErr;
 }
 }
@@ -29,10 +38,10 @@ OSStatus render(Core *core, Thread *thread, AVAudioFrameCount frames, AudioBuffe
     AVAudioEngine *engine;
     AVAudioSourceNode *node;
     std::unique_ptr<Thread> thread;
-    double rate;
     BOOL wanted, here;                                              // wanted: somebody pressed play. here: for checks, see renderHereAtRate
     NSDate *rested;                                                 // since when the core rests, while the engine still runs
 }
+@synthesize rate;
 - (instancetype)init {
     if ((self = [super init])) { thread = std::make_unique<Thread>(0); rate = USUAL; _core = core_make(rate); }
     return self;

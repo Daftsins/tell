@@ -1,0 +1,45 @@
+uses library
+word ago
+word ago takes 1 memory memory
+word ago takes 2 time time
+word ago gives number
+word ago sound past
+word follow
+word follow takes 1 pitch number
+word follow gives number
+word follow sound share
+word knob
+word knob takes 1 start number time yes or no
+word knob takes 2 from number time
+word knob takes 2 maybe
+word knob takes 3 to number time
+word knob takes 3 maybe
+word knob gives number time yes or no
+word knob sound control
+word memory
+word memory takes 1 length time
+word memory gives memory
+word memory sound store
+word noise
+word noise gives number
+word noise changes between
+word noise sound hiss
+word sample
+word sample gives time
+word sample sound turn
+word soft
+word soft takes 1 number number
+word soft gives number
+word soft sound softened
+setting left number
+setting left start 0
+setting left whole
+setting left sound left side
+setting right number
+setting right start 0
+setting right whole
+setting right sound right side
+setting sound number
+setting sound start 0
+setting sound whole
+setting sound sound each side

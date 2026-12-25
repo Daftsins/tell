@@ -369,3 +369,4 @@ const char *core_unit(const char *what, const char *setting) {
 }
 double core_level(const Core *core) { return core->rests() ? 0 : core->ear.level.load(std::memory_order_relaxed); }
 void core_render(Core *core, float *out, int frames) ON_AUDIO { core->render(out, frames); }
+void core_fill(Core *core, float *left, float *right, int frames) ON_AUDIO { core->render(left, frames); std::memcpy(right, left, size_t(frames) * sizeof(float)); }

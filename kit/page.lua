@@ -72,9 +72,14 @@ local function lines_under(w)
   if w.under then r[#r + 1] = "It" .. w.goes_under:sub(#code(w.name) + 1) end
   return table.concat(r, " ")
 end
+local IN_SOUND = "It is also possible in a sound."
+local function in_sound(w)
+  if not w.sound then return "" end
+  return IN_SOUND .. (w.made_of and (" There the C++ part `%s` works it out."):format(w.made_of) or "")
+end
 local function word_page(w)
   local r, takes = {}, #w.takes > 0 and wants(w) or ""
-  for _, s in ipairs { w.says.help, takes, gives(w), lines_under(w), w.more or "" } do
+  for _, s in ipairs { w.says.help, takes, gives(w), lines_under(w), in_sound(w), w.more or "" } do
     if s ~= "" then r[#r + 1] = s end end
   local examples = w.says.example
   if type(examples) == "table" then examples = table.concat(examples, "\n    ") end
@@ -132,6 +137,7 @@ local function setting_page(s)
     r[#r + 1] = ("Until you give it, Tell works it out from %s."):format(one_after_another(by, "and"))
   end
   if s.whole then r[#r + 1] = "There is only one, for the whole program." end
+  if s.sound then r[#r + 1] = IN_SOUND end
   return "- " .. table.concat(r, " ")
 end
 return function(app)

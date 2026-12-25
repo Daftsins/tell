@@ -29,6 +29,7 @@ final class Shell: NSObject, NSWindowDelegate {
             window.setFrame(NSRect(x: f[0], y: f[1], width: max(f[2], least.width), height: max(f[3], least.height)), display: false)
         }
         editor.tint = Tint(folder: resources.appendingPathComponent("tell"))
+        editor.suggest = Suggest(editor, Words(resources: resources, app: name, errors: .standardError)); editor.suggest?.words.program(url)
         if !files.exists(url) { try? FileManager.default.copyItem(at: resources.appendingPathComponent("program.tell"), to: url) }      // the first start
         build(); open()
     }
@@ -40,6 +41,7 @@ final class Shell: NSObject, NSWindowDelegate {
         root.place = { [weak self] in self?.place($0) }
         editor.onEdit = { [weak self] in self?.notice = ""; self?.refresh() }
         editor.onCaret = { [weak self] in self?.refresh() }
+        editor.suggest?.onChange = { [weak self] in self?.refresh() }
         pane.send = { [weak self] in self?.run?.send($0) }
         Control.onHover = { [weak self] c in self?.over = c; self?.refresh() }
         watching = window.observe(\.firstResponder) { [weak self] _, _ in DispatchQueue.main.async { self?.refresh() } }
@@ -73,7 +75,7 @@ final class Shell: NSObject, NSWindowDelegate {
         case .wrong: paneStrip.status = begun ? "the last good one" : "nothing runs yet"
         case .gone: paneStrip.status = "stopped by itself"
         }
-        if let c = over { hint.say(c.title, c.hint, place) } else if !notice.isEmpty { hint.say("", notice, place) } else {
+        if let c = over { hint.say(c.title, c.hint, place) } else if !notice.isEmpty { hint.say("", notice, place) } else if let s = editor.suggest, s.isOpen { hint.say("", s.hint, place) } else {
             switch state {
             case .wrong(let l): hint.say("", (l > 0 ? "line \(l) needs a look. " : "this program can't run. ") + goes, place)
             case .gone: hint.say("", "the program stopped by itself. your text is safe. save to begin again.", place)
@@ -114,7 +116,7 @@ final class Shell: NSObject, NSWindowDelegate {
         return beside == nil
     }
     func saveNow() {
-        editor.breakUndoCoalescing(); notice = ""
+        editor.breakUndoCoalescing(); editor.suggest?.close(); notice = ""
         guard look() else { return }                                   // it may have been changed since
         do { try files.save(editor.string, url) } catch { keep(); return tell((error as? Told)?.text ?? "") }
         saved = editor.string; seen = stamp(); files.forget(url)
@@ -137,6 +139,8 @@ final class Shell: NSObject, NSWindowDelegate {
         guard let run else { return start() }
         editor.programStarts(); run.send("load")
     }
+    /// of the program that runs. If that isn't the one on the screen, nobody knows the line
+    func problem(_ at: Int, _ text: String) { if case .fine = state { editor.tell(at, text) } else { editor.tell(0, text) } }
     private func step(_ lines: [String]) {
         steps += 1
         let first = isFirst; isFirst = false
@@ -146,8 +150,7 @@ final class Shell: NSObject, NSWindowDelegate {
             case .mistake(let at, let text):
                 if first { begun = false }                             // not even the first one
                 state = .wrong(at); editor.tell(at, text); refresh()
-            case .problem(let at, let text):                           // of the one that runs. If that isn't the one on the screen, nobody knows the line
-                if case .fine = state { editor.tell(at, text) } else { editor.tell(0, text) }
+            case .problem(let at, let text): problem(at, text)
             default:
                 if l == "loaded" { loads += 1; begun = true; state = .fine; pane.loaded(); refresh() }
             }
@@ -161,7 +164,7 @@ final class Shell: NSObject, NSWindowDelegate {
     func windowDidResignKey(_ n: Notification) { if paneHasKeys, let v = window.firstResponder { window.makeFirstResponder(nil); window.makeFirstResponder(v) } }
     func quit() {
         keep(); timers.forEach { $0.invalidate() }
-        pane.stop(); run?.kill()
+        pane.stop(); run?.kill(); editor.suggest?.words.end()
         let f = window.frame; files.state.frame = [f.minX, f.minY, f.width, f.height].map(Double.init); files.keepState()
     }
 }

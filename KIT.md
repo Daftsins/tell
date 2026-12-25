@@ -393,7 +393,7 @@ Each part of a description stands here. What isn't marked `must` may be left out
 ## app: the file words.lua
 
 - `name`: must. The name of the folder.
-- `kit`: must. The kit it was written for. Today that is 1.
+- `kit`: must. The kit it was written for. Today that is 2.
 - `uses`: apps whose words it also has, like `{ "library" }`.
 - `without`: words of those apps that it leaves out.
 - `setup`: must. The function that gets `app` and brings everything.
@@ -416,7 +416,11 @@ Each part of a description stands here. What isn't marked `must` may be left out
 - `hints`: more to say in messages. See `hints`.
 - `advice`: ways people write it wrongly, and what to write. See `advice`.
 - `empty_until`: a word that has to run before this one gives anything. Tell uses it for a better message.
+- `sound`: what the word is in a sound, like `"square root"`. Without it, it isn't possible there. See `role`. Needs kit 2.
+- `made_of`: the C++ part that works the word out in a sound, for the role `own part`: a header, a space and a struct, like `"warm.h Warm"`. See "A word made of C++". Needs kit 2.
 - `run`: must. The function that does it. It gets `me`, who does it, and then the values in the order of `takes`.
+
+`help` and `example` are what somebody sees while typing: your word stands in the list by itself, with both beside it. Behind the word the list shows each value to type: its name, its kind, its limits, and what stands for it in your example. So call a value by what it means.
 
 ## take: one value of a word
 
@@ -458,6 +462,62 @@ Several may stand in one text, like `"number text"`.
 
 Each sort of value that an app has is a kind too, like `color`.
 
+## role: what something is in a sound
+
+A sound is worked out sample by sample. Your `run` isn't asked there. Tell does it, and the role says what to do.
+
+These are for words.
+
+- `turn`: the time from one sample to the next.
+- `control`: a value that somebody turns while it plays.
+- `store`: keeps what was put in, for as long as it says.
+- `past`: what was put into a store some time ago.
+- `hiss`: chance, another number for each sample.
+- `share`: how much of the way to go in one sample, so that all above a pitch gets quieter.
+- `sine`: the sine of an angle in degrees.
+- `cosine`: the cosine of an angle in degrees.
+- `square root`: the number that gives this one when multiplied by itself.
+- `without minus`: the number without its minus.
+- `logarithm`: of the first number, to the base of the second.
+- `left over`: what is left over when one number is divided by another.
+- `softened`: what is loud gets rounded off.
+- `least`: the smallest of a list.
+- `most`: the biggest of a list.
+- `whole`: the nearest whole number.
+- `own part`: worked out by a C++ part of whoever made the app. `made_of` says which.
+
+These are for settings.
+
+- `each side`: what comes in and goes out, for each side by itself.
+- `left side`: what comes in and goes out on the left.
+- `right side`: what comes in and goes out on the right.
+
+## A word made of C++
+
+Is there something that you have in C++ already, or that no line of Tell can say? Then a struct of yours can work a word out in a sound. It is the same struct while the sound is tuned and in what you ship.
+
+    app.word { name = "warm", help = "Makes it warmer.", example = "sound = warm sound 2",
+      takes = { { "number", "number" }, { "strength", "number" } }, gives = "number",
+      sound = "own part", made_of = "warm.h Warm", run = function() end }
+
+The header is found as `#include "warm.h"` finds it. The struct may have a namespace: `"warm.h plumtree::Warm"`. The word takes one to four values, each a `number` or a `time`, and gives a `number`. Say nothing else about a value, like `from` or `maybe`: only the struct looks at it. A time comes in seconds.
+
+    struct Warm {
+      void prepare(double rate);
+      void reset() noexcept;
+      double next(double x, double strength) noexcept;
+    };
+
+- `prepare` takes all the memory it needs, for so many samples in a second. It may be called again, with another rate.
+- `reset` sets it back to its beginning, as it was after `prepare`.
+- `next` does one sample. It gets as many numbers as the word takes.
+
+`reset` and `next` run where the sound plays. No lock, no memory and no file in there, and nothing is thrown. All of it is C++17.
+
+Each side has a struct of its own, and so has each place where the word stands, also in a word that somebody taught. Under an `if` it stands still while its lines aren't done. In a `repeat` it is refused, and in a first value too.
+
+Compile it with `-ffp-contract=off` wherever it is used. Without that a compiler may round `a * b + c` once and not twice, and then the sound you ship isn't quite the one you tuned.
+
 ## hints: more for messages
 
 - `more`: a sentence for somebody who gives a word too many values.
@@ -497,6 +557,7 @@ A sort that has no names, because only words give such values.
 - `follows`: other settings that it is worked out from. Then `start` is a function that gets the thing.
 - `moves_along`: `true` if it changes with the one of the thing it is a part of, like a place.
 - `two`: the names of two settings that this one stands for, like `{ "width", "height" }`.
+- `sound`: what the setting is in a sound, like `"each side"`. Without it, it isn't possible there. See `role`. Needs kit 2.
 
 In a word, `me.loudness` is that setting of the thing that does it, and `app.program().loudness` one that is `whole`. You can read and change them, also those of an app that you use.
 
@@ -513,6 +574,8 @@ For words that people know from other places.
 - `names`: must. Those words, in one text with spaces between.
 - `says`: must. What to tell the person.
 - `given`: `true` if it is about giving such a name a value.
+
+If an app that you use has a hint for the same word, yours takes its place.
 
 ## event: app.event { ... }
 
@@ -555,6 +618,7 @@ These are for the host and the files of your app.
 - `host`: what the host brings. See `host`.
 - `again()`: the program wants to begin again.
 - `uses(word)`: is that word in the program?
+- `sound()`: what the program became if it has a line `every sample`, or `nil`. `lua` is the text that plays it, and `knobs` has the `name`, `kind`, `start`, `from` and `to` of each. Needs kit 2.
 
 These are about values.
 
@@ -672,6 +736,52 @@ However you cut time, the same comes out. Three things can still differ from one
 
 The step must be the same too: a `while` without a wait goes round once in each step.
 
+## An editor of your own
+
+While somebody types, Tell knows which words fit at that place. `tell.typing` gives you a function for it. It takes the program as it is just now, finished or not, and how many bytes of it stand before the caret.
+
+Save this as `apps/bells/typing.lua`:
+
+    local tell = dofile("tell.lua")
+    local fits = tell.typing { apps = { "bells" } }
+    local program = "loudness = 8\nr"
+    local found = fits(program, #program)
+    print("in place of all after byte " .. found.from)
+    for _, row in ipairs(found.list) do
+      print(row.name .. ": " .. row.help .. " " .. row.example)
+    end
+
+Type:
+
+    lua apps/bells/typing.lua
+
+It prints:
+
+    in place of all after byte 13
+    ring: Lets the bell ring. ring
+    rename: Gives a file another name. rename "notes.txt" "old notes.txt"
+    run: Does a taught word by its name, so that name can stand in a value. run "jump"
+    repeat: Does its lines so many times. Without a number: forever. repeat 4
+
+- `from`: how many bytes stand before the word that is being typed. What somebody picks takes its place.
+- `comes`: should the list come by itself? If not, show it only when somebody asks for it.
+- `list`: a row for each word that fits, the likeliest first. Each has `name`, `help`, `example` and `kind`.
+- `kind` says whose word it is, so you can give it a color: `tell` for Tell's own, `app` for one of an app, `thing` for a thing of the program, and `own` for another name in it. `typed` is no word: it shows how to type a value that belongs there, like `2s`, and what that value is.
+
+It never runs the program. With `folder` it also knows the words of a program that this one uses.
+
+Is your editor written in another language? Then start `typing.lua` and talk to it in lines. All lines there are stand at the top of that file. In a line, `\s` is a space.
+
+Type:
+
+    printf 'look 1 7 when pu\n' | lua typing.lua . bells
+
+It prints:
+
+    list 1 5 yes
+    row app pulled Was\sthe\srope\spulled\sjust\snow? when pulled
+    end
+
 # Change it later
 
 People write programs with your words. A change must not break them.
@@ -725,7 +835,7 @@ Tell has two numbers, like 1.4.
 As long as the first number is the same:
 
 - The 25 words of Tell stay, and no other joins them. Each rule in `RULES.md` holds. So a program that follows them does the same.
-- All that stands under "All of it" and "What a host can do" stays, takes no less and means the same. So do the lines of `player.lua`.
+- All that stands under "All of it" and "What a host can do" stays, takes no less and means the same. So do the lines of `player.lua` and `typing.lua`.
 - The words of an app that comes with Tell stay as its `vocabulary.txt` says.
 
 Does Tell do something else than a rule says? Then the rule is right, and Tell is mended.
@@ -748,7 +858,6 @@ The kit has a number of its own, `kit`. It gets a higher one when something is a
 
 # Not yet
 
-- Which words are fit for making sound, sample by sample.
-- Tell in C++.
+- Tell in C++, all but a sound: a program with a line `every sample` can be written as C++, any other can't.
 
-Both will come as new fields that you may add. No app breaks by it.
+It will come as something you may add. No app breaks by it.

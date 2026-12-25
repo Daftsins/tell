@@ -429,7 +429,7 @@ It prints:
     1 5
     2 5
 ## every does its lines again and again, with that time between
-The first time comes after that time, not at once. `every` starts a new round also when the last one isn't finished.
+The first time comes after that time, not at once. `every` starts a new round also when the last one isn't finished. In a sound `every sample` has rules of its own: `SOUND.md`.
     n = 0
     every 1s
       n += 1

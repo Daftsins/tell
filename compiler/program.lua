@@ -39,6 +39,11 @@ local function new(root, app, guess, shared)
     set_at = {},               -- values that begin in a word or a `when`: { name, line, here }
     changes = {},              -- lines that change a value: see `change` in lines.lua
     maybes = {},               -- each `if` that looks only once at values: see `looks_once` there
+    -- What was read, as trees (to_lua.lua says which nodes there are), for whoever writes something else than Lua. For
+    -- each line: the first piece of a value -> its tree, for all values that stand by themselves on that line. The
+    -- piece itself, not its number: some values are read from a part of the line. Behind `left` the name that the line
+    -- gives a value, as a node too: its `who` says whose it is
+    trees = {},
     -- begins.lua fills it when it is first asked:
     waiting = nil,             -- the things that may have to wait
   }

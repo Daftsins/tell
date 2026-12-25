@@ -65,11 +65,11 @@ local function unknown(P, p, i, scope, here)
 end
 local function word_of(P, scope, w) P.asked[w] = true; return scope.words[w] or P.main.words[w] or P.app.words[w] end
 -- `tube.x` in one of its parts is its own tube, and `tubetop.x` in a tube its own part: things of one family find each
--- other. count: `wheel.count`, how many of its own there are
+-- other. Gives the node (to_lua.lua), or nothing. count: `wheel.count`, how many of its own there are
 local function family(P, v, scope, here, count)
   local k = P.kinds[v]
   if not k or here.on or k == scope or not scope.root or k.root ~= scope.root then return nil end
-  return ("T.kin(me, %q%s)"):format(v, count and not k.vars.count and ", true" or "")
+  return { k = "thing", v = v, kin = true, all = count and not k.vars.count or nil }
 end
 
 -- The thing that stands before the dot at `dot`, if that is sure: `cat.lives`, `me.lives` in the lines of a thing, and

@@ -9,7 +9,8 @@ local limits, messages = need("limits"), need("compiler/messages")
 local pieces, program, names = need("compiler/pieces"), need("compiler/program"), need("compiler/names")
 local lines, begins, doubts, write = need("compiler/lines"), need("compiler/begins"), need("compiler/doubts"),
   need("compiler/write")
-local language, code = need("language"), messages.code
+local steps, to_lua, to_cpp = need("compiler/sound/steps"), need("compiler/sound/to_lua"), need("compiler/sound/to_cpp")
+local language, code, suggest = need("language"), messages.code, need("compiler/suggest")
 
 local TOO_MUCH = "This is too much in one place for Tell. Split it up: teach a word for a part of it."
 
@@ -24,8 +25,8 @@ local function facts_of(app, map, written)
   end
   return { map = map, words = all.words, outside = outside(asks.words) or asks.did and outside(all.words) }
 end
--- files: see `compile`. guess: the line that is surely wrong, where a better message may be found
-local function turn(source, app, files, guess)
+-- All lines read, and each made to Lua: P, the blocks for write.lua, and all writers
+local function read(source, app, files, guess)
   local P = program.new(pieces.tree(source, app.units), app, guess, files and files.shared or 0)
   names.look(P)
   local blocks, written = {}, {}
@@ -38,8 +39,26 @@ local function turn(source, app, files, guess)
   add(P.root.kids, P.main)
   for _, k in ipairs(P.order) do add(k.node.kids, k) end             -- an outer thing before its parts
   doubts.look(P)                                                     -- needs the notes of all lines
-  local lua, map = write.whole(P, blocks)
-  return { lua = lua, facts = facts_of(app, map, written) }
+  return P, blocks, written
+end
+-- A sound is done by its own Lua and never by the runtime, so the program itself does nothing then. What it became
+-- stands in its facts
+local function silent(app)
+  local P, blocks = read("", app)
+  return write.whole(P, blocks)
+end
+-- files: see `compile`. guess: the line that is surely wrong, where a better message may be found
+local function turn(source, app, files, guess)
+  local P, blocks, written = read(source, app, files, guess)
+  local sound = steps.sound_of(P, function(sums) return (read(sums.text, sums.app)) end)
+  local lua, map
+  if sound then lua, map = silent(app) else lua, map = write.whole(P, blocks) end
+  local facts = facts_of(app, map, written)
+  if sound then
+    sound.lua = to_lua.whole(sound)
+    facts.sound, facts.outside = sound, false
+  end
+  return { lua = lua, facts = facts }
 end
 
 -- What the person may have meant is only asked about a line that surely is wrong, so no right program is ever refused
@@ -74,8 +93,9 @@ end
 -- files: what whoever put a program together from several files knows of it. shared: so many lines at the top come from
 -- others. where(line, at): how a line is called in a message about line `at`. Without `files` it is all one file.
 -- Gives the Lua text and facts about it: map (where Tell's lines are in it), words (the app's words it has) and outside
--- (a rule of it may become true while nothing of it runs). Or nil, the line and the text of a mistake in the program. A
--- bug in Tell itself is thrown.
+-- (a rule of it may become true while nothing of it runs). A program with a line `every sample` is a sound, and has
+-- `sound` too: what steps.lua gives, and as `lua` the text that plays it (compiler/sound/to_lua.lua). Or nil, the
+-- line and the text of a mistake in the program. A bug in Tell itself is thrown.
 local function compile(source, app, files)
   local ok, m = attempt(source, app, files)
   if ok then return m.lua, m.facts end
@@ -88,5 +108,7 @@ local function compile(source, app, files)
   if m.first and not works and m.first.slip then m, text = m.first, m.first.text end
   return nil, m.line, messages.finish(text, source, m.line, files and files.where)
 end
-return { language = language, compile = compile, TOO_MUCH = TOO_MUCH }
+-- cpp(facts.sound, "Echo"): the same sound as a C++ header with a struct of that name
+-- suggest(source, line, before, app, files): the words that can stand at the caret, see compiler/suggest.lua
+return { language = language, compile = compile, suggest = suggest, cpp = to_cpp.cpp, TOO_MUCH = TOO_MUCH }
 end

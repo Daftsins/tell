@@ -1,0 +1,40 @@
+# For windows.sh: the Lua that the tests run on, host.cpp, and play.cpp with the header of each sound. With Visual Studio on Windows, with mingw-w64 elsewhere
+#   MADE: the folder SmallEcho-tell of the example's build. PROGRAMS: where programs.h is (apps/sound/tests/build.sh)
+cmake_minimum_required(VERSION 3.21)
+project(TellWindowsTests LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/bin>")   # the same place, whatever makes it
+include("${TELL_PLUGIN}/lua.cmake")
+if(NOT MADE)
+  return()                                                           # only the Lua, which the rest is made with
+endif()
+
+set(GSDF_GUI OFF CACHE BOOL "")
+add_subdirectory("${GSDF_SDK_SOURCE}" gsdf-sdk EXCLUDE_FROM_ALL)
+add_executable(host "${TELL_PLUGIN}/tests/host.cpp")
+target_include_directories(host PRIVATE "${MADE}" "${TELL_PLUGIN}/example/parts" "${GSDF_SDK_SOURCE}/third_party/vst3")
+target_link_libraries(host PRIVATE gsdf_sdk)
+add_executable(play "${TELL_PLUGIN}/../apps/sound/tests/play.cpp")
+target_include_directories(play PRIVATE "${PROGRAMS}")
+# The SDK's own test of a plugin that is closed while its licence is still being checked. On Windows that ended pluginval until 2026-12-25, as it could any DAW. A Mac can't show it
+find_package(Threads REQUIRED)
+add_library(unload_plugin MODULE "${GSDF_SDK_SOURCE}/tests/license_unload_fixture.cpp")
+target_link_libraries(unload_plugin PRIVATE gsdf_sdk Threads::Threads)
+set_target_properties(unload_plugin PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/bin>" MSVC_RUNTIME_LIBRARY MultiThreaded)
+add_executable(unload "${GSDF_SDK_SOURCE}/tests/license_unload_test.cpp")
+target_link_libraries(unload PRIVATE Threads::Threads)
+# `a * b + c` in two steps, as the headers want it (to_cpp.lua). /fp:precise does so in Visual Studio 2022, unless /fp:contract is said too:
+# learn.microsoft.com/cpp/build/reference/fp-specify-floating-point-behavior
+foreach(one host play)
+  if(MSVC)
+    target_compile_options(${one} PRIVATE /fp:precise /utf-8 /bigobj /D_CRT_SECURE_NO_WARNINGS)
+  else()
+    target_compile_options(${one} PRIVATE -ffp-contract=off)
+    target_link_options(${one} PRIVATE -static)
+  endif()
+endforeach()
+if(NOT MSVC)
+  target_link_options(unload PRIVATE -static)
+  target_link_options(unload_plugin PRIVATE -static)
+endif()

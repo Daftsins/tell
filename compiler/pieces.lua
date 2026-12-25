@@ -119,7 +119,8 @@ local function pieces(s, line, units, i, to)
 end
 
 -- The whole program: kids has the lines at the left edge, lines each line by its number, count how many there are.
-local function tree(source, units)
+-- loosely: a line moved in by another amount still belongs to the one above it. For a program somebody is typing in.
+local function tree(source, units, loosely)
   local root = { kids = {}, indent = -1, line = 0, lines = {} }
   local stack, n = { root }, 0
   source = source:gsub("^\239\187\191", "")                          -- the mark some editors put at the very beginning
@@ -133,7 +134,7 @@ local function tree(source, units)
       local node = { off = off, p = p, kids = {}, line = n, indent = #text:match("^%s*"), text = text }
       while stack[#stack].indent >= node.indent do stack[#stack] = nil end
       local up = stack[#stack]
-      if up.kids[1] and up.kids[1].indent ~= node.indent then
+      if not loosely and up.kids[1] and up.kids[1].indent ~= node.indent then
         oops(n, "This line is moved in by a different amount than the lines around it.") end
       up.kids[#up.kids + 1], stack[#stack + 1], root.lines[n] = node, node, node
     end
