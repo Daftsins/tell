@@ -113,7 +113,11 @@ final class Takes: Flipped, Pane {
         click(board.buttons[0]); space(); click(board.buttons[1])
         r.append(says("a click and the space key go on", "take 3, good takes: 1, 3, next take, good one (off), start again"))
         picture(delegate.shell.root, "3 in use", folder)
-        click(board.buttons[2])
+        save(program.replacingOccurrences(of: "\"good one\"", with: "\"keep it\""))
+        r.append(says("a save changes a label, and the takes stay", "take 3, good takes: 1, 3, next take, keep it (off), start again"))
+        delegate.shell.startOver()
+        r.append(says("starting over runs what was saved, from the first take", "take 1, good takes: nothing, next take, keep it, start again"))
+        save(program); click(board.buttons[0]); click(board.buttons[2])
         r.append(says("from the start again", "take 1, good takes: nothing, " + labels))
 
         let places = board.buttons.map { $0.frame }

@@ -21,11 +21,11 @@ An app that has no page here: read the `REFERENCE.md` in its folder. If there is
 
 | You want to know | Page |
 |---|---|
-| what exactly happens, and when | `pages/RULES.md`: look for the rule by its heading |
+| what exactly happens, and when | `pages/RULES.md`: read the seven main rules on top, then look the rule up in the part below that main rule. The exceptions are a list at the end |
 | what a program with `every sample` may have: an echo, a filter, a sound for a plugin | `pages/SOUND.md` |
 | what a word of the library does, with an example | `pages/EXAMPLES.md` |
 | how a whole program of an app looks | `pages/apps/NAME.tell`, for the apps that have one |
-| how to bring your own words, and how Tell runs inside something | `pages/KIT.md` |
+| how to bring your own words, and how Tell runs inside something | `pages/KIT.md`: "Build one" from top to bottom, then only the parts you need |
 
 Where a page and this file differ, the page is right.
 
@@ -67,11 +67,11 @@ This needs Tell's folder: the one with `run.lua`, `tell.lua` and `apps/` in it. 
 
     lua run.lua FILE 5 --app NAME
 
-It plays the program for 5 seconds without a window, and says what happens and what is wrong. A mistake has its line, and the command ends with 1.
+It plays the program for 5 seconds without a window, and says what happens and what is wrong. A mistake or a problem has its line behind a `!`, and the command ends with 1. A remark has a `?`: that line runs, and it isn't a mistake. Read it, and mend the line if it was a slip. If it was meant so, leave it.
 
 - No `lua`? Try `.luas/bin/lua5.4` or `luajit`.
 - `--answers "12|Bob"` answers questions. `--keys "right@0.5-2,space@1"` holds and presses keys, and `--clicks "400,300@1"` clicks, each at its seconds. An app takes only those it has a use for.
-- For any other event, like a button of `takes`, and to see all that an app tells, use `player.lua`: see "Inside something else" in `pages/KIT.md`. The events of an app are the `app.event`s in its `words.lua`.
+- For any other event, like a button of `takes`, and to see all that an app tells, use `player.lua`: see "A host in another language" in `pages/KIT.md`. The events of an app are the `app.event`s in its `words.lua`.
 - `./tell check FILE` is only for programs of `library` and `window`. It calls the words of other apps mistakes.
 
 If you can't run it, say so. Never say that you checked it when you didn't.
@@ -79,6 +79,8 @@ If you can't run it, say so. Never say that you checked it when you didn't.
 ## Bring Tell a word, or bring Tell into an app
 
 Follow `pages/KIT.md`. It needs Tell's folder too.
+
+For Tell inside a game, a tool or a plugin, "Build one" has it all in steps 5 and 6: `start` for the first program, and `replace` when somebody changed it, so the rest goes on. `reload` begins all of it anew. An app has to say `goes_on = true`, or `replace` does that too: read "An app that keeps something" before. Hear `problem` and `remark` apart. For a program that isn't written in Lua: "A host in another language".
 
 For a new word in an app that is there:
 

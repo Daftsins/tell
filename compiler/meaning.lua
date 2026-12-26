@@ -1,7 +1,7 @@
 -- What a name is at a place, and what is wanted there. Also what to say about a name nobody knows.
 -- Takes P, and a place: p and i (the pieces and which one), the scope whose line it is, and `here`, what the lines
--- around it bring (here.lua). Gives answers and changes nothing; `word_of` alone notes in P.asked that somebody uses a
--- word. `hidden`, `stranger` and `goes_under` throw.
+-- around it bring (here.lua). Gives answers and changes nothing; `word_of` and `asks` alone note in P.asked that
+-- somebody uses a word. `hidden`, `stranger` and `goes_under` throw.
 return function(need)
 local language, letters, messages = need("language"), need("letters"), need("compiler/messages")
 local elsewhere = need("compiler/elsewhere")
@@ -41,11 +41,24 @@ local function keeps_sort(P, v, scope, here)
   return setting ~= nil
     and (setting.whole and who == "program" or who == "opened" or who == "thing" and whose ~= P.main)
 end
--- a value every thing has: "number", "text", "yes or no", "time", "list", or the sort of a value of the app. And
--- whether it may be nothing
-local function kind_of(P, v)
+-- What a setting can be: a list of "number", "text", "yes or no", "time", "list" and the sorts of the app's values. And
+-- whether it may be nothing. An app may write its kinds in any order, so nobody asks for the first one. Without a list
+-- nobody knows, and it may be anything
+local function kinds_of(P, v)
   local setting = P.app.settings[v]
-  if setting then return setting.kind, setting.maybe end
+  if setting then return setting.kinds, setting.maybe end
+end
+local function has(list, x)
+  for _, y in ipairs(list or {}) do if y == x then return true end end
+  return false
+end
+local function may_be(P, v, kind)
+  local kinds = kinds_of(P, v)
+  return kinds == nil or has(kinds, kind)
+end
+local function only_kind(P, v)                                       -- its kind, if it has only one
+  local kinds = kinds_of(P, v)
+  return kinds and #kinds == 1 and kinds[1] or nil
 end
 local function is_value(P, v, scope, here) return here and here.vars[v] or scope.vars[v] or P.main.vars[v] end
 local function mine(P, v, scope, here)                               -- something the person made
@@ -63,7 +76,55 @@ end
 local function unknown(P, p, i, scope, here)
   return name_at(p, i) and not known(P, p[i].v, scope, here) and not introduces(p, i) and not is(p[i - 1], ".")
 end
-local function word_of(P, scope, w) P.asked[w] = true; return scope.words[w] or P.main.words[w] or P.app.words[w] end
+local function word_there(P, scope, w) return scope.words[w] or P.main.words[w] or P.app.words[w] end
+local function asks(P, w) P.checked[w], P.asked[w] = true, P.asked[w] or not P.off or nil end
+local function word_of(P, scope, w) asks(P, w); return word_there(P, scope, w) end
+
+-- ---------------------------------------------------------------- a name that a word takes
+-- `send reverb`, where `reverb` is a word too. First comes what the person made: a value, a thing, a taught word that
+-- gives something. Then the name. But a word that gives a kind which may stand there stays the word.
+-- Kinds that go by another name in what a word gives, as kit/check.lua takes them
+local ALSO = { text = { "number" }, file = { "text", "number" }, ["taught word"] = { "text" },
+  ["new thing"] = { "thing" }, list = { "nothing" } }
+local function gives(w) return w.finds and { "yes or no" } or w.result end      -- nothing: nobody knows
+local function may_stand(w, kinds)                                   -- what w gives, where one of these is taken
+  local given = gives(w)
+  if not given or has(given, "any") then return true end
+  for _, k in ipairs(kinds) do
+    if has(given, k) then return true end
+    for _, other in ipairs(ALSO[k] or {}) do if has(given, other) then return true end end
+  end
+  return false
+end
+-- The values that the i-th one of the word `by` may be
+local function places(by, i)
+  local all = by.takes or {}
+  if by.says and by.says.any_order then return all end
+  return { all[i] or all[#all] and all[#all].many and all[#all] or nil }
+end
+-- Is v a name that it takes there? For an app of kit 1 or 2 `choices` alone says that, as in Tell 1.1: then a name
+-- comes after all else that is called so
+local function takes_name(by, i, v)
+  if by.first_kind then return false end
+  for _, t in ipairs(places(by, i)) do
+    if has(t.choices, v) or t.signs and letters.character(v, 1) == v then return true end end
+  return false
+end
+-- Is v that name there, though a word is called so too?
+local function name_first(P, scope, by, i, v)
+  local w = word_there(P, scope, v)
+  if not w or not takes_name(by, i, v) then return false elseif not w.value then return true end
+  if w.taught then return false end
+  for _, t in ipairs(places(by, i)) do
+    if may_stand(w, t.kinds) or may_stand(w, t.of or {}) then return false end end
+  return true
+end
+-- Is the piece at i, called like the taught word w, only a name some word takes? So it is where a value stands and w
+-- gives none. n: the line it is on, p: the pieces, which may be those in a text
+local function only_a_name(P, w, n, p, i)
+  if not w or w.value or not P.choices[p[i].v] or name_at(n.p, 1, "teach") then return false end
+  return p ~= n.p or i ~= (name_at(p, 1, "tell") and p[2] and program.one_value(p, 2) + 1 or 1)
+end
 -- `tube.x` in one of its parts is its own tube, and `tubetop.x` in a tube its own part: things of one family find each
 -- other. Gives the node (to_lua.lua), or nothing. count: `wheel.count`, how many of its own there are
 local function family(P, v, scope, here, count)
@@ -85,9 +146,11 @@ local function thing_before(P, p, dot, scope, here)
   return k
 end
 
+-- Those that are only there for what they give. One that also does something is meant where it has something to do:
+-- `x = mkae cat`, see `makers_too`
 local function giving_words(words)
   local r = {}
-  for w, x in pairs(words) do if x.value then r[w] = true end end
+  for w, x in pairs(words) do if x.value and not x.gives_new then r[w] = true end end
   return r
 end
 -- everything that could be meant where a value is wanted
@@ -105,18 +168,24 @@ end
 -- A text could stand here, a thing, a time, a list, a yes or no (`test`), or some value. Also where that is decided:
 -- the word or sign to the left.
 -- the word of the app at j gets this as its how many-th value? Then it knows what that is
-local function by_word(w, p, j, i)
-  if not w.wants then return "value" end                             -- it takes nothing
+local function how_many(p, j, i)
   local n, depth = 1, 0
   for k = j + 1, i - 1 do
     if is(p[k], ")") then depth = depth - 1 end
     if depth == 0 and p[k].t ~= "op" and not is(p[k - 1], ".") or depth == 0 and is(p[k], ")") then n = n + 1 end
     if is(p[k], "(") then depth = depth + 1 end
   end
-  return w.wants[math.min(n, #w.wants)] or "value"
+  return n
 end
-local function wanted(P, p, i, scope)
+local function by_word(w, p, j, i)
+  if not w.wants then return "value" end                             -- it takes nothing
+  return w.wants[math.min(how_many(p, j, i), #w.wants)] or "value"
+end
+local taken_by
+-- seen: for each piece whether a word takes it as a name, so that nobody looks twice
+local function wanted(P, p, i, scope, seen)
   local depth, main, app = 0, P.main, P.app
+  seen = seen or {}
   for j = i - 1, 1, -1 do
     local t = p[j]
     if is(t, ")") then depth = depth + 1 elseif is(t, "(") then depth = math.max(0, depth - 1)
@@ -130,11 +199,22 @@ local function wanted(P, p, i, scope)
       if says then return says, j end
       if scope.words[v] or main.words[v] then return "text", j end
       if app.words[v] and not (scope.vars[v] or main.vars[v] or P.kinds[v])
-        and not (j == 2 and name_at(p, 1, "tell")) then
+        and not (j == 2 and name_at(p, 1, "tell")) and not taken_by(P, p, j, scope, seen) then
         return by_word(app.words[v], p, j, i), j end
     end
   end
   return "value", 0
+end
+-- Does the word of the app before it take the name at i, though a word is called so too?
+function taken_by(P, p, i, scope, seen)
+  if not P.choices[p[i].v] then return false end                     -- no app has such a name
+  seen = seen or {}
+  if seen[i] == nil then
+    local _, j = wanted(P, p, i, scope, seen)
+    local w = p[j] and p[j].t == "name" and P.app.words[p[j].v]
+    seen[i] = w and name_first(P, scope, w, how_many(p, j, i), p[i].v) or false
+  end
+  return seen[i]
 end
 local function is_test(p)                                            -- `if …`, `else if …`, `repeat while …`
   local w = word_at(p, 1)
@@ -204,12 +284,13 @@ local function hidden(P, p, i, line, scope, here)                    -- `when ke
   local v = name_at(p, i) and p[i].v
   if not v or not P.app.words[v] or scope.words[v] or P.main.words[v] or is(p[i - 1], ".") then return end
   local what = is_value(P, v, scope, here) and "value" or P.kinds[v] and "thing"
-  if not what then return end
+  if not what or taken_by(P, p, i, scope) then return end
   oops(line, ("Here `%s` is your own %s, so the word `%s` can't be used. Give your %s another name.")
     :format(v, what, v, what))
 end
 local function always(P, v)                                          -- what a value every thing has can be
-  local kind, start = kind_of(P, v), P.app.settings[v].start
+  local kind, start = only_kind(P, v), P.app.settings[v].start
+  if not kind then return P.app.settings[v].phrase end
   if kind == "yes or no" then return "`yes` or `no`" end
   if kind == "time" or kind == "list" then return "a " .. kind end
   local all = {}
@@ -227,6 +308,23 @@ local function of_outer(P, p, i, line, scope)                        -- it belon
     o = o.outer
   end
 end
+-- What else may stand there, if the word before it takes names beside things: that it also takes those
+local function names_too(P, p, g, i)
+  local w = p[g] and p[g].t == "name" and P.app.words[p[g].v]
+  for _, t in ipairs(w and not w.first_kind and places(w, how_many(p, g, i)) or {}) do if t.choices then
+    local all = "`" .. table.concat(t.choices, "`, `") .. "`"
+    return (" `%s` also takes %s.%s"):format(p[g].v, all:gsub(", (`[^`]*`)$", " or %1"),
+      w.example and " " .. w.example or "") end end
+  return ""
+end
+-- The words that give the thing they bring, if one of those stands behind the name at i
+local function makers_too(P, p, i)
+  local r = {}
+  if name_at(p, i + 1) and P.kinds[p[i + 1].v] then
+    for w, x in pairs(P.app.words) do if x.gives_new then r[w] = true end end
+  end
+  return r
+end
 -- a name nobody knows, where a value is wanted. choices: the names that the word it stands behind takes
 local function stranger(P, p, i, line, scope, here, in_text, choices)
   local v, app, after = p[i].v, P.app, p[i + 1]
@@ -241,26 +339,30 @@ local function stranger(P, p, i, line, scope, here, in_text, choices)
   of_outer(P, p, i, line, scope)
   local none = ("There is no `%s` here."):format(v)
   if app.hints[v] and not says then oops(line, none .. " " .. app.hints[v]) end
-  local slip, others = near(v, choices or {}, values_here(P, scope, here))
+  local slip, others = near(v, choices or {}, makers_too(P, p, i), values_here(P, scope, here))
   if slip then oops(line, none .. mean(slip, others), slip) end
   if after and (after.t == "text" and after.gap or is(after, "(") and not after.gap) then
     oops(line, ("There is no word `%s` here."):format(v)) end
   local gets = program.sign_at(p); gets = gets and p[gets - 1].v
-  local kind = gets and kind_of(P, gets)
-  if want == "text" and kind == "number" then
-    oops(line, ("%s `%s` is always a number, so give `%s` one first, like: `%s = 5`"):format(none, gets, v, v)) end
-  if want == "text" and kind and kind ~= "text" then
+  local own = want == "text" and gets and kinds_of(P, gets) and not may_be(P, gets, "text")
+  if own and may_be(P, gets, "number") then
+    oops(line, ("%s `%s` is always %s, so give `%s` one first, like: `%s = 5`"):format(none, gets,
+      only_kind(P, gets) and "a number" or app.settings[gets].phrase, v, v)) end
+  if own then
     oops(line, ("%s `%s` is always %s."):format(none, gets, always(P, gets))) end
   if want == "text" then
     right(line, none .. " If it's text, it needs quotes: ", in_quotes(P, p, i, line, scope, here)) end
-  if want == "thing" then oops(line, none .. " If it's a thing, give it lines of its own first.") end
+  if want == "thing" then
+    oops(line, none .. " If it's a thing, give it lines of its own first." .. names_too(P, p, g, i)) end
   local compared = after and after.t == "op" and (COMPARE[after.v] or ("+-*/^"):find(after.v, 1, true))
   local like = want == "time" and "2s" or want == "list" and "1, 2" or want == "test" and not compared and "no" or "5"
   oops(line, ("%s Give it a value first, like: `%s = %s`"):format(none, v, like))
 end
 
-return { AS_VALUE = AS_VALUE, owner = owner, keeps_sort = keeps_sort, kind_of = kind_of, mine = mine,
-  known = known, introduces = introduces, unknown = unknown, word_of = word_of, family = family,
+return { AS_VALUE = AS_VALUE, owner = owner, keeps_sort = keeps_sort, kinds_of = kinds_of, may_be = may_be,
+  only_kind = only_kind, gives = gives, takes_name = takes_name, name_first = name_first, only_a_name = only_a_name,
+  is_value = is_value, mine = mine,
+  known = known, introduces = introduces, unknown = unknown, word_of = word_of, asks = asks, family = family,
   thing_before = thing_before, giving_words = giving_words,
   values_here = values_here, wanted = wanted, is_test = is_test, text_end = text_end, in_quotes = in_quotes,
   with_value = with_value, to_teach = to_teach, taught_not_thing = taught_not_thing, hidden = hidden,

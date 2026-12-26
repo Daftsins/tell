@@ -2,13 +2,14 @@
 -- whether it says that well. What is wrong is thrown, and it is said to who writes the app, never to the person.
 -- Takes a description. Gives it back in one shape, with what was left out filled in. Changes nothing in the app's own.
 return function(need)
-local letters, language, roles = need("letters"), need("language"), need("compiler/sound/roles")
+local letters, language, roles = need("letters"), need("language"), need("roles")
 local set, lower, near, mean = letters.set, letters.lower, letters.near, letters.mean
 
 -- { a field, what stands in it, must it be there }. What may stand there: SORTS, below
 local FIELDS = {
+  -- goes_on: its things may go on when a program is replaced (replace.lua)
   app = { { "name", "a text", true }, { "kit", "a number", true }, { "uses", "names" }, { "without", "names" },
-    { "setup", "a function", true } },
+    { "goes_on", "true" }, { "setup", "a function", true } },
   word = { { "name", "a name", true }, { "help", "a text", true }, { "example", "examples" }, { "takes", "a list" },
     { "any_order", "true" }, { "gives", "a text" }, { "parts", "a table" }, { "finds", "true" },
     { "changes", "a change" }, { "takes_time", "true" }, { "sets", "names" }, { "opens", "a text" },
@@ -18,7 +19,8 @@ local FIELDS = {
   -- a value a word takes. The first two have no names: `{ "loud", "number", from = 0 }`
   take = { { 1, "a name", true }, { 2, "a text", true }, { "from", "a limit" }, { "above", "a limit" },
     { "to", "a limit" }, { "whole", "true" }, { "choices", "names" }, { "signs", "true" }, { "start", "anything" },
-    { "maybe", "true" }, { "many", "true" }, { "of", "a text" }, { "own", "true" } },
+    { "maybe", "true" }, { "many", "true" }, { "of", "a text" }, { "own", "true" },
+    { "check", "a function" } },                                      -- looks at a text: see `looked` in kit/check.lua
   hints = { { "more", "a text" } },
   -- a way people write the word, and what to write instead: see compiler/advice.lua
   advice = { { "typed", "a text", true }, { "says", "a text", true }, { "write", "a text" } },
@@ -27,7 +29,7 @@ local FIELDS = {
   setting = { { "name", "a name", true }, { "kind", "a text", true }, { "help", "a text", true },
     { "start", "anything", true }, { "from", "a limit" }, { "above", "a limit" }, { "to", "a limit" },
     { "whole", "true" }, { "follows", "names" }, { "moves_along", "true" }, { "two", "names" },
-    { "sound", "a text" } },
+    { "sound", "a text" }, { "hidden", "true" }, { "get", "a function" }, { "set", "a function" } },
   unit = { { "name", "a name", true }, { "shown", "a name" }, { "seconds", "a function", true } },
   hint = { { "names", "a text", true }, { "says", "a text", true }, { "given", "true" } },
   -- Between an app and whoever runs Tell. An event comes from there; one that `lasts` says how it is from now on, like
@@ -41,7 +43,8 @@ local FIELDS = {
     { "patience", "a table" }, { "step", "a number" } },
 }
 -- what Tell itself tells whoever runs it, so no app can (host.lua says what each means)
-local OWN = set "problem bug again begins"
+local OWN = set "problem remark bug again begins replaced changed"
+local SINCE_3 = set "remark replaced changed"                                -- one of kit 1 or 2 may have such a name
 -- each kind, as a message calls one of it and more of it. A sort that an app has (`color`) is a kind too
 local KINDS = {
   ["number"] = { "a number", "numbers" }, ["text"] = { "a text", "texts" }, ["shown"] = { "a value", "values" },
@@ -53,6 +56,8 @@ local KINDS = {
   ["nothing"] = { "nothing", "nothing" },
 }
 local ALONE = set "shown any live"                                   -- whatever comes fits, so each stands alone
+local TEXT_FITS = set "text name file shown any live"                -- where a text may stand; and a `taught word`
+TEXT_FITS["taught word"] = true
 local FIRST = { ["new thing"] = true, ["live"] = true, ["taught word"] = true }      -- only a word's first value
 local SETS = { ["number"] = true, ["text"] = true, ["yes or no"] = true, ["time"] = true, ["list"] = true }
 
@@ -90,6 +95,9 @@ local SAID = { ["names"] = "a list of names, like { \"one\", \"two\" }", ["examp
 local IN_LUA = { string = "a text", number = "a number", ["function"] = "a function", table = "a table" }
 
 local function wrong(who, text) error(who .. ": " .. text, 0) end
+-- An app that says an older kit works with an older Tell, and there it would break
+local function came_with(who, what, kit)
+  wrong(who, ("%s came with kit %d, so it needs `kit = %d`."):format(what, kit, kit)) end
 local function all_of(t)                                             -- their names, to choose from
   local r = {}
   for k in pairs(t) do if type(k) == "string" then r[#r + 1] = k end end
@@ -109,8 +117,11 @@ local function fields(who, sort, d)
   for k, v in pairs(d) do
     if not known[k] then none(who, "field", tostring(k), known) end
     local want = known[k][2]
+    if v == "" and (want == "a text" or want == "examples") then
+      wrong(who, ("`%s` has to be a text with something in it."):format(k)) end
     if not SORTS[want](v) then
-      wrong(who, ("`%s` has to be %s, and it is %s."):format(k, SAID[want] or want, IN_LUA[type(v)] or tostring(v)))
+      local is = type(v) == "table" and getmetatable(v) and "a table with a metatable" or IN_LUA[type(v)] or tostring(v)
+      wrong(who, ("`%s` has to be %s, and it is %s."):format(k, SAID[want] or want, is))
     end
   end
   for _, f in ipairs(FIELDS[sort]) do
@@ -129,7 +140,7 @@ local function good_name(who, name)
   if language[name] then wrong(who, "that is one of Tell's own words. Pick another name.") end
 end
 
--- What it is in a sound: one of the roles in compiler/sound/roles.lua. what: "word" or "setting"
+-- What it is in a sound: one of those in roles.lua. what: "word" or "setting"
 local ROLES = { word = {}, setting = {} }
 for what, list in pairs(roles) do for _, r in ipairs(list) do ROLES[what][r[1]] = r[2] end end
 local function role(who, what, d)
@@ -180,7 +191,8 @@ local function take(who, t, i, sorts)
   who = who .. (", value `%s`"):format(t[1])
   good_name(who, t[1])
   local r = { name = t[1], from = t.from, above = t.above, to = t.to, whole = t.whole, start = t.start,
-    many = t.many, own = t.own, choices = t.choices, signs = t.signs, maybe = t.maybe or t.start ~= nil }
+    many = t.many, own = t.own, check = t.check, choices = t.choices, signs = t.signs,
+    maybe = t.maybe or t.start ~= nil }
   r.kinds = kinds_of(who, t[2], sorts)
   if t.of then
     r.of = kinds_of(who, t.of, sorts)
@@ -192,7 +204,18 @@ local function take(who, t, i, sorts)
   if t.maybe and t.start ~= nil then
     wrong(who, "it has `maybe` and `start`. With a `start` it may be left out already.") end
   if t.own and not has(r.kinds, "thing") then wrong(who, "`own` is for a thing.") end
+  if t.check and not has(r.kinds, "text") then wrong(who, "`check` looks at a text, and its kind has no `text`.") end
+  if t.check and has(r.kinds, "name") and not t.choices then
+    wrong(who, "it has a `check` and may be a name, so `choices` has to say which names.") end
   return r
+end
+-- In any order nobody could say before the program runs which value a text is meant for
+local function only_text(who, all)
+  for _, a in ipairs(all) do for _, b in ipairs(a.check and all or {}) do for _, kind in ipairs(b.kinds) do
+    if a ~= b and TEXT_FITS[kind] then
+      wrong(who .. (", value `%s`"):format(a.name), ("it has a `check`, and `%s` may be a text too. "
+        .. "In any order nobody knows then which one is meant."):format(b.name)) end
+  end end end
 end
 local function takes(who, d, sorts)
   local r, seen, left_out = {}, {}, nil
@@ -208,6 +231,7 @@ local function takes(who, d, sorts)
     seen[one.name], r[i] = true, one
   end
   if d.any_order and #r < 2 then wrong(who, "`any_order` is for two values or more.") end
+  if d.any_order then only_text(who, r) end
   return r
 end
 
@@ -275,29 +299,43 @@ local function own_part(who, d, r)
   if d.gives ~= "number" or d.finds then
     wrong(who, "a C++ part gives a number, so write `gives = \"number\"`.") end
 end
-local function word(who, d, sorts)
+-- first_kind: the app is of kit 1 or 2, where only the first kind of its first value said what that one is
+local function word(who, d, sorts, first_kind)
   fields(who, "word", d)
   good_name(who, d.name)
   if d.hints then fields(who .. ", `hints`", "hints", d.hints) end
   advice(who, d)
   role(who, "word", d)
   if d.empty_until and not d.gives then wrong(who, "`empty_until` is about what it gives, and it gives nothing.") end
-  local r = { described = d, name = d.name, run = d.run, takes = takes(who, d, sorts), examples = examples(who, d) }
+  local r = { described = d, name = d.name, run = d.run, takes = takes(who, d, sorts), examples = examples(who, d),
+    first_kind = first_kind }
   if #r.takes > 0 and #r.examples == 0 then
     wrong(who, "`example` is missing. Every message about its values has it.") end
   r.gives, r.parts = result(who, d, sorts)
   own_part(who, d, r)
-  local first = r.takes[1] and r.takes[1].kinds[1]
-  if first == "taught word" and (d.gives or d.finds) then
+  local first = r.takes[1] and r.takes[1].kinds or {}
+  if first_kind then first = { first[1] } end
+  if has(first, "taught word") and (d.gives or d.finds) then
     wrong(who, "it gives what the taught word gives, so leave out `gives` and `finds`.") end
-  if first == "live" and d.opens then wrong(who, "a word with a `live` value can't open lines.") end
+  if has(first, "live") and d.opens then wrong(who, "a word with a `live` value can't open lines.") end
   return r
 end
 
 -- ---------------------------------------------------------------- the rest
+-- What Tell keeps on a thing for itself, see new_thing in runtime.lua
+local KEPT = set "Card Gone Kind Lines Never Outer Own Parts Rare Rules Since Stays Then"
+-- One that only its app knows. A name in a program is lower case, so with a capital it is never one of those
+local function hidden_name(who, name)
+  local begins, rest = name:match("^(%u)(.*)$")
+  if not begins then
+    wrong(who, "it is `hidden`, so its name begins with a capital: no program can have such a name.") end
+  if KEPT[name] then wrong(who, "Tell keeps something by that name itself. Pick another one.") end
+  good_name(who, lower(begins) .. rest)
+end
 local function setting(who, d, sorts)
   fields(who, "setting", d)
-  good_name(who, d.name)
+  if d.hidden then hidden_name(who, d.name) else good_name(who, d.name) end
+  if d.hidden and (d.sound or d.two) then wrong(who, "it is `hidden`, so `sound` and `two` say nothing.") end
   role(who, "setting", d)
   local kinds = kinds_of(who, d.kind, sorts)
   for _, k in ipairs(kinds) do if not (SETS[k] or sorts[k]) then
@@ -308,9 +346,15 @@ local function setting(who, d, sorts)
   if works_out and not d.follows then
     wrong(who, "its `start` is a function, so `follows` has to say which settings it depends on.") end
   if d.two and #d.two ~= 2 then wrong(who, "`two` has two names of settings.") end
-  if d.moves_along and kinds[1] ~= "number" then wrong(who, "`moves_along` is for a number.") end
+  if d.moves_along and not has(kinds, "number") then wrong(who, "`moves_along` is for a number.") end
   if d.whole and (d.follows or d.moves_along) then
     wrong(who, "there is one for the whole program, so it can't follow or move along with a thing.") end
+  if (d.get == nil) ~= (d.set == nil) then
+    wrong(who, ("it has `%s`, so `%s` is missing. A value that is in the host is read there and written there.")
+      :format(d.get and "get" or "set", d.get and "set" or "get")) end
+  if d.get and d.moves_along then
+    wrong(who, "with `get` it is the host that has the place, so the host moves the parts along, and `moves_along` "
+      .. "can't. What a part belongs to says `app.outer`.") end
   local r = { described = d, name = d.name, kinds = kinds, from = d.from, above = d.above, to = d.to }
   limits(who, r)
   return r
@@ -337,12 +381,15 @@ local function unit(who, d)
     if name == "s" or name == "ms" then wrong(who, ("`%s` is Tell's own unit."):format(name)) end
   end
 end
--- an event or a `tells`, in the shape in which check.lua takes a word
-local function message(who, what, d, sorts)
+-- An event or a `tells`, in the shape in which check.lua takes a word. before_3: the app is of kit 1 or 2
+local function message(who, what, d, sorts, before_3)
   fields(who, what, d)
   good_name(who, d.name)
-  if what == "tells" and OWN[d.name] then wrong(who, "Tell tells that itself. Pick another name.") end
+  if what == "tells" and OWN[d.name] and not (before_3 and SINCE_3[d.name]) then
+    wrong(who, "Tell tells that itself. Pick another name.") end
   local list = takes(who, d, sorts)
+  for _, t in ipairs(list) do if t.check then
+    wrong(who .. (", value `%s`"):format(t.name), "only a value of a word can have a `check`.") end end
   for _, t in ipairs(list) do for _, kind in ipairs(t.kinds) do
     if FIRST[kind] then wrong(who, ("only a word can take a `%s`."):format(kind)) end end end
   return { described = d, name = d.name, takes = list, examples = {} }
@@ -353,7 +400,7 @@ local function hint(who, d)
   for name in d.names:gmatch("%S+") do good_name(who .. (", name `%s`"):format(name), name) end
 end
 
-return { FIELDS = FIELDS, KINDS = KINDS, ROLES = ROLES, OWN = OWN, wrong = wrong, none = none, fields = fields,
-  has = has, word = word, setting = setting, value = value, sort = sort, unit = unit, hint = hint, message = message,
-  offers = offers }
+return { FIELDS = FIELDS, KINDS = KINDS, ROLES = ROLES, OWN = OWN, wrong = wrong, came_with = came_with, none = none,
+  fields = fields, has = has, word = word, setting = setting, value = value, sort = sort, unit = unit, hint = hint,
+  message = message, offers = offers }
 end

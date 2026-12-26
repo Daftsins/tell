@@ -34,15 +34,21 @@ end
 
 index[#index + 1] = "}, programs = {"
 local n, seen, wrong = 0, {}, {}
+local apps = {}                                                      -- each only once: the compiler reads it and changes nothing
+local function known(app)
+  if not apps[app] then local T = H.runtime(app); apps[app] = { T = T, marks = H.module("ready").marks(T) } end
+  return apps[app]
+end
 local function build(app, name, source)
   if seen[app .. "\0" .. source] then return end
   seen[app .. "\0" .. source] = true
-  local lua, line, text = H.compiler.compile(source, H.vocabulary(app))
+  local lua, line, text = H.compiler.compile(source, known(app).T.vocabulary)
   local how
   if lua then
     n = n + 1
-    local words = {} for w in pairs(line.words) do words[#words + 1] = ("[%q] = true"):format(w) end
-    how = ("built = %q, lua = %q, outside = %s, words = { %s }"):format("built/" .. n, lua, tostring(line.outside), table.concat(words, ", ")); write("built/" .. n .. ".lua", lua)
+    local program = { lua = lua, parts = H.module("sources").one(source), words = line.words, outside = line.outside, sound = line.sound }
+    local ready = H.module("ready").text(known(app).T, program, known(app).marks)
+    how = ("built = %q, lua = %q, ready = %d"):format("built/" .. n, lua, H.sum(ready)); write("built/" .. n .. ".lua", ready)
     if line.sound then                                               -- the Lua that plays it, and the C++, to compare
       how = how .. (", sound = %q, sound_lua = %q, cpp = %q"):format("built/sound" .. n, line.sound.lua, H.compiler.cpp(line.sound, "Echo"))
       write("built/sound" .. n .. ".lua", line.sound.lua)
@@ -51,10 +57,15 @@ local function build(app, name, source)
   index[#index + 1] = ("{ app = %q, name = %q, source = %q, %s },"):format(app, name, source, how)
   if not lua and name:find("%.tell$") and not H.known[H.name(name)] then wrong[#wrong + 1] = ("FAIL %s  line %d: %s"):format(name, line, text) end
 end
+local with_files = {}                                                -- those that `use` others: only made ready, for the text alone is no whole program
 for _, s in ipairs(H.suites()) do
+  for _, p in ipairs(s.suite.ready or {}) do
+    local name = "built/files" .. #with_files + 1
+    with_files[#with_files + 1] = ("{ app = %q, source = %q, built = %q },"):format(p[1], p[2], name); write(name .. ".lua", H.made_ready(p[1], p[2], p[3]))
+  end
   for app, list in pairs(s.suite.small or {}) do for name, source in pairs(list) do build(app, s.path .. ": " .. name, source) end end
 end
 for _, path in ipairs(files) do if path:find("%.tell$") then build(H.app_of(path), path, H.source(path)) end end
-index[#index + 1] = "} }\n"
+index[#index + 1] = "}, with_files = {" .. table.concat(with_files, "\n") .. "} }\n"
 write("index.lua", table.concat(index, "\n"))
 if #wrong > 0 then print(table.concat(wrong, "\n")); os.exit(1) end    -- a program nobody expects to be wrong, played by a test or not

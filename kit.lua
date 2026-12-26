@@ -9,9 +9,10 @@
 -- What it brought can be written down (vocabulary.lua): kit/page.lua in plain words, kit/list.lua as facts, and
 -- kit/changes.lua says which of them programs count on.
 return function(need)
-local letters, describe = need("letters"), need("kit/describe")
+local letters, limits, describe = need("letters"), need("limits"), need("kit/describe")
 local check, surface, outside = need("kit/check"), need("kit/surface"), need("kit/outside")
 local wrong, none, has, KIT = describe.wrong, describe.none, describe.has, need("version").kit
+local came_with = describe.came_with
 local unpack = table.unpack or unpack
 
 -- ---------------------------------------------------------------- the vocabulary
@@ -21,17 +22,25 @@ local unpack = table.unpack or unpack
 --   words: example ("For example: ..."), more (`hints.more`), parts (part -> its kinds), goes_under (what is told when
 --       an `under` word stands elsewhere), run (with its checks before it)
 --     takes, result: its values and what it gives, looked through (describe.lua): kinds as lists, not as a text;
---       phrase: what may stand there, in plain words
+--       phrase: what may stand there, in plain words. looked: of a value with a `check`, see `before` in check.lua
 --     least, most: how many values. wants: what each one is, for a name nobody knows: "text", "thing", "list" ...
---     names, signs: the first value is one of these names, or any one sign. choices: names it takes further on
---     lists: which values can only be a list. value: it gives something
---     sound: its role in a sound (compiler/sound/roles.lua), also of a setting. Without one it isn't possible there
+--     first_kind: it takes names, and its app is of kit 1 or 2: so a name gives way to all else that is called so
+--     names, signs: the first value can only be one of these names, or any one sign. choices: names it takes beside
+--       other kinds, or further on. Which value takes which stands in `takes`
+--     lists: which values can only be a list. value: it gives something. gives_new: that is the thing it brings, so the
+--       word may stand alone too, and lines may stand under it either way
+--     sound: its role in a sound (roles.lua), also of a setting. Without one it isn't possible there
 --     made_of: the header and the struct of the C++ part that works it out there, for the role `own part`
 --     makes, live, by_name, own: its first value is a new thing, stays up to date, is a taught word, is one's own part
---   values: name, sort. settings: name, kinds, kind (the first of them), start, maybe, follows, work_out, whole,
---     moves_along, two, sound, phrase, fits (gives the value back, or tells)
+--   values: name, sort. sorts: sort -> the names of its values, in the order in which they were brought
+--   settings: name, kinds, start, maybe, follows, work_out, whole,
+--     moves_along, two, sound, phrase, fits (gives the value back, or tells). One that is `hidden` isn't here, only in
+--     `T.settings`: so the compiler, the pages and the marks never see it
+--     get, set: it is in the host. read: gives its value where a thing has none of it, which is so if it is in the host
+--     or worked out. outside: the host may change it at any time, or one that it is worked out from
 --   units: name, shown, seconds; also in order, from 1 on
 --   events, tells, offers: see kit/outside.lua. Not for the compiler
+--   puts: app -> yes, if it puts things into a program (`who_puts`). Missing if none does
 --   hints, given_hints: name -> what is told. apps: in order, used ones first, and each by its name: its description
 
 -- what a name nobody knows was meant to be, by what may stand there: the first of these
@@ -49,12 +58,15 @@ local function wants(w)
   return r
 end
 local function set_of(list) return list and letters.set(table.concat(list, " ")) or nil end
+local function only_names(t) return #t.kinds == 1 and t.kinds[1] == "name" end
 local function other_choices(w)                                      -- `down` in `rounded 2.7 down`
   local r
-  for i, t in ipairs(w.takes) do if t.choices and (i > 1 or w.described.any_order) then
-    r = r or {}
-    for _, c in ipairs(t.choices) do r[c] = true end
-  end end
+  for i, t in ipairs(w.takes) do
+    if t.choices and (i > 1 or w.described.any_order or not w.first_kind and not only_names(t)) then
+      r = r or {}
+      for _, c in ipairs(t.choices) do r[c] = true end
+    end
+  end
   return r
 end
 local LISTS = { ["list"] = true, ["named"] = true }
@@ -74,10 +86,17 @@ local function takes_into(w, r)
   for _, t in ipairs(takes) do if not t.maybe then least = least + 1 end end
   r.least, r.most = least, not (a and takes[#takes].many) and #takes or nil
   if not a then return end
-  local first = a.kinds[1]
   r.wants, r.lists, r.choices = wants(w), lists(w), other_choices(w)
-  if first == "name" and not w.described.any_order then r.names, r.signs = set_of(a.choices) or true, a.signs end
-  r.makes, r.live, r.by_name = first == "new thing" or nil, first == "live" or nil, first == "taught word" or nil
+  -- A bare word is always one of its own names only where nothing but a name can stand. One more stays as it was in kit
+  -- 2: a first value that says `name` before its other kinds and has no `choices`. Any word may be meant there. An app
+  -- of kit 1 or 2 counts on more of that: what stands first in its first value is what it is
+  local named = only_names(a) or a.kinds[1] == "name" and (w.first_kind or not a.choices)
+  if named and not w.described.any_order then r.names, r.signs = set_of(a.choices) or true, a.signs end
+  local function may_be(kind)
+    if w.first_kind then return a.kinds[1] == kind or nil end
+    return has(a.kinds, kind) or nil
+  end
+  r.makes, r.live, r.by_name = may_be("new thing"), may_be("live"), may_be("taught word")
   r.own = a.own
 end
 local function word_entry(w, app, example)
@@ -86,8 +105,11 @@ local function word_entry(w, app, example)
     advice = d.advice, empty_until = d.empty_until, gives = d.gives, finds = d.finds, changes = d.changes,
     takes_time = d.takes_time, sets = d.sets, opens = d.opens, under = d.under, sound = d.sound, made_of = d.made_of }
   r.takes, r.result = w.takes, w.gives
+  for _, t in ipairs(w.takes) do if t.choices then r.first_kind = w.first_kind or nil end end
   takes_into(w, r)
   r.value = w.gives ~= nil or w.parts ~= nil or d.finds or r.by_name
+  -- in kit 1 and 2 one that gives something is only a value
+  r.gives_new = r.makes and not w.first_kind and d.gives == "thing" or nil
   return r
 end
 
@@ -114,17 +136,21 @@ end
 
 -- ---------------------------------------------------------------- what happens, and who wants to know
 local SLOTS = { ["start"] = "on_start", ["new"] = "on_new", ["before step"] = "before_step",
-  ["after step"] = "after_step", ["stop"] = "on_stop" }
+  ["after step"] = "after_step", ["stop"] = "on_stop", ["anew"] = "on_anew", ["gone"] = "on_gone",
+  ["replaced"] = "on_replaced" }
 -- Does what an app has for something from outside its words, and gives back one value. A mistake in it is that app's:
 -- all else goes on. what: "`stop`", for who wrote the app
 local function guard(T, app, what, fn, ...)
-  local trace, count, given = nil, select("#", ...), { ... }
-  local ok, r = xpcall(function() return fn(unpack(given, 1, count)) end,
-    function(e) trace = debug.traceback(); return e end)
+  local found, count, given = nil, select("#", ...), { ... }
+  local ok, r = T.unseen(xpcall, function() return fn(unpack(given, 1, count)) end,
+    function(e) found = T.trace(); return e end)
   if ok then return r end
-  T.problem(T.mistake("told", T.broken(app, ("%s, %s: %s\n%s"):format(app, what, tostring(r), trace))), trace)
+  limits.through(ok, r)
+  local trace = found and found.trace or ""
+  T.problem(T.mistake("told", T.broken(app, ("%s, %s: %s\n%s"):format(app, what, tostring(r), trace))), found)
 end
-local function hooks(T)                                              -- gives on(app, when, fn)
+local SLOTS_OF_3 = letters.set "anew gone replaced"
+local function hooks(T, kits)                                        -- gives on(app, when, fn)
   local all = {}
   for when, slot in pairs(SLOTS) do
     local list = {}
@@ -133,16 +159,38 @@ local function hooks(T)                                              -- gives on
   end
   return function(app, when, fn)
     if not all[when] then none(app, "moment", tostring(when), all) end
+    if SLOTS_OF_3[when] and kits[app] < 3 then came_with(app, ("`app.on(\"%s\")`"):format(when), 3) end
     if type(fn) ~= "function" then wrong(app, ("`app.on(\"%s\")` needs a function."):format(when)) end
     table.insert(all[when], { app = app, call = fn })
   end
 end
 
+-- Which things does an app put into a program? Gives puts(app, fn, late). The compiler goes by `puts` in the
+-- vocabulary, app -> yes: then nobody can be sure how many of a thing there are, and with which values it begins. The
+-- runtime asks `T.puts` about each thing at the left edge, for each program
+local function who_puts(T, kits)
+  local all = {}
+  return function(app, fn, late)
+    if type(fn) ~= "function" then wrong(app, "`app.puts` needs a function that says yes or no for a name.") end
+    if kits[app] < 3 then came_with(app, "`app.puts`", 3) end
+    if late then wrong(app, "`app.puts` belongs in `setup`: a program is read by what it says.") end
+    all[#all + 1] = { app = app, says = fn }
+    T.vocabulary.puts = T.vocabulary.puts or {}
+    T.vocabulary.puts[app] = true
+    function T.puts(name)
+      local yes = false
+      for _, a in ipairs(all) do yes = guard(T, a.app, "`puts`", a.says, name) and true or yes end
+      return yes
+    end
+  end
+end
+
 -- ---------------------------------------------------------------- what an app brings, one by one
 -- `K` is one Tell with its apps: T, the runtime; vocabulary, its own; fetch, gives a file; checks (check.lua); app_for
--- (surface.lua); guard, for this T; on, see `hooks`; claim and owners, see `claims`; sorts: sort -> its first value;
--- loaded; uses: app -> the apps it uses; left: word -> who left it out; with: app -> the words a program gets
--- with it; wanted: word -> an app that was asked for and has it.
+-- (surface.lua); guard, for this T; on, see `hooks`; puts, see `who_puts`; claim and owners, see `claims`; sorts:
+-- sort -> its first value; loaded; kits: app -> its kit; uses: app -> the apps it uses; left: word -> who left it out;
+-- with: app -> the words
+-- a program gets with it; wanted: word -> an app that was asked for and has it.
 local function who_is(app, what, name) return ("%s, %s `%s`"):format(app, what, tostring(name)) end
 
 local ADD = {}
@@ -153,6 +201,11 @@ function ADD.value(K, app, d)
   for k, x in pairs(d.holds or {}) do v[k] = x end
   if d.sort then K.sorts[d.sort] = K.sorts[d.sort] or v end
   K.T.names[d.name] = v
+  if d.sort then
+    local all = K.vocabulary.sorts
+    all[d.sort] = all[d.sort] or {}
+    table.insert(all[d.sort], d.name)
+  end
   K.vocabulary.values[d.name] = { name = d.name, app = app, says = d, sort = d.sort }
   return v
 end
@@ -168,7 +221,7 @@ function ADD.unit(K, app, d)
   if shown ~= d.name then K.claim(app, "unit", shown) end
   local u = { name = d.name, shown = shown, app = app, says = d }
   function u.seconds()                                               -- asked each time it is used
-    local ok, n = pcall(d.seconds)
+    local ok, n = limits.through(pcall(d.seconds))
     if ok and type(n) == "number" and n > 0 then return n end
     T.fail(T.broken(d.name, ("%s: `seconds` has to give a number above 0, and it %s."):format(who,
       ok and "gave " .. T.what(n) or "says: " .. tostring(n))))
@@ -203,6 +256,8 @@ local LATER = { event = outside.event, tells = outside.tells, offers = outside.o
 function LATER.setting(K, app, d)
   local who, name = who_is(app, "setting", d.name), d.name
   local s = describe.setting(who, d, K.sorts)
+  for _, new in ipairs { "hidden", "get", "set" } do
+    if d[new] and K.kits[app] < 3 then came_with(who, "`" .. new .. "`", 3) end end
   K.claim(app, "setting", name)
   local maybe, start = d.start == K.T.nothing or nil, d.start
   if d.follows then start = nil end                                  -- it comes at the end, in `first_values`
@@ -211,17 +266,21 @@ function LATER.setting(K, app, d)
     if bad then wrong(who, bad) end
     start = fitted
   end
-  K.vocabulary.settings[name] = { name = name, app = app, says = d, kinds = s.kinds, kind = s.kinds[1],
+  local entry = { name = name, app = app, says = d, kinds = s.kinds,
     fits = K.checks.setting(s), start = start, maybe = maybe, follows = d.follows, work_out = d.follows and d.start,
     whole = d.whole, moves_along = d.moves_along, two = d.two, sound = d.sound,
-    phrase = said_kinds(K, s, s.kinds) }
+    phrase = said_kinds(K, s, s.kinds), get = d.get, set = d.set }
+  entry.read = d.get and function(t) return K.T.host_value(t, name, entry) end or entry.work_out
+  K.T.settings[name] = entry
+  if not d.hidden then K.vocabulary.settings[name] = entry end
   return s
 end
 function LATER.word(K, app, d)
   local who = who_is(app, "word", d.name)
-  local w = describe.word(who, d, K.sorts)
+  local w = describe.word(who, d, K.sorts, K.kits[app] < 3)
   w.app = app
   for _, t in ipairs(w.takes) do
+    if t.check and K.kits[app] < 3 then came_with(("%s, value `%s`"):format(who, t.name), "`check`", 3) end
     t.phrase = said_kinds(K, t, t.kinds)
     if t.start ~= nil then
       local bad, fitted = K.checks.wrong_start(t, t.start)
@@ -248,7 +307,7 @@ local function under(K, who, d)                                      -- and wher
     :format(d.name, table.concat(open, " or "))
 end
 local function names_there(K, app, said)
-  local settings, words = K.vocabulary.settings, K.vocabulary.words
+  local settings, words = K.T.settings, K.vocabulary.words
   local function there(who, field, names)
     for _, name in ipairs(names or {}) do
       if not settings[name] then none(("%s, `%s`"):format(who, field), "setting", name, settings) end end
@@ -264,7 +323,7 @@ local function names_there(K, app, said)
 end
 -- A setting that is worked out begins with what that gives for a thing nobody gave anything yet.
 local function first_values(K, app, said, shapes)
-  local settings = K.vocabulary.settings
+  local settings = K.T.settings
   local fresh = setmetatable({}, { __index = function(t, k)
     local s = settings[k]
     if s and s.work_out then return s.work_out(t) end
@@ -279,10 +338,21 @@ local function first_values(K, app, said, shapes)
     settings[d.name].start = fitted
   end end
 end
+local function from_outside(K, said)                                 -- one may follow another that comes further down
+  local settings, more = K.T.settings, nil
+  repeat
+    more = false
+    for _, d in ipairs(said.setting) do
+      local s, yes = settings[d.name], d.get ~= nil
+      for _, name in ipairs(d.follows or {}) do yes = yes or settings[name].outside end
+      if yes and not s.outside then s.outside, more = true, true end
+    end
+  until not more
+end
 
 -- ---------------------------------------------------------------- loading
 local function setup(K, folder, d)
-  local app, said, add = d.name, {}, {}
+  local app, said, add, ready = d.name, {}, {}, false
   for what in pairs(LATER) do said[what] = {} end
   local function taken(what, fn)
     add[what] = function(x)
@@ -303,20 +373,23 @@ local function setup(K, folder, d)
   end
   function add.call(name, me, ...)                                   -- a word, also of an app that it uses
     local w = K.vocabulary.words[name] or none(app, "word", tostring(name), K.vocabulary.words)
-    return w.run(me, ...)
+    return K.T.unseen(w.run, me, ...)
   end
+  function add.puts(fn) K.puts(app, fn, ready) end
   local files = {}
   local function file(path)                                          -- each file once
     if files[path] == nil then files[path] = K.fetch(folder .. "/" .. path) end
     return files[path]
   end
-  d.setup(K.app_for(app, add, file))
+  d.setup(K.app_for(app, add, file, d.kit))
+  ready = true
   local shapes = {}
   for i, x in ipairs(said.setting) do shapes[i] = LATER.setting(K, app, x) end
   for _, what in ipairs { "word", "event", "tells", "offers" } do
     for _, x in ipairs(said[what]) do LATER[what](K, app, x) end end
   names_there(K, app, said)
   first_values(K, app, said, shapes)
+  from_outside(K, said)
 end
 local function leave_out(K, app, names)                              -- `without`: words of the apps it uses
   local words = K.vocabulary.words
@@ -348,11 +421,13 @@ local function load_app(K, name)
   if K.loaded[name] == false then wrong(name, "it uses an app that uses it again.") end
   K.loaded[name] = false
   local d = K.fetch(name .. "/words")
+  -- first of all: a newer kit may have fields that nobody knows here
+  if type(d) == "table" and type(d.kit) == "number" and d.kit > KIT then
+    wrong(name, ("it needs kit %d, and this Tell has kit %d. A newer Tell can run it."):format(d.kit, KIT)) end
   describe.fields(name, "app", d)
-  if d.kit > KIT then
-    wrong(d.name, ("it needs kit %d, and this Tell has kit %d. A newer Tell can run it."):format(d.kit, KIT)) end
+  if d.goes_on and d.kit < 3 then came_with(d.name, "`goes_on`", 3) end
   for _, other in ipairs(d.uses or {}) do load_app(K, other) end
-  K.uses[d.name] = d.uses or {}
+  K.uses[d.name], K.kits[d.name] = d.uses or {}, d.kit
   leave_out(K, d.name, d.without or {})
   setup(K, name, d)
   K.loaded[name], K.with[name] = true, words_with(K, d)
@@ -364,9 +439,11 @@ end
 -- fills T.vocabulary.
 local function open(T, fetch)
   local claim, owners = claims()
-  local K = { T = T, vocabulary = T.vocabulary, fetch = fetch, checks = check(T), app_for = surface(T), on = hooks(T),
-    claim = claim, owners = owners, sorts = {}, loaded = {}, left = {}, with = {}, uses = {},
-    wanted = {} }
+  local kits = {}
+  local K = { T = T, vocabulary = T.vocabulary, fetch = fetch, checks = check(T), app_for = surface(T),
+    on = hooks(T, kits), claim = claim, owners = owners, sorts = {}, loaded = {}, left = {}, with = {}, uses = {},
+    kits = kits, wanted = {} }
+  K.puts = who_puts(T, K.kits)
   function K.guard(...) return guard(T, ...) end
   function K.bring(name) load_app(K, name); asked_for(K, name) end
   return K.bring

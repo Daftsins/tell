@@ -68,12 +68,18 @@ if step == "record" then
     end
   end
   local words = data(plain("language.lua"))
+  -- One without the doubts, on purpose (tests/taken.lua), says less than this Tell: `scoer` is told. So the real one is asked about its programs
+  local BARE = { words = {}, values = {}, settings = {}, units = {}, hints = {}, given_hints = {} }
+  local function no_doubts(compile) return (pcall(compile, "score = 1\nscoer = 1\nn = score", BARE)) and compile("score = 1\nscoer = 1\nn = score", BARE) ~= nil end
   function dofile(path)                                              -- every compiler anybody loads
     local file = plain(path)
     if not path:find("compiler%.lua$") then return file end
     return function(need)
       if data(need("language")) ~= words then return file(need) end  -- another language on purpose (tests/word.lua): nothing to compare
-      local r = {}; for k, v in pairs(file(need)) do r[k] = v end; r.compile = record(r.compile); return r
+      local r = {}; for k, v in pairs(file(need)) do r[k] = v end; 
+      local own = r.compile
+      r.compile = no_doubts(own) and function(...) H.compiler.compile(...); return own(...) end or record(own)
+      return r
     end
   end
   arg = { [0] = "same.lua" }

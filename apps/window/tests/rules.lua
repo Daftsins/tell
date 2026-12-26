@@ -18,17 +18,18 @@ for _, path in ipairs { "RULES.md", "apps/library/EXAMPLES.md" } do
     for _, a in ipairs(e.answers) do says = says .. "answer " .. a .. "\nstep 60\n" end
     write("in", says .. "step 600\n")
     local p = assert(io.popen(("'%s' player.lua . '%s/example.tell' window < '%s/in' 2>&1"):format(arg[-1], here, here)))
-    local printed, told, other = {}, {}, nil
+    local printed, told, remarks, other = {}, {}, {}, nil
     for l in p:lines() do
       local kind, rest = l:match("^(%a+) ?(.*)$")
       rest = (rest or ""):gsub("\\.", PLAIN)
       if kind == "print" then printed[#printed + 1] = rest
       elseif kind == "mistake" or kind == "problem" then told[#told + 1] = rest
-      elseif not (kind == "back" or kind == "end" or kind == "ask" or kind == "answered" or kind == "thing" or kind == "uses") then other = l end
+      elseif kind == "remark" then remarks[#remarks + 1] = rest
+      elseif not (kind == "back" or kind == "end" or kind == "ask" or kind == "answered" or kind == "thing" or kind == "uses" or kind == "marks") then other = l end
     end
-    local want = {} for i, t in ipairs(e.tells) do want[i] = t.line .. " " .. t.text end
+    local function want(list) local r = {} for i, t in ipairs(list) do r[i] = t.line .. " " .. t.text end return table.concat(r, "\n") end
     local ended = p:close()
-    if other or not ended or table.concat(printed, "\n") ~= (e.prints or "") or table.concat(told, "\n") ~= table.concat(want, "\n") then
+    if other or not ended or table.concat(printed, "\n") ~= (e.prints or "") or table.concat(told, "\n") ~= want(e.tells) or table.concat(remarks, "\n") ~= want(e.remarks) then
       bad = bad + 1
       print((path .. ": %s %d (line %d) prints `%s`, tells `%s`%s"):format(e.rule, e.number, e.at, table.concat(printed, " / "), table.concat(told, " / "), other and ", and says " .. other or ""))
     end

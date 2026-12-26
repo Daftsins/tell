@@ -3,6 +3,8 @@
 local PROGRAM = "apps/catch/program.tell"
 local FALLS = "stone\n  y = -300\n  while yes\n    fall 4\nwait 10s"
 local P = {
+  -- the second stone falls twice as fast, from where the first one is by then
+  drops = "stone\n  y = 0\n  while yes\n    fall 4", drops_then = "gravity = 2\nstone\n  y = 0\n  while yes\n    fall 4\n    n = 1",
   falls = FALLS, twice = "gravity = 2\n" .. FALLS, never = "gravity = 0\n" .. FALLS,
   -- `screen` is the games' word, so this also says that `fall` knows how high their screen is
   edge = "stone\n  y = screen.height + 40\n  wait 1s\n  fall 1\n  wait 1s\n  fall 1\nwait 10s",
@@ -14,7 +16,7 @@ local P = {
 local NAMED = "the right name is in it"
 local PLANTED = {
   { "catch: gravity as a text", P.text, 'line 1: `gravity` is always a number, and this is the text "a".', why = "Tell can't know which number" },
-  { "catch: a slip in gravity", P.slip, "line 1: `gravty` gets a value, but nothing ever uses it. Did you mean `gravity`?", why = NAMED },
+  { "catch: a slip in gravity", P.slip, "remark line 1: `gravty` gets a value, but nothing ever uses it. Did you mean `gravity`?", why = NAMED },
   { "catch: a slip in fall", P.word, "line 2: There is no word `flal`. Did you mean `fall`?", why = NAMED },
   { "catch: a slip that is as near to two words", P.near, "line 2: There is no word `fal`. Did you mean `fail` or `fall`?", why = "both names are in it" },
   { "catch: fall without a number", P.bare, "line 2: `fall` needs a value after it. For example: fall 4", fix = { "fall 4" } },
@@ -57,6 +59,12 @@ return {
       local _, T, go = open(P.edge, 60)
       go(1.5); is("just below the screen it is still there", #T.kinds.stone.all, 1)
       go(1); is("the next time it is taken away", #T.kinds.stone.all, 0)
+    end)
+    H.try("catch: a program in the place of another", function()
+      local _, _, T = H.replaced("catch", { P.drops, P.drops_then }, 0.5, 0.5)
+      local all, y = T.kinds.stone.all, nil
+      y = all[1] and all[1].y or 0                                   -- 4 a step for 30 steps, then 8 for 30
+      H.check("catch: what falls does it once, and goes on from there", #all == 1 and math.abs(y - 360) <= 12, #all .. " " .. y)
     end)
     H.try("catch: seen", function()
       local _, T, go = open(P.seen, 60)

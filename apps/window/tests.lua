@@ -2,7 +2,7 @@
 -- tests/player.sh, because it needs a process of its own.
 local TOOLS = {                                                      -- { name, program, seconds, options, what comes out }
   { "a sum", 'a = ask "First?"\nb = ask "Second?"\nprint a + b', 2, { answers = "12|30" }, "  0.00  asks: First?\n  0.02  screen: \n  0.53  asks: Second?\n  1.05  42" },
-  { "a quiz with quotes around the number", 'answer = ask "2 + 3?"\nif answer is "5"\n  print "right"', 1, { answers = "5" }, "  0.00  asks: 2 + 3?\n  0.02  screen: \n! line 2: This is the number 5, and \"5\" in quotes is a text. Leave out the quotes." },
+  { "a quiz with quotes around the number", 'answer = ask "2 + 3?"\nif answer is "5"\n  print "right"', 1, { answers = "5" }, "  0.00  asks: 2 + 3?\n  0.02  screen: \n? line 2: This is the number 5, and \"5\" in quotes is a text. Leave out the quotes." },
   { "a note in Hz", 'midi = ask "Note?"\nprint (rounded (440 * 2 ^ ((midi - 69) / 12)) 2) (rounded (midi / 12) down)\nprint (rounded 2.1 up) (rounded -0.3 up) (rounded -2.7 down) (rounded 2.71828 3) (root 9)', 1, { answers = "60" }, "  0.00  asks: Note?\n  0.02  screen: \n  0.53  261.63 5\n  0.53  3 0 -3 2.718 3" },
   { "a quiz", 'answer = ask "2 + 2?"\nif answer is 4\n  print "right"\nelse\n  print "wrong"', 1, { answers = "4" }, "  0.00  asks: 2 + 2?\n  0.02  screen: \n  0.53  right" },
   { "things wait for the values they use", 'speed = ask "How fast?"\ngoal = 3\nball\n  x = 100 + speed\n  print x\nwhen speed > goal\n  print "fast"', 1, { answers = "5" }, "  0.00  asks: How fast?\n  0.02  screen: \n  0.53  105\n  0.53  fast" },
@@ -116,6 +116,7 @@ local ANSWERS = { { "12", 12 }, { " 12 ", 12 }, { "-3.5", -3.5 }, { "0", 0 }, { 
 local ONE = 'a = ask "?"\nprint a'
 local TIME = "line 1: This takes time, so it can't stand in a test or in a line that stays up to date. Do it first and give what comes back a name."
 local WRONG = { { 'when (ask "x?") is 3\n  print 1', TIME }, { 'while (ask "x?") is 3\n  print 1', TIME }, { 'show "{ask 5}"', TIME } }
+local USES = { 'when key a\n  show "a"', 'when key a\n  show "b"', 'when key a\n  show "b"\nball\n  x = mouse.x', 'show "a"' }
 local PLANTED = {
   { "window: ask without quotes", "ask What is your name", 'line 1: Text needs quotes: `name = ask "What is your name"`', fix = { 'name = ask "What is your name"' } },
   { "window: ask without quotes, with a name", "who = ask What is your name", 'line 1: Text needs quotes: `who = ask "What is your name"`', fix = { 'who = ask "What is your name"' } },
@@ -292,6 +293,61 @@ local function rules_page(H)                                         -- what the
     H.check(path .. " has nothing the window can't draw", not p.wrong, "line " .. tostring(p.wrong))
   end
 end
+-- somebody who plays. does(what, source): `start` or `replace`
+local function person(H)
+  local p, hears = { said = {}, told = {} }, nil                     -- said: thing -> its last text
+  p.run, p.T, hears = H.fresh(7, "window")
+  local shown = p.T.shown
+  hears.say = function(who, text) p.said[who] = text end
+  hears.problem = function(line, text) p.told[#p.told + 1] = ("line %s: %s"):format(tostring(line), text) end
+  function p.does(what, source)
+    p.said = {}
+    local ok, line, text = p.run[what](p.run, source)
+    p.T = p.run.T; p.T.shown = shown                                 -- one that began from the beginning has insides of its own
+    if ok then p.run:step() end
+    return ok, line, text
+  end
+  function p.one(kind) return p.T.live(p.T.kinds[kind])[1] end
+  function p.pass(seconds, fn) for _ = 1, math.floor(seconds * 60 + 0.5) do p.run:step(); if fn then fn() end end end
+  function p.hold(key, seconds) p.run:send("down", key); p.pass(seconds); p.run:send("up", key) end
+  function p.catch(score)                                            -- walks to the coin as a person does, with the arrow keys, for a minute at most
+    local cat, coin = p.one "cat", p.one "coin"
+    for _ = 1, 3600 do
+      if p.T.main.score >= score then break end
+      p.run:send("up", "left"); p.run:send("up", "right"); p.run:send("down", coin.x > cat.x and "right" or "left"); p.run:step()
+    end
+    p.run:send("up", "left"); p.run:send("up", "right")
+  end
+  return p
+end
+-- as somebody does it who reads the page: each step is saved while the one before it runs
+local function one_after_the_other(H, steps)
+  H.try("the first 10 minutes in one run", function()
+    local p = person(H)
+    for i, s in ipairs(steps) do
+      local name = ("the first 10 minutes in one run, step %d"):format(i)
+      if i == 3 then
+        local cat = p.one "cat"
+        local ok, line, text = p.does("replace", s.code)
+        p.pass(0.5)
+        H.check(name, not ok and line == 2 and text:find("`orange`", 1, true) and p.one "cat" == cat, tostring(line) .. " " .. tostring(text))
+        H.check(name .. ", mended", p.does("replace", steps[2].code) and p.one "cat" == cat and p.said[cat] == nil, "it isn't the cat that was there")
+      else
+        if i == 7 or i == 8 then p.catch(p.T.main.score + 1) elseif i == 9 then p.catch(7) end
+        local before = i > 6 and p.T.main.score
+        assert(p.does(i == 1 and "start" or "replace", s.code))
+        H.check(name .. ", the score stays", not before or before > 0 and p.T.main.score == before, tostring(before) .. " " .. tostring(p.T.main.score))
+        if i == 9 then                                               -- more than 5 points: nobody wins any more
+          p.catch(8); p.pass(0.5)
+          H.check(name .. ", with 7 points", p.said[p.T.main] == nil, tostring(p.said[p.T.main]))
+          assert(p.does("start", s.code))                            -- cmd-R
+        end
+        local fine, note = PROMISES[i](p)
+        H.check(name, fine and #p.told == 0, note .. " " .. table.concat(p.told, " | "))
+      end
+    end
+  end)
+end
 local function first_minutes(H)
   local source = H.source(FIRST)
   local steps = steps_of(source)
@@ -323,26 +379,13 @@ local function first_minutes(H)
         H.check(name, not ok and line == 2 and text:find("`orange`", 1, true), tostring(line) .. " " .. tostring(text))
         return
       end
-      local p, told, hears = { said = {} }, {}, nil                  -- said: thing -> its last text
-      p.run, p.T, hears = H.fresh(7, "window")
-      hears.say = function(who, text) p.said[who] = text end
-      hears.problem = function(line, text) told[#told + 1] = ("line %s: %s"):format(tostring(line), text) end
-      assert(p.run:start(s.code)); p.run:step()
-      function p.one(kind) return p.T.live(p.T.kinds[kind])[1] end
-      function p.pass(seconds, fn) for _ = 1, math.floor(seconds * 60 + 0.5) do p.run:step(); if fn then fn() end end end
-      function p.hold(key, seconds) p.run:send("down", key); p.pass(seconds); p.run:send("up", key) end
-      function p.catch(score)                                        -- walks to the coin as a person does, with the arrow keys, for a minute at most
-        local cat, coin = p.one "cat", p.one "coin"
-        for _ = 1, 3600 do
-          if p.T.main.score >= score then break end
-          p.run:send("up", "left"); p.run:send("up", "right"); p.run:send("down", coin.x > cat.x and "right" or "left"); p.run:step()
-        end
-        p.run:send("up", "left"); p.run:send("up", "right")
-      end
+      local p = person(H)
+      p.does("start", s.code)
       local fine, note = PROMISES[i](p)
-      H.check(name, fine and #told == 0, note .. " " .. table.concat(told, " | "))
+      H.check(name, fine and #p.told == 0, note .. " " .. table.concat(p.told, " | "))
     end)
   end
+  one_after_the_other(H, steps)
   local last = names_in(steps[#steps] and steps[#steps].code or "")
   for idea, any in pairs(IDEAS) do
     local yes = false for _, w in ipairs(any) do yes = yes or last[w] end
@@ -357,6 +400,7 @@ return {
     for _, c in ipairs(WRONG) do window[c[1]] = c[1] end
     for i, b in ipairs(page(H.source(WORDS)).blocks) do window["WORDS.md " .. i] = b end
     for i, s in ipairs(steps_of(H.source(FIRST))) do window["FIRST.md " .. i] = s.code end
+    for i, source in ipairs(USES) do window["uses " .. i] = source end
     return { window = window, none = none }
   end,
   main = function(H)
@@ -386,6 +430,10 @@ return {
       run:start(c[1]); for _ = 1, 5 do run:step(); T.shown() end
       H.check("window: " .. c[1]:gsub("\n", " / "), asked == 0 and table.concat(told, " | ") == c[2], asked .. " asked, " .. table.concat(told, " | "))
     end
+    local uses = H.replaced("window", USES, 0.1, 0.1, nil, function(run) run:replace(USES[3]) end)
+    H.check("window: a program in the place of another says all it asks for", uses == "uses keys | <taken> | uses keys | uses keys | uses mouse", uses)
+    uses = H.replaced("window", { USES[1], USES[4] }, 0.1, 0.1)
+    H.check("window: and nothing if it asks for nothing any more", uses == "uses keys | <taken>", uses)
     H.planted("window", PLANTED)
     pages(H)
     rules_page(H)

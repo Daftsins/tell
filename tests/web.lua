@@ -1,5 +1,5 @@
 -- the tests on the Lua of a web browser. web.html has put all files into a file system of its own, and `arg` says what to run, as for host.lua:
---   main|long|longest|slips [apps/NAME]
+--   main|long|longest|chance|hosted|slips [apps/NAME]
 -- All is as on a computer (host.lua): programs are compiled and loaded while they run. Only a browser has no `find`, so files.txt lists the files.
 -- What is said goes into said.txt, and the page shows it.
 local said = assert(io.open("said.txt", "wb"))

@@ -1,0 +1,29 @@
+I've read Tell's pages on new words and on replacing a running program. Now I'm writing the two files.
+
+I wrote `apps/flags/words.lua` and `apps/flags/host.lua`, but neither has been run.
+
+**This folder is missing part of Tell.** It has only `tell.lua` and `apps/library`. `tell.lua` also loads `inside.lua` and `files.lua`, and `inside.lua` needs the rest of Tell, such as its compiler. If those files really are missing on your side too, copy `apps/flags` into a complete Tell folder of version 1.2 or newer. There, type `lua apps/flags/host.lua`.
+
+**What the host does**
+
+| Time | Change | Flags that should hang there |
+|---|---|---|
+| 1.5 s | none yet | red yellow blue black |
+| 1.5 s | `stern` now raises `"black yellow"` | red blue black |
+| 4 s | none; `bow` just went on | red blue black white yellow |
+| 4 s | a program with `grean` is refused | the same |
+| 5 s | a program with a likely slip and a later mistake is taken | the same, also at 7 s |
+
+**What it prints when something is wrong**
+- `MISTAKE`: the program isn't taken, and the old one goes on. For `grean` it should say line 4, letters 16 to 20.
+- `PROBLEM`: a line went wrong while the program runs, and the rest goes on.
+- `remark, maybe a slip`: the line runs, but may not be what you meant. In the example, `mast2` gets a value that nothing uses.
+
+If Tell doesn't know which letters are wrong, the host prints "letters not known". This can happen when the text comes from a name.
+
+**How `raise` behaves**
+- **Changed parts:** if you change a part of the program, its old flags come down and it hoists them again, so they go to the end of the order. If you take a part out, its flags come down too.
+- **Wrong colors:** a color typed behind `raise` is checked before the program begins. A text that is only known later is checked just before that `raise` hoists anything.
+- **Spelling:** colors need small letters and spaces between them, so `Red` and `red,` count as wrong.
+- **Two `raise` lines in a row:** the second one hoists its first flag right when the first one hoists its last, without a second between them. Put `wait 1s` between them if you want the gap.
+

@@ -8,6 +8,8 @@ It also has the words of `library` and `keys`. They stand on a page of their own
 
 A word that gives something is a value, and a value can't stand alone on a line. Write `x = ...`, `if ...` or `when ...`, or put it behind another word, in brackets.
 
+Where a word wants a text, a number will do too: it counts as its text.
+
 ## bar
 Which bar the song is in, counted from 1. It gives a number. That changes by itself, so a `when` can wait for it.
 

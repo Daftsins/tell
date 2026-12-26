@@ -39,8 +39,8 @@ The layout rule: lines moved in belong to the line above them.
 
 - **It shows what there is.** While you type, the words that fit there come by themselves, each with what it does and an example.
 - **It reads as it runs.** `when touches cat` means just that. No brackets around everything, no semicolons, nothing to set up.
-- **It changes while it runs.** Save, and the new program is there. Save a mistake, and the old one goes on.
-- **It fits into other things.** Tell knows nothing about games or music. An app brings those words, and they work like Tell's own. It becomes Lua, so it runs wherever Lua does, also in a web browser.
+- **It changes while it runs.** Save, and the new program is there. Save a mistake, and the old one goes on. Save while it is busy, and the new one waits for its turn.
+- **It fits into other things.** Tell knows nothing about games or music. An app brings those words, and they work like Tell's own. It becomes Lua, so it runs wherever Lua does, also in a web browser. And whoever runs a program can exchange it in the middle: what nobody changed goes on, and the score stays.
 
 ## Try it
 
@@ -48,7 +48,7 @@ On a Mac with Apple's chip. It needs Xcode's tools (`xcode-select --install`):
 
     bash install.sh
 
-That puts Tell into `~/Applications`: a window where you write a program and see it run, with nine small steps to your first game. Beside it are five examples to open and change: `quiz` asks questions, `takes` has buttons, `catch` is a game, `echoes` makes a sound of parts, and in `sound` you write one yourself.
+That puts Tell into `~/Applications`: a window where you write a program and see it run, with nine small steps to your first game. Beside it are seven examples to open and change: `quiz` asks questions, `chimes` rings bells and marks a wrong letter, `takes` has buttons, `catch` is a game, `scene` is a room where each thing has a card with values of its own, `echoes` makes a sound of parts, and in `sound` you write one yourself.
 
 Or in a terminal, with any Lua (`brew install lua`):
 
@@ -61,7 +61,7 @@ Or in a terminal, with any Lua (`brew install lua`):
 
 - [The card](CARD.md): all of Tell on one page
 - [The first 10 minutes](apps/window/FIRST.md): from nothing to a small game
-- [The rules](RULES.md): every rule with an example
+- [The rules](RULES.md): the five ideas are what you can do, and these seven rules are how Tell does it. Each has examples
 - [Sounds](SOUND.md): an echo or a filter, worked out sample by sample. You tune it as Tell, and it becomes C++ with nothing of Tell in it
 - [A plugin](plugin/README.md): an echo for your DAW whose sound is written in Tell. You change it while your music plays, and what you ship is C++
 - [The library](apps/library/EXAMPLES.md): words for numbers, lists, texts, dates and files
@@ -71,8 +71,9 @@ Or in a terminal, with any Lua (`brew install lua`):
 
 ## Good to know
 
-- This is Tell 1.1. As long as the first number stays, what works goes on working: [the promise](KIT.md#what-tell-promises-you).
-- To run the tests you need a Mac with Chrome. `brew install lua luajit` and `bash tests/get-luas.sh` get the Luas, and `bash tests/all.sh` runs every check in some 40 seconds.
+- This is Tell 1.2. New in it: you change a program while it runs, and what you didn't change goes on. One program can have hundreds of objects, each with values of its own. And only what is surely wrong is refused: what may just be a slip runs, with a remark beside its line.
+- As long as the first number stays, what works goes on working: [the promise](KIT.md#what-tell-promises-you).
+- To run the tests you need a Mac with Chrome. `brew install lua luajit` and `bash tests/get-luas.sh` get the Luas, and `bash tests/all.sh` runs every check in some 90 seconds.
 
 ## Licence
 

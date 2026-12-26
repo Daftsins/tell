@@ -45,6 +45,8 @@ Open Small Echo in your DAW and play something through it. At the left are its k
 
       There is no `darkre` here. Did you mean `darker`?
 
+- **A remark**, in gray, stands below a line that can be done but maybe wasn't meant so, and the new sound plays all the same.
+
 - **While you type** a list shows the words that fit there, each with what it does and an example. Those of your own C++ parts are in it too. On a new line at the end type `sound = fo`: there is `follow`. Tab writes it.
   - Up and down choose another one, or click it. Escape closes the list. Return never takes a word, it makes a new line.
   - On an empty line press the button `words`, and it shows all that fits. Ctrl-space and option-escape do the same, if your DAW lets them through.

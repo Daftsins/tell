@@ -37,11 +37,14 @@ struct Taken {                           // a text that became a sound
   std::vector<Knob> knobs;
   Plays plays = Plays::FILE;
 };
+struct Remark { int line = 0; std::string text; int from = 0, to = 0; };  // a line that can be done, but maybe wasn't meant so. from, to: as in News
 struct News {                            // what the watcher found. A new one each time something is another
   unsigned long number = 0;
   std::string text;                      // the file, byte for byte. The last one that could be read
   std::string wrong;                     // why it is no sound, or can't be read. Empty: all is well
   int line = 0;                          // of that mistake. 0: it isn't about one
+  int from = 0, to = 0;                  // its first and last wrong letter: bytes from 1 in that line of `text`. 0: nobody knows
+  std::vector<Remark> remarks;           // about the lines of `text`, from top to bottom. None beside a mistake
   std::shared_ptr<const Taken> sound;    // what is played
 };
 

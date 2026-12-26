@@ -1,0 +1,35 @@
+window
+= first
+score = 0
+show "score {score}"
+cat
+  color = red
+  when key space
+    score += 1
+    x += 10
+  when clicked
+    say "ouch"
+    x = nothing.1
+= second
+score = 0
+show "score {score}"
+cat
+  color = blue
+  when key space
+    score += 1
+= in
+step 1
+down space
+step 1
+up space
+step 1
+click 400 300
+step 2
+mouse 5
+mouse 5 6
+step 1
+@second
+load
+step 2
+down space
+step 2

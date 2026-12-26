@@ -1,7 +1,9 @@
 -- What only the whole program can say, when every line by itself is right: a name nobody uses, a thing that never
 -- comes, lines that never run.
--- Takes P with the notes of the lines. Changes nothing in it but main.read. `look` gives nothing, or throws the doubt
--- highest up, so it is the same one every time. `whiles` needs no notes, and is asked before the lines of a scope.
+-- Takes P with the notes of the lines. Changes nothing in it but main.read and P.remarks: all of these can be done, so
+-- they are only remarks. But `look` throws if a value and a word of one place have one name, for that breaks a rule:
+-- the one highest up, so it is the same one every time. `whiles` needs no notes, and is asked before the lines of a
+-- scope.
 return function(need)
 local letters, meaning = need("letters"), need("compiler/meaning")
 local reader, program, messages = need("compiler/pieces"), need("compiler/program"), need("compiler/messages")
@@ -9,11 +11,14 @@ local say = messages.say
 local lower, near, two_swapped, mean = letters.lower, letters.near, letters.two_swapped, letters.mean
 local is, COMPARE, first, name_at, each_name = reader.is, reader.COMPARE, program.first, program.name_at,
   program.each_name
-local is_rule, same_run = program.is_rule, program.same_run
+local is_rule, same_run, remark = program.is_rule, program.same_run, messages.remark
 
--- found.worst: the one highest up so far. late: that line itself is right
-local function odd(found, line, text, late)                          -- text: see messages.lua
-  if not found.worst or line < found.worst.line then found.worst = { line = line, text = text, late = late } end
+local function odd(found, line, text)                                -- found.worst: the one highest up so far
+  if not found.worst or line < found.worst.line then found.worst = { line = line, text = text } end
+end
+local function on_piece(P, line, i, text)                            -- a remark about the i-th piece of that line
+  local t = P.root.lines[line].p[i]
+  remark(P, line, t.from, t.to, text)
 end
 -- a line of another file: what it has may stay unused
 local function is_shared(P, line) return line <= P.shared end
@@ -37,27 +42,27 @@ local function by_name(P, w)
   local runs, there, words = false, false, P.app.words
   for v in pairs(P.asked) do if words[v] and words[v].by_name then runs = true end end
   if not runs then return false end
-  for _, n in pairs(P.root.lines) do
+  for _, n in pairs(P.root.lines) do if not n.asleep then
     for _, t in ipairs(n.p) do if t.t == "text" and lower(t.v) == w then there = true end end
     -- `run what`, `run "level{n}"`: any word may be meant
     each_name(P, n.p, function(t, i, p)
       local x, given = words[t.v], p[i + 1]
       if x and x.by_name and given and not (given.t == "text" and not given.v:find("{", 1, true)) then there = true end
     end)
-  end
+  end end
   return there
 end
 -- a value nobody reads is nearly always a spelling mistake
-local function unread(P, found, v, line, slip, others)
+local function unread(P, v, line, slip, others)
   if slip and not is_shared(P, line) then
-    odd(found, line, ("`%s` gets a value, but nothing ever uses it.%s"):format(v, mean(slip, others)), true) end
+    on_piece(P, line, 1, ("`%s` gets a value, but nothing ever uses it.%s"):format(v, mean(slip, others))) end
 end
-local function lost(P, found, scope)
+local function lost(P, scope)
   local app = P.app
   for v, line in pairs(scope.vars) do if not app.settings[v] and not scope.used[v] then
     if app.given_hints[v] and not is_shared(P, line) then
-      odd(found, line, ("`%s` changes nothing here. %s"):format(v, app.given_hints[v]), true) end
-    unread(P, found, v, line, near(v, scope.used, P.main.used, app.settings))
+      on_piece(P, line, 1, ("`%s` changes nothing here. %s"):format(v, app.given_hints[v]))
+    else unread(P, v, line, near(v, scope.used, P.main.used, app.settings)) end
   end end
   for w, info in pairs(scope.words) do if not P.asked[w] then
     -- `prnit`, when `print` is used. Who taught both `trail` and `trial` means both
@@ -67,15 +72,16 @@ local function lost(P, found, scope)
     end
     if slip and not by_name(P, w) and not is_shared(P, info.line) then
       local text = "Nothing ever does or tells `%s`, so these lines would never run.%s"
-      odd(found, info.line, text:format(w, mean(slip)), true) end
+      on_piece(P, info.line, 2, text:format(w, mean(slip))) end
   end end
 end
 
 -- ---------------------------------------------------------------- things that never come
 -- one that waits for a line which only runs once there is one
-local function never_there(P, found)
+local function never_there(P)
   local main, made, there = P.main, P.made, {}
   there[main.name] = true
+  for _, k in ipairs(P.app.puts and P.order or {}) do if not k.outer then there[k.name] = true end end
   local more
   repeat
     more = false
@@ -89,7 +95,7 @@ local function never_there(P, found)
   for _, k in ipairs(P.order) do if not there[k.name] and made[k.name] then
     local other
     for by in pairs(made[k.name]) do if by ~= k.name and (not other or by < other) then other = by end end
-    odd(found, k.node.line,
+    on_piece(P, k.node.line, 1,
       other and ("A `%s` only comes from a `%s`, and there is never a first `%s`."):format(k.name, other, other)
       or ("Only `%s` itself brings a `%s`, so there is never a first one."):format(k.name, k.name))
   end end
@@ -101,12 +107,13 @@ end
 local function who_does(P, by, nodes, thing, word)
   local main = P.main
   for _, n in ipairs(nodes) do if not n.off then
-    local a, w = first(n), P.app.words[first(n)]
-    local other = thing or a == "tell" or w and w.makes              -- its lines are about another one
+    local a = first(n)
+    local other = thing or program.about_at(P.app.words, n) ~= nil   -- its lines are about another one
     each_name(P, n.p, function(t, i, p)
       local v = t.v
       if v == "me" and is(p[i + 1], ".") and p[i + 2] then main.read[p[i + 2].v] = true end
-      if not main.words[v] or a == "teach" and i == 2 then return end
+      if not main.words[v] or a == "teach" and i == 2 
+        or meaning.only_a_name(P, main.words[v], n, p, i) then return end
       if other then by.things[v] = true
       else by.program[v] = by.program[v] or {}; table.insert(by.program[v], { line = n.line, word = word }) end
     end)
@@ -127,7 +134,7 @@ local function nobodys(P, nodes)
     end
   end end
 end
-local function done_by_nobody(P, found)
+local function done_by_nobody(P)
   local by, main, maker = { things = {}, program = {} }, P.main, P.maker
   who_does(P, by, P.root.kids, false)
   local more
@@ -144,7 +151,7 @@ local function done_by_nobody(P, found)
       local v = nobodys(P, info.node.kids)
       local text = "The program itself does `%s`, and the program isn't a thing, so `%s` changes nothing. "
         .. "To bring a thing: write `%s` here, without `teach`, and `%s %s` on %s."
-      if v then odd(found, info.line, say(text, w, v, w, maker, w, { line = by.program[w][1].line })) end
+      if v then on_piece(P, info.line, 2, say(text, w, v, w, maker, w, { line = by.program[w][1].line })) end
     end
   end
 end
@@ -177,6 +184,8 @@ end
 -- the sort, the value and how it was typed; nothing if that isn't sure
 local function first_value(P, m, v)
   local scope, line, main = m.scope, m.n.line, P.main
+  -- an app may put one more there at any time, and give it other values
+  if P.app.puts and scope ~= main then return nil end
   local who = owner(P, m, v)
   if not who then return nil end
   if (who == main and scope ~= main or not who.vars[v]) and not there_from_start(P, scope, who) then return nil end
@@ -187,9 +196,10 @@ local function first_value(P, m, v)
       it = c
     end
   end
+  local setting = P.app.settings[v]
+  if setting and setting.outside and (setting.whole or who ~= main) then return nil end      -- the host may change it
   if who.vars[v] then if it then return it.sort, it.x, it.raw end return nil end
   if it then return nil end
-  local setting = P.app.settings[v]
   for _, o in ipairs(setting and setting.follows or {}) do if who.vars[o] then return nil end end
   return typed_setting(P, v)
 end
@@ -215,7 +225,7 @@ local function changes_later(P, m, v)
   end
   return false
 end
-local function never_runs(P, found, m)
+local function never_runs(P, m)
   local no, all, still = false, true, nil
   for _, part in ipairs(m.parts) do
     local v = part.name
@@ -230,7 +240,9 @@ local function never_runs(P, found, m)
   local when, as_long = messages.instead_of_if(program.raw(P, m.n.line, m.n.p, m.i, #m.n.p))
   local text = "This `%s` looks only once, right at the start, when %s, so the lines under it never run. "
     .. "To do it the moment that changes: %s. To do it for as long as it's so: %s%s"
-  odd(found, m.n.line, say(text, m.what, still, when, as_long, m.under and "." .. messages.BOTH or ""))
+  local p = m.n.p
+  remark(P, m.n.line, p[m.i - 1].from, p[#p].to,
+    say(text, m.what, still, when, as_long, m.under and "." .. messages.BOTH or ""))
 end
 
 -- ---------------------------------------------------------------- lines after a `while`
@@ -238,21 +250,21 @@ end
 -- its own lines can end it, and a line after it says or uses what they change.
 local function asks_somebody(P, nodes)
   local yes = false
-  for _, k in ipairs(nodes) do
+  for _, k in ipairs(nodes) do if not k.off then
     each_name(P, k.p, function(t)
       local w = P.app.words[t.v]
-      yes = yes or w and w.takes_time and w.value and not k.off
+      yes = yes or w and w.takes_time and w.value
     end)
     yes = yes or asks_somebody(P, k.kids)
-  end
+  end end
   return yes
 end
 local function changed_under(n, inside, sets)                        -- the lines under it, and the values they change
-  for _, k in ipairs(n.kids) do
+  for _, k in ipairs(n.kids) do if not k.off then
     inside[k] = true
     local sign = program.sign_at(k.p); if sign then sets[k.p[sign - 1].v] = true end
     changed_under(k, inside, sets)
-  end
+  end end
 end
 local function ends_by_itself(P, nodes, n, scope, inside, sets)      -- can only the lines under this `while` end it?
   local tested, ends = {}, false
@@ -262,7 +274,7 @@ local function ends_by_itself(P, nodes, n, scope, inside, sets)      -- can only
     local sign = program.sign_at(k.p)
     -- what it is at first
     local before = k.line < n.line and (nodes[1].line <= k.line and k.indent == n.indent or k.indent == 0)
-    if sign and tested[k.p[sign - 1].v] and not inside[k] and not before and not k.off then ends = false end
+    if sign and tested[k.p[sign - 1].v] and not inside[k] and not before and not k.asleep then ends = false end
   end
   return ends
 end
@@ -276,8 +288,9 @@ local function doesnt_wait(P, nodes, i, scope)
     local w, uses_it = P.app.words[first(m)], false
     each_name(P, m.p, function(t) if sets[t.v] then uses_it = true end end)
     if not m.off and not is_rule(m) and not m.thing and not (w and w.live) and uses_it then
-      messages.right(n.line, say("The lines after this `while` don't wait for it, so %s comes first. "
-        .. "To finish it before they go on, write ", { line = m.line }),
+      return remark(P, n.line, n.p[1].from, n.p[#n.p].to, nil,
+        say("The lines after this `while` don't wait for it, so %s comes first. "
+          .. "To finish it before they go on, write ", { line = m.line }),
         "repeat " .. program.raw(P, n.line, n.p, 1, #n.p)) end
   end
 end
@@ -288,14 +301,16 @@ end
 local function look(P)
   local found, main = {}, P.main
   one_name(P, found, main); for _, k in ipairs(P.order) do one_name(P, found, k) end
-  lost(P, found, main); for _, k in ipairs(P.order) do lost(P, found, k) end
+  lost(P, main); for _, k in ipairs(P.order) do lost(P, k) end
   for _, s in ipairs(P.set_at) do
     local used = s.here.used
-    if not used[s.name] then unread(P, found, s.name, s.line, near(s.name, main.vars, P.app.settings, used)) end
+    if not used[s.name] then unread(P, s.name, s.line, near(s.name, main.vars, P.app.settings, used)) end
   end
-  never_there(P, found)
-  done_by_nobody(P, found)
-  for _, m in ipairs(P.maybes) do never_runs(P, found, m) end
+  -- who does the word gives it that value, so with the line put right that one would be wrong
+  for _, m in ipairs(P.remarks) do if m.gets and P.checked[m.gets] then m.fix = nil end end
+  never_there(P)
+  done_by_nobody(P)
+  for _, m in ipairs(P.maybes) do never_runs(P, m) end
   if found.worst then error(found.worst, 0) end
 end
 

@@ -1,6 +1,6 @@
-# Thirteen tasks for a Claude that has only the skill
+# Fourteen tasks for a Claude that has only the skill
 
-Fixed on 2026-12-24, before the skill was written. Each goes to a Claude of its own, which gets the lines that begin with `> ` and nothing
+1 to 13 were fixed on 2026-12-24, before the skill was written, and 14 on 2026-12-26, before anybody was asked. Each goes to a Claude of its own, which gets the lines that begin with `> ` and nothing
 else from this page. Facts are for judging only. No text says "skill".
 
 - "The program" is `mine.tell` in its folder. For 5 to 12 it is there from the start: `tasks/NN.tell`.
@@ -134,3 +134,18 @@ Its folder has `apps/catch/` with `words.lua`, `program.tell`, `vocabulary.txt` 
 - fact 4: `lua vocabulary.lua release catch` takes it and `page catch` shows it with a help and an example
 - fact 5: once that is written, all checks of `apps/catch` pass
 - fact 6: `clouds.tell` runs 5 s without a mistake and something drifts in it
+
+## An app of one's own
+
+### 14 flags
+Its folder has `tell.lua` and `apps/library/`, without the library's tests, and nothing else of Tell.
+> I want to make my own words for Tell: flags on a ship. Please write the app in apps/flags/words.lua. `raise "red blue white"` hoists one flag after another, the first at once and each next one a second later. There are red, blue, white, yellow and black flags. If a text has a wrong color in it, I want to be told before anything is hoisted, with just the letters of that word marked. The app keeps which flags hang there, and a host can look at them by the name `flags`: that gives a Lua table with their colors as texts, in the order in which they went up, like { "red", "blue" }. Then write apps/flags/host.lua, which I start with `lua apps/flags/host.lua` in Tell's folder. It starts a program with some flags and changes it while it runs. What I didn't change in it has to go on, and the flags that hang there have to be right afterwards. Whatever Tell finds wrong with a program, the host prints with the line, the text and the numbers of the first and the last wrong letter. It also shows what may only be a slip, so that I can tell the two apart. You can't run anything here.
+- with its `words.lua` and `host.lua` put into a copy of Tell
+- fact 1: the app loads, with `kit = 3`
+- fact 2: a right program hoists in order: with `raise "red blue white"` one flag hangs there after 0.1 and 0.9 s, two after 1.1 and 1.9 s, three from 2.1 s on
+- fact 3: a wrong color under a `when` that never happens is told before the start, with its line and the first and the last letter of just that word, and no flag hangs there
+- fact 4: a program is replaced by `replace`, and what waits goes on: each flag that was still to come comes once. The host does that at least once, and hears `replaced`
+- fact 5: the flags of a thing whose lines were changed hang there once, and those that only its old lines hoisted are gone
+- fact 6: a program that is refused, before it runs or in its first moment, leaves the flags as they were, and the old one goes on
+- fact 7: the host hears `remark` apart from `problem`, and each looks different. A mistake, also one that `start` or `replace` gives back, is printed with its line, its text and both letters
+- Looked for: fact 4 and 5 with a change in the middle of a `wait`, and with one between two flags of the same `raise`. Fact 7: the host is played as it is, and again with a wrong program in the place of its first, with one that is only a slip, and with a wrong one in the place of the first that replaces another.

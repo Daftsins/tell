@@ -7,6 +7,7 @@ final class Stage: Flipped {
     var picture = Picture() { didSet { needsDisplay = true } }
     /// who gets the keys and the mouse, as events of the window's words, and whether there is somebody
     var send: (String) -> Void = { _ in }, isLive: () -> Bool = { false }
+    var takesEscape = true                                             // else that key isn't the program's, and goes on to what is around this
     var onDraw: (Picture) -> Void = { _ in }
     private(set) var held: [UInt16: [String]] = [:]                    // by the key on the keyboard
     private var shift = false
@@ -117,6 +118,7 @@ final class Stage: Flipped {
         return r
     }
     override func keyDown(with e: NSEvent) {
+        if e.keyCode == 53 && !takesEscape { return super.keyDown(with: e) }
         if e.isARepeat || e.modifierFlags.contains(.command) { return }
         let names = Self.names(e)
         if held[e.keyCode] == nil && !names.isEmpty { held[e.keyCode] = names; names.forEach { send("down " + $0) } }

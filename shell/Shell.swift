@@ -1,5 +1,5 @@
-// A small window for one app: its program at the left, what the app shows at the right. A save takes over while it runs, a wrong one is told
-// and the last good one goes on. The editor, the colors and the program's process are those of Tell's own window (apps/window/mac).
+// A small window for one app: its program at the left, what the app shows at the right. A save takes over while it runs and what nobody changed
+// goes on, a wrong one is told and the last good one goes on. The editor, the colors and the program's process are those of Tell's own window (apps/window/mac).
 import AppKit
 
 final class Shell: NSObject, NSWindowDelegate {
@@ -7,13 +7,14 @@ final class Shell: NSObject, NSWindowDelegate {
     let window: NSWindow, root = Root(), bar: MenuBar, hint = HintLine(), frame = KeysFrame()
     let editor = Editor.make(), editorScroll: NSScrollView, textStrip = Strip("the program"), paneStrip: Strip
     let pane = makePane()
-    private(set) var save: Control!, run: Run?, steps = 0, loads = 0    // how many there were: for the checks
+    private(set) var save: Control!, again: Control!, run: Run?, steps = 0, loads = 0, agains = 0    // how many there were: for the checks
     private var saved: String?, seen: [Int] = []                       // what the file held when it was last looked at, and its time and size then
     private enum State { case fine, wrong(Int), gone }                 // wrong: the last save, on that line (0: nobody knows which)
-    private var state = State.fine, begun = false, isFirst = true,      // begun: a good one runs. isFirst: its first step is still to come
-                 notice = "", over: Control?
+    private var state = State.fine, begun = false, isFirst = true, stuck = false, waits = false, anew = false,      // begun: a good one runs. isFirst: its first step is still to come. stuck: it is still busy. waits: a save has no answer yet. anew: cmd-R has none
+                 notice = "", over: Control?, just: Timer?             // just: a save was taken a moment ago
     private var timers: [Timer] = [], watching: NSKeyValueObservation?, awake: NSObjectProtocol?
     private static let looks = 0.5                                     // seconds: a person can't tell it from at once
+    private static let seen = 2.0                                      // seconds that `saved` stands there: as long as `say` shows a text
     private static let text: CGFloat = 400                             // the program's side at first: 40 letters, as wide as the pages' code, with the numbers and the scroller
 
     init(name: String, home: String?, resources: URL) {
@@ -36,11 +37,17 @@ final class Shell: NSObject, NSWindowDelegate {
 
     private func build() {
         save = Control(.box, "save", hint: "saves your program, and what is at the right follows it at once. cmd-S does the same.") { [weak self] in self?.saveNow() }
-        bar.addSubview(save)
+        again = Control(.box, "start over", hint: "runs your program from the beginning. cmd-R does the same.") { [weak self] in self?.startOver() }
+        [again, save].forEach(bar.addSubview)
         [bar, textStrip, editorScroll, paneStrip, pane.view, hint, frame].forEach(root.addSubview)
         root.place = { [weak self] in self?.place($0) }
         editor.onEdit = { [weak self] in self?.notice = ""; self?.refresh() }
         editor.onCaret = { [weak self] in self?.refresh() }
+        editor.onEscape = { [weak self] in
+            guard let self, takesKeys, !(NSApp.currentEvent.map { $0.type == .keyDown && $0.isARepeat } ?? false) else { return }      // held, it would go there and back
+            window.makeFirstResponder(pane.view)
+        }
+        root.onEscape = { [weak self] in if let self { window.makeFirstResponder(editor) } }
         editor.suggest?.onChange = { [weak self] in self?.refresh() }
         pane.send = { [weak self] in self?.run?.send($0) }
         Control.onHover = { [weak self] c in self?.over = c; self?.refresh() }
@@ -58,10 +65,12 @@ final class Shell: NSObject, NSWindowDelegate {
         paneStrip.frame = NSRect(x: x, y: top, width: r.maxX - x, height: Style.strip)
         pane.view.frame = NSRect(x: x, y: top + Style.strip, width: r.maxX - x, height: tall)
         save.frame = NSRect(x: r.width - save.wide - Style.pad, y: 5, width: save.wide, height: Style.control)
-        bar.nameStart = MenuBar.brandEnd(bar.brand) + Style.pad; bar.nameEnd = save.frame.minX - Style.pad
+        again.frame = NSRect(x: save.frame.minX - Style.gap - again.wide, y: 5, width: again.wide, height: Style.control)
+        bar.nameStart = MenuBar.brandEnd(bar.brand) + Style.pad; bar.nameEnd = again.frame.minX - Style.pad
         refresh()
     }
     private var isUnsaved: Bool { editor.string != (saved ?? "") }
+    private var takesKeys: Bool { pane.view.acceptsFirstResponder }
     private var paneHasKeys: Bool { (window.firstResponder as? NSView)?.isDescendant(of: pane.view) ?? false }
     func refresh() {
         frame.frame = paneHasKeys ? pane.view.frame : editorScroll.frame
@@ -71,15 +80,16 @@ final class Shell: NSObject, NSWindowDelegate {
         let place = "line \(editor.line(at: editor.selectedRange().location))"
         let goes = begun ? "the last good one goes on." : "nothing runs yet."
         switch state {
-        case .fine: paneStrip.status = ""
+        case .fine: paneStrip.status = just?.isValid == true ? "saved" : ""
         case .wrong: paneStrip.status = begun ? "the last good one" : "nothing runs yet"
         case .gone: paneStrip.status = "stopped by itself"
         }
-        if let c = over { hint.say(c.title, c.hint, place) } else if !notice.isEmpty { hint.say("", notice, place) } else if let s = editor.suggest, s.isOpen { hint.say("", s.hint, place) } else {
+        if stuck { paneStrip.status = "still busy" }
+        if let c = over { hint.say(c.title, c.hint, place) } else if !notice.isEmpty { hint.say("", notice, place) } else if let s = editor.suggest, s.isOpen { hint.say("", s.hint, place) } else if stuck && waits { hint.say("", Run.saveWaits, place) } else {
             switch state {
             case .wrong(let l): hint.say("", (l > 0 ? "line \(l) needs a look. " : "this program can't run. ") + goes, place)
             case .gone: hint.say("", "the program stopped by itself. your text is safe. save to begin again.", place)
-            case .fine: hint.say("", paneHasKeys ? "keys go to \(name). click the text to write on." : "change something and press cmd-S.", place)
+            case .fine: hint.say("", paneHasKeys ? "keys go to \(name). escape: back to the text." : "change something and press cmd-S." + (takesKeys ? " escape: the keys go to \(name)." : ""), place)
             }
         }
     }
@@ -93,12 +103,12 @@ final class Shell: NSObject, NSWindowDelegate {
     private func open() {
         let typed = files.unsavedText(of: url), text = (try? files.read(url)) ?? nil
         saved = typed == nil ? text : files.began(of: url)             // what was typed belongs to what the file held then
-        editor.setText(typed ?? text ?? "")
+        editor.setText(typed ?? text ?? "", file: saved ?? "")
         window.makeFirstResponder(editor)
         look()                                                         // and that may be another text by now
         if run == nil { start() }
         let looks = Timer(timeInterval: Self.looks, repeats: true) { [weak self] _ in self?.look() }
-        let ticks = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in self?.run?.tick() }
+        let ticks = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in self?.tick() }
         timers = [looks, ticks]; timers.forEach { RunLoop.main.add($0, forMode: .common) }      // also while the window is being resized
     }
     /// Another editor may save the file too. If both changed it, the text on the screen goes beside it, so neither is lost.
@@ -119,7 +129,7 @@ final class Shell: NSObject, NSWindowDelegate {
         editor.breakUndoCoalescing(); editor.suggest?.close(); notice = ""
         guard look() else { return }                                   // it may have been changed since
         do { try files.save(editor.string, url) } catch { keep(); return tell((error as? Told)?.text ?? "") }
-        saved = editor.string; seen = stamp(); files.forget(url)
+        saved = editor.string; seen = stamp(); files.forget(url); editor.isSaved()
         load()
     }
     private func keep() { if isUnsaved { try? files.keep(editor.string, of: url, from: saved) } else { files.forget(url) } }
@@ -128,33 +138,65 @@ final class Shell: NSObject, NSWindowDelegate {
     private func start() {
         let r = Run()
         r.onStep = { [weak self, weak r] lines in if let self, self.run === r { self.step(lines) } }
-        r.onEnd = { [weak self, weak r] in if let self, self.run === r { self.run = nil; self.begun = false; self.state = .gone; self.pane.stop(); self.refresh() } }
-        editor.programStarts(); state = .fine
+        r.onEnd = { [weak self, weak r] in if let self, self.run === r { self.run = nil; self.begun = false; self.stuck = false; self.waits = false; self.anew = false; self.state = .gone; self.pane.stop(); self.refresh() } }
+        editor.programStarts(files.bytes(url)); state = .fine
         do { try r.start(lua: resources.appendingPathComponent("lua"), folder: resources.appendingPathComponent("tell"), file: url, app: name, errors: .standardError) } catch { state = .gone; return refresh() }
-        run = r; begun = false; isFirst = true
+        run = r; begun = false; isFirst = true; stuck = false; waits = false; anew = false
         awake = awake ?? ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "a program runs")
         refresh()
     }
+    /// The program takes it over as soon as it answers: a save never ends it. Only one whose first answer is still to come is begun anew
     private func load() {
-        guard let run else { return start() }
-        editor.programStarts(); run.send("load")
+        guard let run, !isFirst else { return begin() }
+        hand(Run.goOn, run); waits = true; refresh()
     }
-    /// of the program that runs. If that isn't the one on the screen, nobody knows the line
-    func problem(_ at: Int, _ text: String) { if case .fine = state { editor.tell(at, text) } else { editor.tell(0, text) } }
+    /// from the beginning, with what was last saved
+    func startOver() {
+        editor.suggest?.close(); notice = ""
+        // the player does it, and what plays stays open. One that hangs reads nothing any more: then there is a new one, at once or as soon as that shows (`tick`)
+        if let run, !run.isLate, !isFirst { hand(Run.startOver, run); anew = true } else { begin() }
+        if isUnsaved { tell("this is what you last saved. cmd-S saves what you changed since.") }
+    }
+    private func begin() {
+        if let run { run.kill(); pane.again() }
+        start()
+    }
+    private func hand(_ line: String, _ run: Run) { editor.programComes(files.bytes(url), over: line == Run.startOver, waiting: run.handed); run.hand(line); refresh() }
+    private func tick() {
+        guard let run else { return }
+        run.tick()
+        if run.isLate && anew { return begin() }
+        if run.isLate != stuck { stuck = run.isLate; refresh() }
+    }
+    /// of the program that runs
+    func problem(_ at: Int, _ text: String) { editor.tell(problem: Slip(line: at, text: text)) }
     private func step(_ lines: [String]) {
         steps += 1
         let first = isFirst; isFirst = false
+        anew = anew && run?.keeps(Run.startOver) ?? false
+        if waits || stuck { waits = run?.keeps(Run.goOn) ?? false; stuck = false; refresh() }
         if first { begun = true }                                      // unless this step says otherwise
-        for l in lines {
-            switch Event(l) {
-            case .mistake(let at, let text):
+        editor.hold()
+        for e in Event.all(lines) {
+            switch e {
+            case .mistake(let slip):
                 if first { begun = false }                             // not even the first one
-                state = .wrong(at); editor.tell(at, text); refresh()
-            case .problem(let at, let text): problem(at, text)
-            default:
-                if l == "loaded" { loads += 1; begun = true; state = .fine; pane.loaded(); refresh() }
+                state = .wrong(slip.line); editor.tell(mistake: slip); refresh()
+            case .problem(let slip): editor.tell(problem: slip)
+            case .remark(let slip): editor.tell(remark: slip)
+            case .changed: editor.forgetProblems()
+            case .loaded:
+                loads += 1; begun = true; state = .fine; editor.programTook(); pane.loaded(); just?.invalidate()
+                just = Timer.scheduledTimer(withTimeInterval: Self.seen, repeats: false) { [weak self] t in t.invalidate(); self?.refresh() }
+                refresh()
+            case .again:
+                agains += 1
+                if editor.programTook(over: true) { begun = true; state = .fine }
+                pane.again(); refresh()
+            default: break
             }
         }
+        editor.letGo()
         pane.lines(lines)
     }
 

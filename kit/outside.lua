@@ -5,7 +5,7 @@ return function(need)
 local describe = need("kit/describe")
 local function checked(K, app, what, d)                              -- gives the values as they were meant
   local who = ("%s, %s `%s`"):format(app, what, tostring(d.name))
-  local m = describe.message(who, what, d, K.sorts)
+  local m = describe.message(who, what, d, K.sorts, K.kits[app] < 3)
   local values = K.checks.message(m)
   local function through(ok, ...)
     if not ok then error(who .. ": " .. tostring((...)), 0) end
@@ -25,8 +25,10 @@ end
 function ADD.tells(K, app, d)                                        -- name -> { takes, tell(...) }
   local takes, values = checked(K, app, "tells", d)
   K.claim(app, "tells", d.name)
+  -- one of kit 1 or 2 may have a name that Tell tells itself by now: then host.lua knows whose it is
+  local name = describe.OWN[d.name] and "app " .. d.name or d.name
   K.vocabulary.tells[d.name] = { name = d.name, app = app, takes = takes,
-    tell = function(...) K.T.hear(d.name, values(...)) end }
+    tell = function(...) K.T.hear(name, values(...)) end }
 end
 function ADD.offers(K, app, d)                                       -- name -> { look() }
   describe.offers(("%s, offers `%s`"):format(app, tostring(d.name)), d)

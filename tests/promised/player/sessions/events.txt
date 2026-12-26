@@ -1,0 +1,60 @@
+names
+= first
+print "begin"
+when seen is not "nothing"
+  print seen
+  tell_over
+wait 1ms
+n = 0
+every 1s
+  n += 1
+  print n
+= in
+over early
+step 1
+step 1
+over
+step 2
+over a b
+step 1
+remark a\sb c d
+step 1
+marks 1 2
+step 1
+changed x
+step 1
+replaced
+step 1
+replace y
+step 1
+reload z
+step 1
+loaded
+step 1
+mistake 2 no
+step 1
+lost 5
+step 1
+go
+step 1
+go_on
+step 1
+start
+step 1
+start_over
+step 1
+stop
+step 1
+send a
+step 1
+again
+step 1
+problem 1 x
+step 1
+begins
+step 1
+bug 7
+step 1
+nobody knows
+step 0
+step 60

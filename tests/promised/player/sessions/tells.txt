@@ -1,0 +1,22 @@
+names
+= first
+tell_over
+tell_remark
+tell_marks
+tell_changed
+tell_replaced
+tell_replace
+tell_loaded
+tell_mistake
+tell_lost
+tell_go
+tell_start
+cat
+  tell_whole
+  tell_marks
+x = 0
+wait 20ms
+print 5 / x
+= in
+step 1
+step 3

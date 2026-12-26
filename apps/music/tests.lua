@@ -12,7 +12,11 @@ local MORE = {
   ["examples/sections"] = { 12 }, ["examples/song"] = { 12 },        -- past the first 4 bars
 }
 local UNDER = "`fast` goes under a `loop` or `play` line, moved in."
+local LINES = 'bass\n  play "c1"\n  play "c2"\n  play "c3"\n  play "c4"\ndrums\n  loop "bd"\n'
 local small = {
+  lines = LINES, lines_then = (LINES:gsub("bd", "sd")), lines_more = 'lead\n  play "e4"\n' .. LINES,
+  sets_tempo = 'tempo = 60\nbass\n  loop "c1"\nlead\n  wait 2s\n  tempo = 240\n',
+  anew = 'bass\n  loop "c1"\ndrums\n  loop "bd bd"', anew_then = 'bass\n  loop "c1"\ndrums\n  loop "sd sd"',
   at_120 = 'wait 4beats\nsound "x"',
   at_240 = 'tempo = 240\nwait 4beats\nsound "x"',
   mixed = 'wait 2bars - 1beat\nsound "x"',
@@ -78,6 +82,7 @@ end
 local UNDER_A_LOOP = 'bass\n  loop "0 2 4"\n    HERE'
 return {
   small = function(H)
+    small.sets_tempo_then = "k = 1\n" .. small.sets_tempo
     for _, c in ipairs(on_the_page(H)) do if c.name ~= LAST then small["page: " .. c.name] = table.concat(c.program, "\n") end end
     return { music = small }
   end,
@@ -138,11 +143,21 @@ return {
       { "music: wait 4 beats", 'wait 4 beats\nsound "x"', "line 1: A time is one piece: `wait 4beats`", fix = { "wait 4beats" } },
       { "music: every bar", 'every bar\n  sound "x"', "line 1: A time needs a number: `every 1bar`", fix = { "every 1bar" } },
       { "music: loop without quotes", 'bass\n  loop c3 e3', 'line 2: Text needs quotes: `loop "c3 e3"`', fix = { 'loop "c3 e3"' } },
-      { "music: if key in a thing", 'bass\n  if key f\n    sound "x"', "line 2: " .. once, fix = { "when key f", "while key f" } },
-      { "music: volume as a text", 'bass\n  volume = "loud"', 'line 2: `volume` is always a number, and this is the text "loud".', why = "Tell can't know which number" },
+      { "music: if key in a thing", 'bass\n  if key f\n    sound "x"', "remark line 2: " .. once, fix = { "when key f", "while key f" } },
+      { "music: volume as a text", 'bass\n  volume = "loud"', 'line 2: `volume` is always a number or a wave, and this is the text "loud".', why = "Tell can't know which number" },
     })
     expect("what is left over of a big number", small.leftover, "0.000 1 2 -2 1.5")
     for name, want in pairs { sums = "sin", by_chance = "chance", odds = "chance slack" } do H.module("tests/maths").asks(H, "music", small[name], want) end
+    local function in_its_place(name, twice, seconds, seconds_then, want)
+      local hits = {}
+      for hit, at in (H.replaced("music", twice, seconds, seconds_then)):gmatch("sound (%S+) (%S+)") do hits[#hits + 1] = at .. " " .. hit end
+      H.check("music: replaced, " .. name, table.concat(hits, ", ") == want, table.concat(hits, ", "))
+    end
+    -- a bar is 2 s
+    in_its_place("the drums begin anew and play once", { small.anew, small.anew_then }, 1.1, 2, "0 c1, 0 bd, 1 bd, 1.1 sd, 2 c1, 2.1 sd")
+    in_its_place("the bass goes on in the middle of its lines", { small.lines, small.lines_then }, 5, 3, "0 c1, 0 bd, 2 c2, 2 bd, 4 c3, 4 bd, 5 sd, 6 c4, 7 sd")
+    in_its_place("a new one above", { small.lines, small.lines_more }, 5, 2, "0 c1, 0 bd, 2 c2, 2 bd, 4 c3, 4 bd, 5 e4, 6 c4, 6 bd")
+    in_its_place("a tempo that another one has set stays", { small.sets_tempo, "k = 1\n" .. small.sets_tempo }, 4.2, 1.5, "0 c1, 4 c1, 5 c1")
     local function begin()                                           -- the whole song, however its host cuts time
       local run, _, hears = H.fresh(7, "music")
       local got = {}

@@ -15,6 +15,23 @@ is "the help names it" "$(tell help | grep -c '^tell --version ')" "1"
 printf 'print "mine"\n' > "$D/version.tell"; is "a program called version" "$(cd "$D"; tell version; echo $?)" $'mine\n0'
 is "check" "$(tell check "$D/a")" "No mistakes."
 is "check with a mistake" "$(tell check "$D/wrong.tell"; echo $?)" $'line 1: There is no `hello` here. If it\'s text, it needs quotes: `print "hello"`\n1'
+printf 'player1 = 0\nplayer2 = 0\na = "5"\nprint player1 (a is 5)\n' > "$D/two.tell"
+REMARK='remark, line 2: `player2` gets a value, but nothing ever uses it. Did you mean `player1`?'; LATE='remark, line 4: This is the text "5", and 5 without quotes is a number. Compare it with "5".'
+is "a remark is no mistake" "$(tell "$D/two.tell"; echo $?)" "$REMARK"$'\nplayer2 = 0\n^^^^^^^\n'"$LATE"$'\n0 no\n0'
+is "and it goes to the error output" "$("$N/tell" "$D/two.tell" 2> /dev/null)" "0 no"
+is "check with a remark" "$(tell check "$D/two.tell"; echo $?)" "$REMARK"$'\nNo mistakes.\n0'
+is "build says it" "$(tell build "$D/two.tell"; echo $?)" "$REMARK"$'\nMade '"$D/two.lua. Run it with: lua $D/two.lua"$'\n0'
+is "and what was built only says what shows while it runs" "$("$N/.luas/bin/lua5.4" "$D/two.lua" 2>&1; echo $?)" "$LATE"$'\n0 no\n0'
+is "without a window it is no problem" "$("$N/.luas/bin/lua5.4" run.lua "$D/two.tell" 1; echo $?)" "?${REMARK#remark,}"$'\n'"?${LATE#remark,}"$'\n  0.00  0 no\n0'
+printf 'cat\n  visible = no\n  say "hi"\n' > "$D/hides.tell"; is "check, for the window" "$(tell check "$D/hides.tell"; echo $?)" $'remark, line 2: `visible` changes nothing here. To hide it: `hidden = yes`\nNo mistakes. This program is for Tell\'s window.\n0'
+printf 'tape = memory 1s\nevery sample\n  sound = ago tape 1ms\n' > "$D/tape.tell"; is "sound says it too" "$(tell sound "$D/tape.tell"; echo $?)" 'remark, line 1: Nothing is ever put into `tape`. Write a line under `every sample`, like: `tape += sound`'$'\n'"Made $D/tape.h. In C++ it is \`Tape\`."$'\n0'
+echo 'local tell = dofile("tell.lua"); tell.open({ apps = { "library" } }):start("player1 = 0\nplayer2 = 0\nx = player1")' > "$D/nobody.lua"
+# told by a run, if the test said no. Who only looks through it can't know
+printf 'if clock.hour < 25\n  print 1\nif clock.hour < 0\n  print 2\n' > "$D/hour.tell"; ONCE='remark, line 3: This `if` looks only once, right at the start. To do it each time it happens: `when clock.hour < 0`. To do it for as long as it lasts: `while clock.hour < 0`'
+is "a test that said no" "$(tell "$D/hour.tell"; echo $?)" $'1\n'"$ONCE"$'\nif clock.hour < 0\n^^^^^^^^^^^^^^^^^\n0'
+is "check leaves it out" "$(tell check "$D/hour.tell"; echo $?)" $'No mistakes.\n0'
+is "and so does build" "$(tell build "$D/hour.tell"; "$N/.luas/bin/lua5.4" "$D/hour.lua" 2>&1)" "Made $D/hour.lua. Run it with: lua $D/hour.lua"$'\n1'
+is "nobody hears it, so it is printed" "$("$N/.luas/bin/lua5.4" "$D/nobody.lua")" "?${REMARK#remark,}"
 is "a mistake while it runs" "$(tell "$D/breaks.tell"; echo $?)" $'1\nline 2: Nothing can be divided by 0.\n1'
 is "no such program" "$(tell nope; echo $?)" $'There is no program nope\n1'
 is "somebody's own .lua stays" "$(tell build "$D/own.tell" > /dev/null; cat "$D/own.lua")" "mine"
@@ -40,6 +57,7 @@ is "check a line that is too much" "$(tell check "$D/files/long.tell")" "line 1:
 ln -s "$N/tell" "$D/link"; is "through a link" "$("$D/link" check "$D/a.tell")" "No mistakes."
 tell build "$D/a.tell" > /dev/null; tell build "$D/a.tell" > /dev/null
 is "a built program says which Tell is in it" "$(sed -n 1p "$D/a.lua")" "-- made by \`tell build\` of Tell $VERSION from a.tell. Change that one, not this one."
+is "a built program is one that was made ready" "$(grep -c "^program.made = { tell = \"$VERSION\", apps = { \[\"library\"\] = [0-9]* } }\$" "$D/a.lua")" "1"
 is "a built program has the whole licence in it" "$(sed -n '4,/^local T/p' "$D/a.lua" | sed '$d; s/^-- \{0,1\}//')" "$(cat LICENSE)"
 for lua in "$N/.luas/bin/lua5.1" "$N/.luas/bin/lua5.4" lua5.5 luajit; do
   is "built, on $(basename "$lua")" "$(cd /; printf 'Tom\n4\n' | "$lua" "$D/a.lua"; echo $?)" $'Name? Price? hi Tom, 8\ndone\n0'
@@ -93,9 +111,46 @@ for how in "" check; do is "a mistake in the second file $how" "$(tell $how "$D/
 # saved while it runs, for a program with an app of its own (watch.lua)
 lua="$N/.luas/bin/lua5.4"; watched() { perl -e 'alarm 20; exec @ARGV' "$lua" "$N/watch.lua" "$D/s.tell" library 2>&1; }
 printf 'print "one"\nwait 4s\nprint "too late"\n' > "$D/s.tell"; (sleep 0.7; printf 'print "tw\n' > "$D/s.tell"; sleep 1; printf 'print "two"\nwait 100ms\nprint "end"\n' > "$D/s.tell") &
-is "a wrong save, then a right one" "$(watched; echo $?)" $'one\nline 1: This text has no closing ": `print "tw"` The old one goes on.\n-- saved: here is the new one\ntwo\nend\n1'
+is "a wrong save, then a right one" "$(watched; echo $?)" $'one\nline 1: This text has no closing ": `print "tw"` The old one goes on.\n-- saved. what you didn\'t change goes on. ctrl-C and return: from the beginning\ntwo\nend\n1'
 printf 'a = ask "Old?"\nprint a\n' > "$D/s.tell"
-is "saved while a question waits" "$({ sleep 0.5; printf 'b = ask "New?"\nprint "new {b}"\n' > "$D/s.tell"; echo first; echo second; } | watched)" $'Old? -- saved: here is the new one\nNew? new second'
+is "saved while a question waits" "$({ sleep 0.5; printf 'b = ask "New?"\nprint "new {b}"\n' > "$D/s.tell"; echo first; echo second; } | watched)" $'Old? -- saved. what you didn\'t change goes on. ctrl-C and return: from the beginning\nNew? new second'
+# ctrl-C in the middle of a long calculation: somebody stopped it, and nobody made a mistake
+cat > "$D/stop.pl" <<'E'
+# perl stop.pl TIMES COMMAND...   starts it, and sends the signal of ctrl-C soon after it wrote the file "started": what it prints may stand in a buffer
+# until later. Then, if TIMES is 1, a new file and a return, if 2 the signal again. What it says comes out
+use IO::Handle; my $times = shift; my ($in, $keys, $out, $to); my $began = "$ENV{D}/started"; unlink $began;
+pipe($in, $keys); pipe($out, $to); $keys->autoflush(1);
+my $pid = fork; if (!$pid) { setpgrp; open(STDIN, "<&", $in); open(STDOUT, ">&", $to); open(STDERR, ">&", $to); close $keys; close $out; exec @ARGV }
+close $in; close $to; my ($said, $asked) = ("", 0);
+$SIG{ALRM} = sub { kill "KILL", -$pid; print "it hangs: $said"; exit 1 }; alarm 30;
+sub rests { select(undef, undef, undef, $_[0]) }
+rests(0.02) until -e $began; rests(0.3); kill "INT", -$pid;
+while (sysread($out, my $more, 999)) {
+  $said .= $more;
+  next if $asked || $said !~ /begin again/;
+  if ($times == 2) { rests(0.3); kill "INT", -$pid; rests(0.3) }
+  elsif ($times) { open(my $f, ">", $ENV{NEW}); print $f $ENV{TEXT}; close $f; print $keys "\n" }
+  close $keys; $asked = 1;
+}
+waitpid($pid, 0); print $said, $? >> 8 || $? & 127, "\n";
+E
+export D; LONG=$'print "go"\nwrite "started" "yes"\nrepeat 3000000000\n  x = 1\nprint "end {x}"\n'
+printf %s "$LONG" > "$D/long.tell"; printf 'print "go"\nwrite "started" "yes"\ntry\n  repeat 3000000000\n    x = 1\nelse\n  print it\nprint "after"\n' > "$D/try.tell"
+printf 'teach far n\n  repeat 3000000000\n    n += 1\n  give n > 5\nprint "go"\nwrite "started" "yes"\nwhen far 1\n  print "far"\n' > "$D/test.tell"
+tell build "$D/long.tell" > /dev/null
+AGAIN=$'\nPress return to begin again, or close this window. '
+for lua in "$N/.luas/bin/lua5.1" "$N/.luas/bin/lua5.4" lua5.5 luajit; do
+  on=$(basename "$lua")
+  for p in long try test; do is "ctrl-C while it calculates, $p, on $on" "$(perl "$D/stop.pl" 0 "$lua" cli.lua "$D/$p.tell")" $'go\n0'; done
+  is "built, and ctrl-C, on $on" "$(perl "$D/stop.pl" 0 "$lua" "$D/long.lua")" $'go\n0'
+  printf 'print "go"\nwrite "started" "yes"\nwait 9s\n' > "$D/s.tell"
+  is "ctrl-C while it waits, and once more, on $on" "$(perl "$D/stop.pl" 2 "$lua" watch.lua "$D/s.tell" library)" $'go\n'"${AGAIN}130"
+  printf %s "$LONG" > "$D/s.tell"
+  is "ctrl-C, and nobody is there, on $on" "$(perl "$D/stop.pl" 0 "$lua" watch.lua "$D/s.tell" library)" $'go\n'"${AGAIN}130"
+  is "ctrl-C, and from the beginning, on $on" "$(NEW="$D/s.tell" TEXT=$'print "new"\n' perl "$D/stop.pl" 1 "$lua" watch.lua "$D/s.tell" library)" $'go\n'"${AGAIN}"$'new\n0'
+done
+printf %s "$LONG" > "$D/s.tell"
+is "ctrl-C, and the new one is wrong" "$(NEW="$D/s.tell" TEXT=$'prnt 1\n' perl "$D/stop.pl" 1 "$lua" watch.lua "$D/s.tell" library)" $'go\n'"$AGAIN"$'line 1: There is no word `prnt`. Did you mean `print`?\n'"${AGAIN}130"
 printf 'x = ask "Time?"\nprint clock.passed >= 1\n' > "$D/w.tell"
 is "time goes on while a question waits" "$({ sleep 2.5; echo; } | tell "$D/w.tell")" "Time? yes"
 echo "command: $n checks"; exit $bad

@@ -2,7 +2,17 @@
 local me = "tests/kit"
 
 -- ---------------------------------------------------------------- an app with each kind and each field in it
-local app = { name = "bells", kit = 1, setup = function(app)
+-- Settings of two kinds, each in both orders, and each also as one for the whole program: { name, kinds, the other order, start }
+local PAIRS = { { "tone", "number text", "text number", 5 }, { "calm", "yes or no time", "time yes or no", false },
+  { "skin", "number metal", "metal number", 5 }, { "tune", "list text", "text list", "la" } }
+-- the kinds, as a message has them
+local SAID = { ["number text"] = "a number or a text", ["text number"] = "a text or a number", ["yes or no time"] = "yes or no or a time", ["time yes or no"] = "a time or yes or no",
+  ["number metal"] = "a number or a metal", ["metal number"] = "a metal or a number", ["list text"] = "a list or a text", ["text list"] = "a text or a list" }
+local function each_order(fn)                                        -- fn(name, kinds, start, whole)
+  for _, c in ipairs(PAIRS) do for i = 1, 2 do
+    fn(c[1] .. "_" .. i, c[i + 1], c[4]); fn("all_" .. c[1] .. "_" .. i, c[i + 1], c[4], true) end end
+end
+local app = { name = "bells", kit = 3, setup = function(app)
   local outs, live_text = {}, nil
   app.offers { name = "outs", run = function() return outs end }
   app.offers { name = "live", run = function() return app.peek(live_text) end }
@@ -34,6 +44,23 @@ local app = { name = "bells", kit = 1, setup = function(app)
   app.setting { name = "label", kind = "text", start = "a", help = "What it says." }
   app.setting { name = "still", kind = "yes or no", start = false, help = "Is it quiet?" }
   app.setting { name = "speed", kind = "number metal", start = 1, above = 0, help = "How fast, or what it is of." }
+  each_order(function(name, kinds, start, whole) app.setting { name = name, kind = kinds, start = start, whole = whole, help = "Of two kinds." } end)
+  app.setting { name = "drift", kind = "text number", start = 0, moves_along = true, help = "Moves along, if it is a number." }
+  -- a value that is a thing or a name, in both orders. `reverb` and `level` are words too
+  local FX = { "reverb", "delay", "level" }
+  word { name = "reverb", example = "reverb 20%", takes = { { "much", "number" } }, run = got }
+  word { name = "level", gives = "number", run = function() return 3 end }
+  for i, kind in ipairs { "thing name", "name thing" } do
+    word { name = "send_" .. i, example = "send_" .. i .. " reverb 20%", takes = { { "where", kind, choices = FX }, { "much", "number", start = 1 } }, run = got }
+    word { name = "mix_" .. i, example = "mix_" .. i .. " reverb 20%", any_order = true, takes = { { "where", kind, choices = FX }, { "much", "number", start = 1 } }, run = got }
+    word { name = "after_" .. i, example = "after_" .. i .. " 5 reverb", takes = { { "much", "number" }, { "where", kind, choices = FX } }, run = got }
+    word { name = "heard_" .. i, example = "x = heard_" .. i .. " reverb", gives = "text", takes = { { "where", kind, choices = FX } }, run = function(_, v) return app.kind(v) .. " " .. app.text(v) end }
+  end
+  for i, kind in ipairs { "number name", "name number" } do
+    word { name = "set_" .. i, example = "set_" .. i .. " level", takes = { { "to", kind, choices = FX } }, run = got }
+    word { name = "sign_" .. i, example = "sign_" .. i .. " a", takes = { { "to", kind, choices = FX, signs = true } }, run = got }
+  end
+  word { name = "loose", example = "loose reverb", takes = { { "what", "name number" } }, run = got }
   app.sort { name = "spot" }                                         -- no value has it
   app.hint { names = "gong chime", says = "Write `ring`." }
   app.hint { names = "colour", says = "It is of a `metal`.", given = true }
@@ -113,6 +140,10 @@ local app = { name = "bells", kit = 1, setup = function(app)
   word { name = "again", under = "round", opens = "round", run = function(on, lines) out("again " .. app.text(on)); lines(app.layer(on)) end }
   word { name = "faster", example = "faster 2", takes = { { "n", "number" } }, under = "round", run = function(on, n) out("faster " .. app.text(n) .. " " .. app.kind(on)) end }
   word { name = "bring", example = "bring cat", takes = { { "what", "new thing" } }, run = function(who, kind) return app.new(kind, who) end }
+  -- gives back what it brings, and one that takes a while for that
+  word { name = "hand_out", example = "hand_out cat", any_order = true, gives = "thing", takes = { { "what", "new thing" }, { "loud", "number", maybe = true } },
+    run = function(who, kind, loud) out("loud " .. app.text(loud or "-")) return app.new(kind, who) end }
+  word { name = "send_for", example = "send_for cat", gives = "thing", takes_time = true, takes = { { "what", "new thing" } }, run = function(who, kind) app.wait(app.time(0.1, "s")) return app.new(kind, who) end }
   word { name = "drop", example = "drop cat", takes = { { "who", "thing", own = true } }, run = function(_, who) for _, t in ipairs(app.items(who)) do app.remove(t) end end }
   word { name = "sign", example = 'sign "{x}"', takes = { { "what", "live" } }, run = function(_, fn) live_text = fn end }
   word { name = "do", example = 'do "hop" 5', takes = { { "word", "taught word" }, { "values", "any", many = true, maybe = true } }, run = function(_, w, ...) return w(...) end }
@@ -125,6 +156,8 @@ local app = { name = "bells", kit = 1, setup = function(app)
   word { name = "finds_none", finds = true, run = function() return 5 end }
   word { name = "sneaks", run = function() app.frame() end }
   -- about things
+  app.setting { name = "tags", kind = "list", start = app.list { "a", "b" }, help = "Some texts." }
+  word { name = "who_gave", run = function(self) out(app.text(app.given(self, "tags"))) end }
   word { name = "about_me", run = function(self)
     local o = app.outer(self)
     out(("%s of %s, parts %d, x given %s, size given %s, gone %s, program %s, all %d"):format(app.text(self), o and app.text(o) or "-", #app.parts(self), app.text(app.given(self, "x")),
@@ -165,6 +198,10 @@ local RUNS = {
   { "either, wrong", "one_or_two yes", "", "line 1: `one_or_two` needs a text or a time, and this is yes." .. EXAMPLE .. "one_or_two 5" },
   { "new thing", THING .. "bring cat\n  lives = 5\nout cat.lives", "5" },
   { "new thing, wrong", THING .. "each cat\n  bring it", "", "line 4: `bring` needs the name of a thing, and this is cat." .. EXAMPLE .. "bring cat" },
+  { "new thing, given back", THING .. "hand_out cat\n  lives = 5\nmine = hand_out cat 3\n  lives = 6\nout mine.lives cat.count", "loud - | loud 3 | 6 2" },
+  { "new thing, given back later", THING .. "dog\n  mine = send_for cat\n    lives += 6\n  out mine.lives", "7" },
+  { "new thing, somebody is told to give it", THING .. "dog\n  n = 1\ntell dog hand_out cat 2\nout cat.count", "loud 2 | 1" },
+  { "new thing, given into a word and into a text", THING .. "a_thing (hand_out cat)\nout \"a {hand_out cat}\" cat.count", "loud - | thing cat | loud - | a cat 2" },
   { "taught word", 'teach twice n\n  give n * 2\nteach hop\n  out "hop"\nout (do "twice" 4)\ndo "Hop"', "8 | hop" },
   { "taught word, none", 'do "hop"', "", "line 1: There is no word `hop` that was taught here." },
   { "taught word, wrong", "do 5", "", 'line 1: `do` needs the name of a word in quotes, and this is the number 5. For example: do "hop" 5' },
@@ -261,6 +298,16 @@ local RUNS = {
   { "until a moment", "until_then", "0.1" },
   { "parts in its own lines", "car\n  wheel\n    x = 1\n  out has_parts\nbox\n  out has_parts", "yes | no" },
   { "during", "cat\n  slide 100ms\n  out x", "10" },
+  { "a list that nobody gave", "cat\n  who_gave", "no" },
+  { "and the program's own", "who_gave", "no" },
+  { "its own line gives it", "cat\n  tags = \"b\", \"c\"\n  who_gave", "yes" },
+  { "its own line gives it the very same", "cat\n  tags = \"a\", \"b\"\n  who_gave", "yes" },
+  { "somebody else gives it the very same", "cat\n  wait 100ms\n  who_gave\ncat.tags = \"a\", \"b\"", "yes" },
+  { "a line puts something in", "cat\n  wait 100ms\n  who_gave\ncat.tags += \"c\"", "yes" },
+  { "or changes one of them", "cat\n  wait 100ms\n  who_gave\ncat.tags.1 = \"c\"", "yes" },
+  { "also to what it was", "cat\n  wait 100ms\n  who_gave\ncat.tags.first = \"a\"", "yes" },
+  { "only somebody else's is given", "cat\n  wait 100ms\n  who_gave\ndog\n  wait 200ms\n  who_gave\ncat.tags = 1, 2", "yes | no" },
+  { "its line is off", "cat\n  - tags = 1, 2\n  - size = 5\n  who_gave\n  about_me", "no | cat of -, parts 0, x given no, size given no, gone no, program no, all 1" },
   { "about things", "about_me\ncat\n  size = 2\n  x = 0\n  about_me\n  tail\n    about_me", "program of -, parts 0, x given no, size given no, gone no, program yes, all 0 | cat of -, parts 0, x given yes, size given yes, gone no, program no, all 1 | tail of cat, parts 0, x given no, size given no, gone no, program no, all 2" },
   -- the app is wrong: { ..., what who wrote it reads }
   { "a Lua error", "out 1\ncracked 5\nout 2", "1", "line 2: Something went wrong in `cracked` itself. It isn't your mistake.", "bells, word `cracked`: " },
@@ -274,15 +321,32 @@ local RUNS = {
   { "a mistake of the person in a word done by its name", 'teach bad\n  give 1 / 0\nx = do "bad"', "", "line 2: Nothing can be divided by 0." },
 }
 -- what the compiler tells from the description: { name, program, message, fix or why }
+local KEEP = "line 3: `bring` does something, it isn't a value. "
 local ONCE = "This `if` looks only once, right at the start."
 local TOLD = {
+  -- a word that brings a thing and doesn't give it: lines under it can keep it, if the name is the program's
+  { "keeping a new thing", THING .. "mine = bring cat", KEEP .. "To keep the new one, first `mine = nothing`. Then `bring cat`, and under it, moved in, `mine = me`.", fix = { "mine = nothing\nbring cat\n  mine = me" } },
+  { "keeping a new thing, with more values", THING .. "mine = bring_one cat 5", KEEP:gsub("bring", "bring_one") .. "To keep the new one, first `mine = nothing`. Then `bring_one cat 5`, and under it, moved in, `mine = me`.",
+    fix = { "mine = nothing\nbring_one cat 5\n  mine = me" } },
+  { "keeping a new thing in a thing", "cat\n  dog\n    mine = bring cat", KEEP .. "Put it on its own line.", why = "a name under it would be the new one's" },
+  { "keeping one in a word", "cat\n  x = 1\nteach f\n  mine = bring cat", KEEP:gsub("3", "4") .. "Put it on its own line.", why = "`mine` is the word's own" },
+  { "keeping one of a list", THING .. "mine = bring cat, 5", KEEP .. "Put it on its own line.", why = "Tell can't know what it is for" },
+  { "keeping one that there is not", THING .. "mine = bring cta", KEEP .. "Put it on its own line.", why = "Tell can't know what it is for" },
+  { "a new thing that is no thing", THING .. "mine = hand_out cta", "line 3: There is no thing called `cta`. Did you mean `cat`?", why = "the right name is in it" },
+  { "a new thing that nothing comes before", THING .. "mine = hand_out 5 cat", "line 3: For 5 of them: `repeat 5`, and under it, moved in, `hand_out cat`.", why = "it takes two lines" },
   { "help and example", "ring", 'line 1: `ring` needs a value after it. For example: ring "C" 3', why = "it is an example" },
   { "hints, more", 'ring "C" 1 2', "line 1: `ring` takes up to 2 values, and this line gives it 3. One bell at a time.", why = "Tell can't know which" },
   { "advice that only says something", "ring to 5", "line 1: A bell stays where it is.", why = "there is none" },
   { "advice with the line put right", 'ring 5 with "C"', "line 1: First how it sounds: `ring \"C\" 5`", fix = { 'ring "C" 5' } },
   { "a list of numbers without brackets", "all_numbers 1, 2", "no mistake", why = "a word that does something takes all that comes as its list" },
   { "hint", "gong 5", "line 1: There is no word `gong`. Write `ring`.", why = "only the name is wrong" },
-  { "hint about a value that is given", "cat\n  colour = 5", "line 2: `colour` changes nothing here. It is of a `metal`.", why = "only the name is wrong" },
+  { "hint about a value that is given", "cat\n  colour = 5", "remark line 2: `colour` changes nothing here. It is of a `metal`.", why = "only the name is wrong" },
+  -- behind `or` a name of the word before it stands there alone, though that one is compared with something
+  { "a name behind or", 'x = heard_1 reverb is "a" or delay', 'line 1: After `or` comes a whole test again: `x = heard_1 reverb is "a" or heard_1 delay is "a"`', fix = { 'x = heard_1 reverb is "a" or heard_1 delay is "a"' } },
+  { "one that is a word too", 'x = heard_2 delay is "a" or reverb', 'line 1: After `or` comes a whole test again: `x = heard_2 delay is "a" or heard_2 reverb is "a"`', fix = { 'x = heard_2 delay is "a" or heard_2 reverb is "a"' } },
+  { "and two of them, in a line that asks", 'when heard_1 reverb is "a" and delay or reverb\n  out 1', 'line 1: After `and` comes a whole test again: `when heard_1 reverb is "a" and heard_1 delay is "a" or heard_1 reverb is "a"`', fix = { 'when heard_1 reverb is "a" and heard_1 delay is "a" or heard_1 reverb is "a"' } },
+  { "a name behind is not", 'if heard_1 reverb is not "a" or delay\n  out 1', 'line 1: To rule out both, write `if heard_1 reverb is not "a" and heard_1 delay is not "a"`', fix = { 'if heard_1 reverb is not "a" and heard_1 delay is not "a"' } },
+  { "one the person has a value of", 'delay = yes\nif heard_1 reverb is "a" or delay\n  out 1', "no mistake", why = "it is right" },
   { "takes nothing", "x = weight 5", "line 1: Tell can't tell what `5` belongs to here.", why = "Tell can't know which" },
   { "gives nothing", 'x = ring "C"', "line 1: `ring` does something, it isn't a value. Put it on its own line.", why = "Tell can't know which" },
   { "gives a value", "weight", "line 1: `weight` is a value. Use it somewhere, like: `x = weight`", fix = { "x = weight" } },
@@ -294,7 +358,7 @@ local TOLD = {
   { "a choice after a value, slipped", "swung 5 lfet", "line 1: There is no `lfet` here. Did you mean `left`?", why = "only the name is wrong" },
   { "parts", "out tower.hieght", "line 1: `tower` has no `hieght`. Did you mean `height`?", why = "only the name is wrong" },
   { "gives parts", "out yard", "line 1: Which part of `yard`? There is `yard.width`.", why = "Tell can't know which" },
-  { "changes always", "if ringing\n  out 1", "line 1: " .. ONCE .. " To do it each time it happens: `when ringing`. To do it for as long as it lasts: `while ringing`", fix = { "when ringing", "while ringing" } },
+  { "changes always", "if ringing\n  out 1", "remark line 1: " .. ONCE .. " To do it each time it happens: `when ringing`. To do it for as long as it lasts: `while ringing`", fix = { "when ringing", "while ringing" } },
   { "changes between", "if seldom\n  out 1", "no mistake", why = "it is right" },
   { "takes_time", "rest 1s\nif ringing\n  out 1", "no mistake", why = "it is right" },
   { "takes_time and gives", 'n = asks 1\nwhile n is not 3\n  n = asks 2\nout "right"', "no mistake", why = "it is right" },
@@ -305,15 +369,41 @@ local TOLD = {
   { "a time setting, right", "cat\n  gap = 5s\n  cover = nothing\n  notes = nothing", "no mistake", why = "it is right" },
   { "two", "cat\n  size = 3, 5", "line 2: `size` is one number, and this line gives it 2. Write two lines: `wide = 3` and `high = 5`", why = "they are two lines" },
   { "a setting that follows is known when nothing was given", "cat\n  if wide > 90\n    out 1\n  when ringing\n    wide = 99",
-    "line 2: This `if` looks only once, right at the start, when `wide` is still 8, so the lines under it never run. To do it the moment that changes: `when wide > 90`. To do it for as long as it's so: `while wide > 90`", fix = { "when wide > 90" } },
+    "remark line 2: This `if` looks only once, right at the start, when `wide` is still 8, so the lines under it never run. To do it the moment that changes: `when wide > 90`. To do it for as long as it's so: `while wide > 90`", fix = { "when wide > 90" } },
   { "and isn't, when what it follows was given", "cat\n  size = 50\n  if wide > 90\n    out 1\n  when ringing\n    wide = 99", "no mistake", why = "it is right" },
   { "one sign", "press a\npress left", "no mistake", why = "it is right" },
   { "one sign, slipped", "press lfet", "line 1: There is no press called `lfet`. Did you mean `left`?", why = "only the name is wrong" },
   { "one sign, where only names fit", "turn l", "line 1: There is no turn called `l`.", why = "only the name is wrong" },
   { "a word that opens lines and stands under some", "round\n  again\n    faster 2\nagain", "line 4: `again` goes under a `round` line, moved in.", why = "there is none" },
   { "a setting that doesn't follow is", "cat\n  if high > 90\n    out 1\n  when ringing\n    high = 99",
-    "line 2: This `if` looks only once, right at the start, when `high` is still 3, so the lines under it never run. To do it the moment that changes: `when high > 90`. To do it for as long as it's so: `while high > 90`", fix = { "when high > 90" } },
+    "remark line 2: This `if` looks only once, right at the start, when `high` is still 3, so the lines under it never run. To do it the moment that changes: `when high > 90`. To do it for as long as it's so: `while high > 90`", fix = { "when high > 90" } },
 }
+-- told while reading, the same in both orders
+for order = 1, 2 do for _, c in ipairs {
+  { "two values for one", "cat\n  skin_N = 3, 5", ("line 2: `skin_N` is one %s, and this line gives it 2."):format(({ "number or metal", "metal or number" })[order]), why = "Tell can't know which" },
+  { "two values for one that may be a list", "cat\n  tune_N = 3, 5\n  out tune_N", "no mistake", why = "it is right" },
+  { "a text added to a number or a metal", 'cat\n  skin_N += "a"', ('line 2: `skin_N` is always %s, and this is the text "a".'):format(SAID[PAIRS[3][order + 1]]), why = "Tell can't know which" },
+  { "a text added to a number or a text", 'cat\n  tone_N += "a"', "no mistake", why = "it is right" },
+  { "the name of a value in quotes", 'cat\n  skin_N = "tin"', "line 2: Leave out the quotes: `skin_N = tin`", fix = { "skin_N = tin" } },
+  { "another sort", "cat\n  skin_N = 5\n  metal = north", "line 3: `metal` is always a metal, like `gold`, and `north` is something else.", why = "Tell can't know which" },
+  { "a name nobody knows, for a text", "cat\n  tone_N = hello", 'line 2: There is no `hello` here. If it\'s text, it needs quotes: `tone_N = "hello"`', fix = { 'tone_N = "hello"' } },
+  { "a name nobody knows, for a number or a metal", "cat\n  skin_N = much", ("line 2: There is no `much` here. `skin_N` is always %s, so give `much` one first, like: `much = 5`"):format(SAID[PAIRS[3][order + 1]]), why = "Tell can't know which" },
+  { "a name nobody knows, for a yes or no or a time", "cat\n  calm_N = much", ("line 2: There is no `much` here. `calm_N` is always %s."):format(SAID[PAIRS[2][order + 1]]), why = "Tell can't know which" },
+  { "a test on what surely is none", "cat\n  skin_N = 5\n  if all_skin_N\n    out 1", "line 3: A test is a yes or no, and this is `all_skin_N`. Compare it with something, like: is, >, <", why = "Tell can't know which" },
+  { "alone on a line", "cat\n  calm_N", "line 2: `calm_N` is a value. To change it: `calm_N = yes`", why = "Tell can't know which" },
+  { "alone on a line, a number or a metal", "cat\n  skin_N", "line 2: `skin_N` is a value. To change it: `skin_N = 5`, or `skin_N += 1`", why = "Tell can't know which" },
+  { "a slip in the name of a thing", "castle\n  lives = 1\nsend_N casle 20%", "line 3: There is no `casle` here. Did you mean `castle`?", why = "only the name is wrong" },
+  { "a slip in a name of the word", "send_N reverv 20%", "line 1: There is no `reverv` here. Did you mean `reverb`?", why = "only the name is wrong" },
+  { "neither a thing nor a name", "send_N much 20%", "line 1: There is no `much` here. If it's a thing, give it lines of its own first. `send_N` also takes `reverb`, `delay` or `level`. For example: send_N reverb 20%", why = "Tell can't know which" },
+  { "a slip behind a name that is a word too", "after_N 5 reverb\nsend_N reverb mcuh", "line 2: There is no `mcuh` here. Give it a value first, like: `mcuh = 5`", why = "Tell can't know which" },
+  { "a slip behind a thing that has the name of a word", "reverb\n  lives = 1\nsend_N reverb mcuh", "line 3: There is no `mcuh` here. Give it a value first, like: `mcuh = 5`", why = "Tell can't know which" },
+  { "a taught word with the name, which sets something", "cat\n  n = 1\nteach reverb\n  x = 5\nsend_N reverb\nbring cat", "no mistake", why = "it is right" },
+  { "the word itself is still no value", "x = reverb", "line 1: `reverb` does something, it isn't a value. Put it on its own line.", why = "Tell can't know which" },
+} do
+  local n = { ("order %d, %s"):format(order, c[1]), (c[2]:gsub("_N", "_" .. order)), (c[3]:gsub("_N", "_" .. order)), why = c.why }
+  if c.fix then n.fix = { (c.fix[1]:gsub("_N", "_" .. order)) } end
+  TOLD[#TOLD + 1] = n
+end end
 -- `sets`: without it Tell would say that `x` is still 0
 TOLD[#TOLD + 1] = { "sets", "cat\n  slide 1s\n  if x > 5\n    out 1", "no mistake", why = "it is right" }
 
@@ -366,7 +456,10 @@ local MAKER = {
   { takes({}), "bells, word `ring`, value 1: its name is missing. It comes first, like { \"loud\", \"number\" }" },
   { takes({ "loud" }), "bells, word `ring`, value 1: its kind is missing. It comes second, like { \"loud\", \"number\" }" },
   { takes({ "loud", "nubmer" }), VALUE .. "there is no kind `nubmer`. Did you mean `number`?" },
-  { takes({ "loud", "" }), "bells, word `ring`, value 1: `2` has to be a text, and it is a text." },
+  { takes({ "loud", "" }), "bells, word `ring`, value 1: `2` has to be a text with something in it." },
+  { word { help = "" }, WORD .. "`help` has to be a text with something in it." },
+  { word { example = "" }, WORD .. "`example` has to be a text with something in it." },
+  { word { opens = "" }, WORD .. "`opens` has to be a text with something in it." },
   { takes({ "loud", " " }), VALUE .. "its kind is empty." },
   { takes({ "loud", "any text" }), VALUE .. "the kind `any` stands alone: whatever comes fits it." },
   { takes({ "loud", "number", form = 1 }), "bells, word `ring`, value 1: there is no field `form`. Did you mean `from`?" },
@@ -383,6 +476,13 @@ local MAKER = {
   { takes({ "loud", "name", choices = { "A" } }), "bells, word `ring`, value `loud`, choice `A`: there is a capital in its name. Names in Tell are lower case: `a`" },
   { takes({ "loud", "number", of = "text" }), VALUE .. "`of` says what is in a list, and its kind isn't one." },
   { takes({ "loud", "number", own = true }), VALUE .. "`own` is for a thing." },
+  { takes({ "loud", "text", check = "yes" }), "bells, word `ring`, value 1: `check` has to be a function, and it is a text." },
+  { takes({ "loud", "number list", check = run }), VALUE .. "`check` looks at a text, and its kind has no `text`." },
+  { takes({ "loud", "text name", check = run }), VALUE .. "it has a `check` and may be a name, so `choices` has to say which names." },
+  { word { example = "ring 5", any_order = true, takes = { { "loud", "text", check = run }, { "how", "number name", choices = { "up" } } } },
+    VALUE .. "it has a `check`, and `how` may be a text too. In any order nobody knows then which one is meant." },
+  { word { example = "ring 5", any_order = true, takes = { { "how", "taught word" }, { "loud", "text", check = run } } },
+    VALUE .. "it has a `check`, and `how` may be a text too. In any order nobody knows then which one is meant." },
   { takes({ "loud", "number", many = true }, { "note", "text" }), VALUE .. "only the last value can be `many`, in order." },
   { takes({ "note", "text", maybe = true }, { "loud", "number" }), VALUE .. "it must be given, and `note` before it may be left out. Which one is meant then?" },
   { takes({ "loud", "text" }, { "loud", "number" }), VALUE .. "there are two of that name." },
@@ -406,6 +506,19 @@ local MAKER = {
   { word { sound = 5 }, WORD .. "`sound` has to be a text, and it is a number." },
   { word { sound = "sqare root" }, "bells, word `ring`, `sound`: there is no role `sqare root`. Did you mean `square root`?" },
   { word { sound = "left side" }, "bells, word `ring`, `sound`: there is no role `left side`. There are: `control`, `cosine`, `hiss`, `least`, `left over`, `logarithm`, `most`, `own part`, `past`, `share`, `sine`, `softened`, `square root`, `store`, `turn`, `whole`, `without minus`." },
+  -- one that only its app knows
+  { setting { name = "Gap", hidden = true }, "bells, setting `Gap`: `hidden` came with kit 3, so it needs `kit = 3`." },
+  { setting { hidden = true }, "bells, setting `gap`: it is `hidden`, so its name begins with a capital: no program can have such a name." },
+  { setting { name = "GapOf", hidden = true }, "bells, setting `GapOf`: there is a capital in its name. Names in Tell are lower case: `gapof`" },
+  { setting { name = "Rules", hidden = true }, "bells, setting `Rules`: Tell keeps something by that name itself. Pick another one." },
+  { setting { name = "Gap", hidden = true, sound = "each side" }, "bells, setting `Gap`: it is `hidden`, so `sound` and `two` say nothing." },
+  -- one that is in the host
+  { setting { get = run, set = run }, "bells, setting `gap`: `get` came with kit 3, so it needs `kit = 3`." },
+  { setting { get = run }, "bells, setting `gap`: it has `get`, so `set` is missing. A value that is in the host is read there and written there." },
+  { setting { set = run }, "bells, setting `gap`: it has `set`, so `get` is missing. A value that is in the host is read there and written there." },
+  { setting { get = run, set = "x" }, "bells, setting `gap`: `set` has to be a function, and it is a text." },
+  { setting { get = run, set = run, moves_along = true },
+    "bells, setting `gap`: with `get` it is the host that has the place, so the host moves the parts along, and `moves_along` can't. What a part belongs to says `app.outer`." },
   { setting { sound = "each side" }, "" },
   { setting { sound = "left sid" }, "bells, setting `gap`, `sound`: there is no role `left sid`. Did you mean `left side`?" },
   { setting { sound = "sine" }, "bells, setting `gap`, `sound`: there is no role `sine`. There are: `each side`, `left side`, `right side`." },
@@ -461,6 +574,8 @@ local MAKER = {
   { one("event", { name = "Knock", run = run }), "bells, event `Knock`: there is a capital in its name. Names in Tell are lower case: `knock`" },
   { one("event", { name = "knock", run = run, takes = { { "a", "nubmer" } } }), "bells, event `knock`, value `a`: there is no kind `nubmer`. Did you mean `number`?" },
   { one("event", { name = "knock", run = run, takes = { { "a", "live" } } }), "bells, event `knock`: only a word can take a `live`." },
+  { one("event", { name = "knock", run = run, takes = { { "a", "text", check = run } } }), "bells, event `knock`, value `a`: only a value of a word can have a `check`." },
+  { one("tells", { name = "rang", takes = { { "a", "text", check = run } } }), "bells, tells `rang`, value `a`: only a value of a word can have a `check`." },
   { one("tells", { name = "rang", run = run }), "bells, tells `rang`: there is no field `run`. There are: `name`, `takes`." },
   { one("tells", { name = "problem" }), "bells, tells `problem`: Tell tells that itself. Pick another name." },
   { one("offers", { name = "bells" }), "bells, offers `bells`: `run` is missing." },
@@ -492,6 +607,8 @@ local CLASHES = {
   { { gives("bells", named("word", "ring"), named("value", "ring")) }, "bells: `ring` is here twice, as a value and as a word." },
   { { gives("games", named("word", "ring")), gives("tunes", named("setting", "ring")) }, "games brings the word `ring`, and tunes the setting `ring`." },
   { { gives("games", named("unit", "ring")), gives("tunes", named("word", "ring")) }, nil },
+  { { gives("games", setting { name = "gap" }), { name = "tunes", kit = 3, setup = setting { name = "Gap", hidden = true } } }, nil },
+  { { { name = "games", kit = 3, setup = setting { name = "Gap", hidden = true } }, { name = "tunes", kit = 3, setup = setting { name = "Gap", hidden = true } } }, "games and tunes both bring the setting `Gap`." },
   { { gives("games", one("event", { name = "ring", run = run })), gives("tunes", one("event", { name = "ring", run = run })) }, "games and tunes both bring the event `ring`." },
   { { gives("games", one("tells", { name = "ring" })), gives("tunes", one("tells", { name = "ring" })) }, "games and tunes both bring the tells `ring`." },
   { { gives("games", one("offers", { name = "ring", run = run })), gives("tunes", one("offers", { name = "ring", run = run })) }, "games and tunes both bring the offers `ring`." },
@@ -507,6 +624,49 @@ for _, c in ipairs {
   { "a taught word, done by the program", 'teach f\n  x = "a"\nf\nout x', "a" },
   { "a taught word that fits", 'teach f\n  x = 5\nball\n  f\n  out x', "5" },
 } do RUNS[#RUNS + 1] = c end
+-- Both orders do the same, wherever the value is given. X is the name of the setting, V the value
+local WAYS = { { "in a thing", "cat\n  X = V\n  out X" }, { "of it", "cat\n  n = 1\neach cat\n  it.X = V\n  out it.X" }, { "from a name", "cat\n  v = V\n  X = v\n  out X" },
+  { "from outside", "cat\n  teach say\n    out X\ncat.X = V\ntell cat say" }, { "known while it runs", "teach pick\n  give V\ncat\n  X = (pick)\n  out X" },
+  { "one for all", "all_X = V\nout all_X" }, { "one for all, while it runs", "teach pick\n  give V\nall_X = pick\nout all_X" }, { "one for all, in a thing", "cat\n  all_X = V\nwait 100ms\nout all_X" } }
+-- { which, the values that are right and what comes out, one that is wrong and how a message calls it, its line in each way that is read before it runs }
+local GIVEN = { { "tone", { { "7", "7" }, { '"hi"', "hi" } }, "yes", "yes" }, { "calm", { { "yes", "yes" }, { "2s", "2s" } }, "5", "the number 5" },
+  { "skin", { { "7", "7" }, { "tin", "tin" } }, '"a"', 'the text "a"' }, { "tune", { { "(1, 2)", "1, 2" }, { '"hi"', "hi" }, { "5", "5" }, { "nothing", "nothing" } }, "yes", "yes" } }
+local WRONG_AT = { 2, 4, 3, 4, 4, 1, 3, 2 }
+for k, g in ipairs(GIVEN) do for order = 1, 2 do
+  local name, said = g[1] .. "_" .. order, SAID[PAIRS[k][order + 1]]
+  for i, way in ipairs(WAYS) do
+    local function program(v) return (way[2]:gsub("X", name):gsub("V", (v:gsub("%%", "%%%%")))) end
+    for _, v in ipairs(g[2]) do RUNS[#RUNS + 1] = { ("two kinds, %s, %s, %s"):format(name, way[1], v[1]), program(v[1]), v[2] } end
+    RUNS[#RUNS + 1] = { ("two kinds, %s, %s, wrong"):format(name, way[1]), program(g[3]), "",
+      ("line %d: `%s%s` is always %s, and this is %s."):format(WRONG_AT[i], i > 5 and "all_" or "", name, said, g[4]) }
+  end
+end end
+for order = 1, 2 do for _, c in ipairs {
+  { "in a sum", "cat\n  tone_N = 5\n  out tone_N + 1\n  tone_N = \"a\"\n  out tone_N + 1", "6 | a1" },
+  { "added to", "cat\n  tone_N = \"a\"\n  tone_N += \"b\"\n  out tone_N\n  tone_N = 5\n  tone_N += 1\n  out tone_N\n  tune_N = 1, 2\n  tune_N += \"c\"\n  out tune_N", "ab | 6 | 1, 2, c" },
+  { "in a test", "cat\n  if calm_N\n    out 1\n  else\n    out 2\n  calm_N = yes\n  if calm_N and not all_calm_N\n    out 3\n  calm_N = 2s\n  if calm_N > 1s\n    out 4", "2 | 3 | 4" },
+  { "a test on what is no yes or no", "teach pick\n  give 2s\ncat\n  calm_N = (pick)\n  out 1\n  if calm_N\n    out 2", "1", "line 6: A test is a yes or no, and this is the time 2s. Compare it with something, like: is, >, <" },
+  { "in a text", "cat\n  tune_N = 1, 2\n  out \"{tune_N} {tune_N.count}\"", "1, 2 2" },
+  { "a thing, and a name", THING .. "send_N cat\nsend_N reverb 20%\nsend_N delay", "thing cat, number 1 | text reverb, number 0.2 | text delay, number 1" },
+  { "a thing goes first", "reverb\n  lives = 1\nsend_N reverb 20%\nmix_N 5 reverb\nafter_N 5 reverb\nout (heard_N reverb)", "thing reverb, number 0.2 | thing reverb, number 5 | number 5, thing reverb | thing reverb" },
+  { "a value goes first", THING .. "reverb = cat\nsend_N reverb", "thing cat, number 1" },
+  { "a taught word that gives something goes first", THING .. "teach reverb\n  give cat\nsend_N reverb", "thing cat, number 1" },
+  { "a taught word that gives nothing doesn't", "teach reverb\n  out 1\nsend_N reverb\nreverb", "text reverb, number 1 | 1" },
+  { "a name, in any order", THING .. "mix_N 20% reverb\nmix_N reverb 20%\nmix_N cat 5\nmix_N delay", "text reverb, number 0.2 | text reverb, number 0.2 | thing cat, number 5 | text delay, number 1" },
+  { "a name, the second value", THING .. "after_N 5 reverb\nafter_N 5 cat", "number 5, text reverb | number 5, thing cat" },
+  { "a name, in a word that gives something", THING .. "x = heard_N reverb\nout x (heard_N (reverb)) (heard_N cat)\nif heard_N reverb is \"text reverb\"\n  out 1", "text reverb text reverb thing cat | 1" },
+  { "a name, in a text", "out \"{heard_N reverb}\"", "text reverb" },
+  { "a name, told", THING .. "wait 100ms\ntell cat send_N reverb 20%", "text reverb, number 0.2" },
+  { "a name, in brackets", "send_N (reverb) 5", "text reverb, number 5" },
+  { "a name that is a text of the program", 'which = "Reverb"\nsend_N which', "text reverb, number 1" },
+  { "a word that gives what the value takes stays the word", "set_N level\nset_N reverb\nset_N (level + 1)\nafter_N level delay\nmix_N level delay\nsend_N delay level", "number 3 | text reverb | number 4 | number 3, text delay | text delay, number 3 | text delay, number 3" },
+  { "and is a name where the value can't be that", "send_N level 5\nafter_N 5 level", "text level, number 5 | number 5, text level" },
+  { "one sign, beside another kind", "sign_N a\nsign_N 5", ({ "text a | number 5", "text a | text 5" })[order] },
+  { "a wrong name", 'which = "revreb"\nsend_N which', "", "line 2: There is no send_N called `revreb`. Did you mean `reverb`?" },
+} do RUNS[#RUNS + 1] = { ("order %d, %s"):format(order, c[1]), (c[2]:gsub("_N", "_" .. order)), c[3], c[4] and (c[4]:gsub("_N", "_" .. order)) } end end
+RUNS[#RUNS + 1] = { "a name beside another kind, without choices", "loose bim\nloose 5", "text bim | text 5" }
+RUNS[#RUNS + 1] = { "a number that is a text at times moves along", 'car\n  every 100ms\n    drift += 5\n  wheel\n    drift = 1\n    wait 250ms\n    out drift\n    drift = "a"\n    out drift', "11 | a" }
+local WITH_PART = "car\n  x = 5\n  wheel\n    x = 1"
 local small = {}
 for _, c in ipairs(RUNS) do small[c[1]] = c[2] end
 
@@ -558,6 +718,56 @@ local function makers(H)
     is(H, ("a clash, %d"):format(i), why, c[2] or "")
   end
 end
+-- Old apps count on what their first kind did: a first value that says `name` first takes any of its names as such, whatever else is
+-- called so. From kit 3 on what the person made goes first. kinds, choice, the program, then what goes into the word in kit 2 and in kit 3
+local FIRST = {
+  { "a thing", "name thing", "echo", "echo\n  trees = 3\nsend echo", '"echo"', "T.kinds.echo" },
+  { "a value", "name number", "echo", "echo = 5\nsend echo", '"echo"', "G.echo" },
+  { "a text", "name text", "echo", 'echo = "zz"\nsend echo', '"echo"', "G.echo" },
+  { "a list", "name list", "echo", "echo = 5\nsend echo", '"echo"', "G.echo" },
+  { "a word that gives a number", "name number", "level", "send level", '"level"', 'T.call(me,"level")' },
+  { "nothing else", "name", "echo", "echo\n  trees = 3\nsend echo", '"echo"', '"echo"' },
+  -- the other way round 1.1 took everything else first, and a name only if nothing else is called so
+  { "a word that gives something else", "thing name", "level", "send level", 'T.call(me,"level")', 'T.name("level")' },
+  { "a taught word that gives nothing", "thing name", "echo", "teach echo\n  x = 1\nsend echo", "nil", 'T.name("echo")' },
+  { "a name of its own, and nothing is called so", "thing name", "echo", "send echo", "nil", 'T.name("echo")' },
+}
+local function first_kinds(H)
+  local function app(kit, more) return { ["a/words"] = { name = "a", kit = kit, setup = function(a)
+    a.word { name = "level", help = "How high.", gives = "number", run = function() return 7 end }; more(a) end } } end
+  for _, c in ipairs(FIRST) do for kit = 2, 3 do
+    local vocabulary, why = load(H, app(kit, function(a)
+      a.word { name = "send", help = "Sends.", example = "send " .. c[3], takes = { { "where", c[2], choices = { c[3], "other" } } }, run = function() end } end), "a")
+    local lua, line, text = H.compiler.compile(c[4], vocabulary)
+    is(H, ("a name of the app or %s, kit %d"):format(c[1], kit), why .. tostring((lua or tostring(line) .. text):match('T%.call%(me, "send", (.-)%) ')), kit == 2 and c[5] or c[6])
+  end end
+  local function does(kinds) return function(a)
+    a.word { name = "doit", help = "Does it.", example = 'x = doit "jump"', gives = "number", takes = { { "what", kinds } }, run = function() return 3 end } end end
+  local OWN = "a, word `doit`: it gives what the taught word gives, so leave out `gives` and `finds`."
+  for kinds, want in pairs { ["number taught word"] = "", ["text taught word"] = "", ["taught word number"] = OWN } do
+    is(H, "kit 2 gives a number, " .. kinds, select(2, load(H, app(2, does(kinds)), "a")), want)
+    is(H, "kit 3 gives a number, " .. kinds, select(2, load(H, app(3, does(kinds)), "a")), OWN)
+  end
+end
+-- A word that brings a thing and gives something: in kit 1 and 2 it is only a value, whatever it gives. In kit 3 it may stand alone and have lines under
+-- it if what it gives is that thing
+local function brings_and_gives(H)
+  local function told(kit, gives, source)
+    local vocabulary, why = load(H, { ["a/words"] = { name = "a", kit = kit, setup = function(a)
+      a.word { name = "fetch", help = "Brings one.", example = "x = fetch cat", gives = gives, takes = { { "what", "new thing" } }, run = function() end }
+    end } }, "a")
+    local lua, line, text = H.compiler.compile("cat\n  n = 1\n" .. source .. "\ndog\n  m = 1", vocabulary)
+    return why .. (lua and "fine" or ("line %d: %s"):format(line, text))
+  end
+  local ALONE, LINES = "line 3: `fetch` is a value. Use it somewhere, like: `x = fetch cat`", "line 4: These lines are moved in, but `x` doesn't take lines under it."
+  for _, c in ipairs { { 1, "thing" }, { 2, "thing" }, { 3, "number" }, { 3, "thing nothing" }, { 3, "thing", "fine", "fine" } } do
+    local name = ("brings one and gives a %s, kit %d"):format(c[2], c[1])
+    is(H, name .. ", as a value", told(c[1], c[2], "x = fetch cat"), "fine")
+    is(H, name .. ", alone", told(c[1], c[2], "fetch cat"), c[3] or ALONE)
+    is(H, name .. ", with lines", told(c[1], c[2], "x = fetch cat\n  n = 2"), c[4] or LINES)
+    is(H, name .. ", told to", told(c[1], c[2], "tell dog fetch cat"), c[3] or "line 3: No `dog` knows how to `fetch`. To teach it: `teach fetch`")
+  end
+end
 local function loading(H)
   local KIT = H.module("version").kit
   local count = 0
@@ -571,7 +781,48 @@ local function loading(H)
   is(H, "each app once, used ones first", why .. table.concat(vocabulary.apps, " ") .. " " .. count, "three two one 3")
   is(H, "apps that use each other", select(2, load(H, apps, "round")), "round: it uses an app that uses it again.")
   is(H, "a newer kit", select(2, load(H, apps, "new")), ("new: it needs kit 99, and this Tell has kit %d. A newer Tell can run it."):format(KIT))
+  is(H, "a newer kit, with a field that isn't there yet", select(2, load(H, { ["new/words"] = app("new", { kit = 99, glows = true }) }, "new")),
+    ("new: it needs kit 99, and this Tell has kit %d. A newer Tell can run it."):format(KIT))
+  is(H, "a kit that is no number", select(2, load(H, { ["a/words"] = app("a", { kit = "99" }) }, "a")), "a: `kit` has to be a number, and it is a text.")
   is(H, "a field of the app", select(2, load(H, apps, "odd")), "odd: there is no field `stup`. Did you mean `setup`?")
+  for _, part in ipairs { "place", "memory", "put", "thing", "card", "change", "let", "taught" } do for kit = 1, 3 do
+    local got = select(2, load(H, { ["a/words"] = app("a", { kit = kit, setup = function(a) return a[part] end }) }, "a"))
+    is(H, ("`app.%s` in kit %d"):format(part, kit), got, kit < 3 and ("a: `app.%s` came with kit 3, so it needs `kit = 3`."):format(part) or "")
+  end end
+  for _, c in ipairs {                                                  -- { what, the app, what is told }
+    { "goes_on that is no yes", app("a", { kit = 3, goes_on = "yes" }), "a: `goes_on` has to be true, and it is a text." },
+    { "goes_on in kit 2", app("a", { kit = 2, goes_on = true }), "a: `goes_on` came with kit 3, so it needs `kit = 3`." },
+    -- each of these breaks on Tell 1.1, where kit 2 is
+    { "`check` in kit 2", app("a", { kit = 2, setup = function(a) a.word { name = "ring", help = "Rings.", example = "ring 5", takes = { { "what", "text", check = function() end } }, run = function() end } end }), "a, word `ring`, value `what`: `check` came with kit 3, so it needs `kit = 3`." },
+    { "on `anew` in kit 2", app("a", { kit = 2, setup = function(a) a.on("anew", function() end) end }), "a: `app.on(\"anew\")` came with kit 3, so it needs `kit = 3`." },
+    { "on `gone` in kit 1", app("a", { kit = 1, setup = function(a) a.on("gone", function() end) end }), "a: `app.on(\"gone\")` came with kit 3, so it needs `kit = 3`." },
+    { "on `replaced` in kit 2", app("a", { kit = 2, setup = function(a) a.on("replaced", function() end) end }), "a: `app.on(\"replaced\")` came with kit 3, so it needs `kit = 3`." },
+    { "on `replaced` in kit 3", app("a", { kit = 3, setup = function(a) a.on("replaced", function() end) end }), "" },
+    { "things of a name in kit 2", app("a", { kit = 2, setup = function(a) a.things("cat") end }), "a: `app.things(name)` came with kit 3, so it needs `kit = 3`." },
+    { "all things in kit 1", app("a", { kit = 1, setup = function(a) a.things() end }), "" },
+    { "goes_on in kit 3", app("a", { kit = 3, goes_on = true }), "" },
+    { "a setting that only its app knows", app("a", { kit = 3, setup = setting { name = "Gap", hidden = true } }), "" },
+    -- 1.1 let an app tell something called `replaced`, so one that says kit 1 or 2 still may
+    { "tells `replaced` in kit 1", gives("a", one("tells", { name = "replaced" })), "" },
+    { "tells `begins` in kit 1", gives("a", one("tells", { name = "begins" })), "a, tells `begins`: Tell tells that itself. Pick another name." },
+    { "tells `remark` in kit 2", app("a", { kit = 2, setup = one("tells", { name = "remark" }) }), "" },
+    { "tells `remark` in kit 3", app("a", { kit = 3, setup = one("tells", { name = "remark" }) }), "a, tells `remark`: Tell tells that itself. Pick another name." },
+    { "tells `replaced` in kit 3", app("a", { kit = 3, setup = one("tells", { name = "replaced" }) }), "a, tells `replaced`: Tell tells that itself. Pick another name." },
+    { "a moment there is not", app("a", { kit = 3, setup = function(a) a.on("anwe", run) end }), "a: there is no moment `anwe`. Did you mean `anew`?" },
+  } do is(H, c[1], select(2, load(H, { ["a/words"] = c[2] }, "a")), c[3]) end
+  do                                                                 -- one that only its app knows: it is there for the app, and not for what reads the vocabulary
+    local said, why, T = load(H, { ["a/words"] = app("a", { kit = 3, setup = setting { name = "Gap", hidden = true } }) }, "a")
+    is(H, "a hidden setting is only the app's", why .. tostring(said.settings.Gap) .. T.settings.Gap.start .. H.module("kit/list").facts(T, "a"), "nil1\n")
+  end
+  do                                                                 -- what Tell keeps on a thing is known to who describes a setting, or an app could write over it
+    local T = H.small("games", WITH_PART, 2)
+    local free = {}
+    for _, t in ipairs(T.things) do for k in next, t do if type(k) == "string" and k:find("^%u") then
+      local why = select(2, load(H, { ["a/words"] = app("a", { kit = 3, setup = setting { name = k, hidden = true } }) }, "a"))
+      if not why:find("Tell keeps something by that name", 1, true) then free[#free + 1] = k end
+    end end end
+    is(H, "no hidden setting has a name that Tell uses", #T.things .. table.concat(free, " "), "3")
+  end
   is(H, "an app without a name", select(2, load(H, apps, "bare")), "bare: `name` is missing.")
   local said, bad = load(H, apps, "quiet")
   is(H, "without", bad .. tostring(said.words.sound.value) .. tostring(said.words.ring ~= nil) .. said.words.sound.app, "truetruequiet")
@@ -685,9 +936,9 @@ local function apps_stay_outside(H)
   T = nil
   is(H, "no app asks for a T", table.concat(asked, " "), "")
 end
-return { app = app, small = { [me] = small }, main = function(H)
+return { app = app, small = { games = { with_part = WITH_PART }, [me] = small }, main = function(H)
   runs(H)
   for _, c in ipairs(TOLD) do c[1] = "kit, before it runs: " .. c[1]:gsub("^kit, before it runs: ", "") end
   H.planted(me, TOLD)
-  slips(H); makers(H); loading(H); another_field(H); calls(H); left_out(H); moments(H); apps_stay_outside(H)
+  slips(H); makers(H); first_kinds(H); brings_and_gives(H); loading(H); another_field(H); calls(H); left_out(H); moments(H); apps_stay_outside(H)
 end }

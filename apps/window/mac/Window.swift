@@ -37,14 +37,17 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     let editor = Editor.make(), editorScroll: NSScrollView, textStrip = Strip("your program")
     let stage = Stage(frame: .zero), stageStrip = Strip("screen 800 x 600"), printed = Printed(frame: .zero), printedStrip = Strip("printed")
     let pane: PagePane
-    private(set) var program: Control!, tabs: [(String, Control)] = [], main: Control!, menu: DropDown?
+    private(set) var program: Control!, tabs: [(String, Control)] = [], main: Control!, again: Control!, menu: DropDown?
     let nameField = NSTextField(), nameFrame = KeysFrame(), nameBack = Flipped()
-    private(set) var run: Run?, url: URL!
+    private(set) var run: Run?, url: URL!, loads = 0                   // loads: how many saves were taken over, for the checks
     private var saved: String?                                         // what the file holds. nil: there is no file
-    private var usesKeys = false, first = false, typedSince = false, stuck = false
+    private var usesKeys = false, first = false, typedSince = false, stuck = false, waits = false      // first: the first answer is still to come. waits: a save has no answer yet
+    private var wrong: Int?                                            // what was saved last can't run, because of that line (0: nobody knows which), and the last good one goes on
+    private var ended = "nothing runs yet", just = ""                  // for the strip: while nothing runs, and what happened a moment ago
     private var timer: Timer?, keepTimer: Timer?, watching: NSKeyValueObservation?, awake: NSObjectProtocol?
-    private var over: Control?, notice = ""
-    private static let kept = 0.5, late = 0.5                          // seconds: after the last key; without an answer. Both from the plan
+    private var over: Control?, notice = "", brief = "", moment: Timer?      // brief: what `notice` only says for a moment
+    private static let kept = 0.5                                      // seconds after the last key, from the plan
+    private static let seen = 2.0                                      // seconds that something is said for a moment: as long as `say` shows a text
 
     init(home: String?, resources: URL) {
         self.resources = resources; files = Files(home: home)
@@ -79,7 +82,8 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
                 ("words", Control(.tab, "words", hint: "what you can write here: `say`, `move`, `color` and all the others.") { [weak self] in self?.toggle("words") }),
                 ("library", Control(.tab, "library", hint: "words for lists, texts, dates and files: `sorted`, `split`, `date`, `save`.") { [weak self] in self?.toggle("library") })]
         main = Control(.main, "save and run", hint: "") { [weak self] in guard let self else { return }; if self.run != nil { self.stop() } else { self.save() } }
-        ([program, main] + tabs.map { $0.1 }).forEach(bar.addSubview)
+        again = Control(.box, "start over", hint: "runs your program from the beginning. cmd-R does the same.") { [weak self] in self?.startOver() }
+        ([program, again, main] + tabs.map { $0.1 }).forEach(bar.addSubview)
         nameField.isBordered = false; nameField.drawsBackground = true; nameField.backgroundColor = Style.bg; nameField.textColor = Style.bone; nameField.font = Style.word; nameField.focusRingType = .none
         nameField.cell?.isScrollable = true; nameField.cell?.wraps = false; nameField.delegate = self; nameField.setAccessibilityLabel("the name of your program")
         nameBack.addSubview(nameField); nameBack.addSubview(nameFrame); nameBack.isHidden = true; bar.addSubview(nameBack)
@@ -89,11 +93,10 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         pane.onStep = { [weak self] in self?.files.state.step = $0; self?.files.keepState() }
         editor.onEdit = { [weak self] in self?.edited() }
         editor.onCaret = { [weak self] in self?.refresh() }
-        editor.onEscape = { [weak self] in self?.closeMenu() }
+        editor.onEscape = { [weak self] in self?.closeMenu() }; editor.onWords = { [weak self] in self?.closeMenu() }
         editor.suggest?.onChange = { [weak self] in guard let self else { return }; if self.wordsOpen { self.closeMenu() }; self.refresh() }
         stage.send = { [weak self] in self?.run?.send($0) }; stage.isLive = { [weak self] in self?.run != nil }
         printed.onAnswer = { [weak self] in self?.answer($0) }
-        stageStrip.status = "nothing runs yet"
     }
 
     private func place(_ r: NSRect) {
@@ -119,8 +122,8 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         for c in [program!] + tabs.map({ $0.1 }) { c.frame = NSRect(x: at, y: 5, width: c.wide, height: Style.control); at += c.wide + 4 }
         let w = Style.width("save and run", Style.word) + 24
         main.frame = NSRect(x: bar.bounds.width - w - Style.pad, y: 5, width: w, height: Style.control)
-        bar.nameStart = at + Style.pad; bar.nameEnd = main.frame.minX - Style.pad
-        nameBack.frame = NSRect(x: bar.nameEnd - 220, y: 5, width: 220, height: Style.control); nameFrame.frame = nameBack.bounds; nameField.frame = nameBack.bounds.insetBy(dx: 8, dy: 3)
+        again.frame = NSRect(x: main.frame.minX - Style.gap - again.wide, y: 5, width: again.wide, height: Style.control)
+        bar.nameStart = at + Style.pad
         menu?.frame = root.bounds
         refresh()
     }
@@ -133,6 +136,8 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         if let t = r as? NSTextView, t.isFieldEditor { return (t.delegate as? NSTextField) === nameField ? .name : .question }
         return .page
     }
+    /// how the program is doing, at the right of the strip above the screen
+    private var doing: String { run == nil ? ended : stuck ? "still busy" : wrong != nil ? "the last good one goes on" : just.isEmpty ? "running" : just }
     private var wordsOpen: Bool { editor.suggest?.isOpen ?? false }
     func refresh() {
         guard url != nil else { return }
@@ -145,24 +150,41 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         }
         frame.isHidden = k == .page || k == .name || (k == .question && !printed.asks); frame.needsDisplay = true
         bar.say(Files.name(url), unsaved: isUnsaved)
+        again.isHidden = run == nil
+        let end = (run == nil ? main : again).frame.minX - Style.pad   // the name has the room that is left
+        if bar.nameEnd != end {
+            bar.nameEnd = end; bar.needsDisplay = true
+            nameBack.frame = NSRect(x: end - 220, y: 5, width: 220, height: Style.control); nameFrame.frame = nameBack.bounds; nameField.frame = nameBack.bounds.insetBy(dx: 8, dy: 3)
+        }
         main.title = run == nil ? "save and run" : "stop"
-        main.hint = run == nil ? "saves your program and runs it. cmd-S does the same." : "ends your program. your text stays. cmd-S saves and runs it again."
+        main.hint = run == nil ? "saves your program and runs it. cmd-S does the same." : "ends your program. your text stays."
+        stageStrip.status = doing
         textStrip.status = editor.lineCount == 1 ? "1 line" : "\(editor.lineCount) lines"
         printedStrip.status = printed.lines.isEmpty ? "" : printed.lines.count == 1 ? "1 line" : "\(printed.lines.count) lines"
         for (n, c) in tabs { c.on = files.state.page == n }
         let place = "line \(editor.line(at: editor.selectedRange().location))"
         if let c = over { hint.say(c.look == .row ? "" : c.title, c.hint, place) }
         else if !notice.isEmpty { hint.say("", notice, place) }
+        else if stuck && waits { hint.say("", Run.saveWaits, place) }
         else {
             switch k {
             case .stage: hint.say("", "keys go to the program. click the text to write on.", place)
             case .question: hint.say("", "type your answer and press enter.", place)
             case .name: hint.say("", "type the name and press enter. escape leaves it as it was.", place)
-            default: hint.say("", wordsOpen ? editor.suggest!.hint : k == .text && editor.lineIsEmpty ? "ctrl-space shows the words that fit here." : "type your program. cmd-S saves and runs it.", place)
+            default: hint.say("", wordsOpen ? editor.suggest!.hint : wrong.map { ($0 > 0 ? "line \($0) needs a look. " : "this can't run. ") + "the last good one goes on." }
+                              ?? (k == .text && editor.lineIsEmpty ? "ctrl-space shows the words that fit here." : run == nil ? "type your program. cmd-S saves and runs it." : "change something. cmd-S saves it, and what you didn't change goes on."), place)
             }
         }
     }
-    func tell(_ text: String) { notice = text; refresh() }
+    func tell(_ text: String) { hush(); notice = text; refresh() }
+    /// for a moment: in the strip, and in the hint line if nothing stands there that has to be read
+    private func tell(briefly strip: String, _ text: String) {
+        hush(); just = strip
+        if notice.isEmpty { notice = text; brief = text }
+        moment = Timer.scheduledTimer(withTimeInterval: Self.seen, repeats: false) { [weak self] _ in self?.hush(); self?.refresh() }
+        refresh()
+    }
+    private func hush() { moment?.invalidate(); just = ""; if notice == brief { notice = "" }; brief = "" }
 
     // text and files
     var isUnsaved: Bool { editor.string != (saved ?? "") }
@@ -186,8 +208,8 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             guard keep() else { closeMenu(); return }
             end(); notice = ""; closeMenu(); closeName()
             let typed = files.unsavedText(of: to)
-            url = to; editor.suggest?.words.program(to); saved = typed == nil ? text : files.began(of: to); editor.setText(typed ?? text ?? "")
-            printed.clear(); stage.picture = Picture(); stageStrip.status = "nothing runs yet"
+            url = to; editor.suggest?.words.program(to); saved = typed == nil ? text : files.began(of: to); editor.setText(typed ?? text ?? "", file: saved ?? "")
+            printed.clear(); stage.picture = Picture(); ended = "nothing runs yet"
             files.state.last = to.path; files.keepState()
             window.makeFirstResponder(editor); refresh()
         } catch { tell((error as? Told)?.text ?? "") }
@@ -214,20 +236,38 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             if let now = try files.read(url), now != saved, now != text { other = try files.beside(url, now) }
             try files.save(text, url)
         } catch { let e = (error as? Told)?.text ?? ""; keep(); tell(e); return }
-        saved = text; files.forget(url); keepTimer?.invalidate()
-        start()
+        let same = text == saved
+        saved = text; files.forget(url); keepTimer?.invalidate(); editor.isSaved()
+        load(same)
         if let other { tell("`\(Files.name(url))` was changed by something else too. that text is now `\(Files.name(other))`.") }
     }
 
     // running
+    /// The file was saved, and the program that runs takes over what is new in it, as soon as it answers: a save never ends it, or what somebody reached would be gone.
+    /// Only one that hasn't said yet whether it can run at all is begun anew.
+    /// same: nothing in it is new
+    private func load(_ same: Bool) {
+        guard let run, !first else { return start() }
+        let same = same && !waits && wrong == nil
+        editor.programComes(files.bytes(url), waiting: run.handed); run.hand(Run.goOn); waits = true; typedSince = false
+        if same { tell(briefly: "nothing new", Self.nothingNew) } else { notice = ""; refresh() }
+    }
+    private static let nothingNew = "nothing was changed, so it goes on as it was. cmd-R runs it from the beginning."
+    /// from the beginning, with what was last saved. In a process of its own, so it helps one that hangs too
+    func startOver() {
+        closeMenu(); closeName(); editor.suggest?.close(); notice = ""
+        guard files.exists(url) else { return tell("save your program first: cmd-S.") }
+        start()
+        if isUnsaved { tell("this is what you last saved. cmd-S saves what you changed since.") } else { tell(briefly: "from the beginning", "your program runs from the beginning.") }
+    }
     private func start() {
         end()
-        editor.programStarts(); printed.clear(); stage.picture = Picture()
-        first = true; usesKeys = false; typedSince = false; stuck = false; stageStrip.status = "running"
+        editor.programStarts(files.bytes(url)); printed.clear(); stage.picture = Picture()
+        first = true; usesKeys = false; typedSince = false; stuck = false; waits = false; ended = ""
         let r = Run(most: Picture.most)
-        r.onStep = { [weak self, weak r] lines in if let self, self.run === r { self.step(lines.compactMap { Event($0) }, Picture(lines)) } }
+        r.onStep = { [weak self, weak r] lines in if let self, self.run === r { self.step(Event.all(lines), Picture(lines)) } }
         r.onEnd = { [weak self, weak r] in if let self, self.run === r { self.stoppedByItself() } }
-        do { try r.start(lua: resources.appendingPathComponent("lua"), folder: resources.appendingPathComponent("tell"), file: url, app: "window") } catch { stageStrip.status = ""; tell("your program couldn't be started. your text is safe."); return }
+        do { try r.start(lua: resources.appendingPathComponent("lua"), folder: resources.appendingPathComponent("tell"), file: url, app: "window") } catch { tell("your program couldn't be started. your text is safe."); return }
         run = r
         awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "a program runs")
         let t = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in self?.tick() }
@@ -237,30 +277,43 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private func tick() {
         guard let run else { return }
         run.tick(); printed.flush(slowly: true)
-        let late = run.late > Self.late
-        if late != stuck { stuck = late; stageStrip.status = late ? "still busy" : "running" }
+        if run.isLate != stuck { stuck = run.isLate; refresh() }
     }
-    private func step(_ events: [Event], _ picture: Picture) {
-        var asked = false, moved = false
+    /// what the player said in one step
+    func step(_ events: [Event], _ picture: Picture) {
+        var asked = false, moved = false, taken = false, slipped = false
+        waits = run?.keeps(Run.goOn) ?? false; stuck = false
+        editor.hold(); defer { editor.letGo() }
         for e in events {
             switch e {
             case .print(let t): printed.add(t)
             case .lost(let n): printed.add("... \(n) more lines ...", dim: true)
             case .ask(let t): printed.add(t); printed.flush(); printed.open(); asked = true
             case .answered: if printed.asks { printed.close(); moved = keys == .question }
-            case .again: stage.letGo()
+            case .again: stage.letGo(); editor.programTook(over: true)
             case .usesKeys: usesKeys = true
             case .usesMouse: break
-            case .problem(let l, let t): editor.tell(l, t)
-            case .mistake(let l, let t):
-                printed.flush(); end()
-                stage.picture = Picture(); stageStrip.status = l > 0 ? "line \(l) needs a look" : "needs a look"
-                editor.tell(l, t); window.makeFirstResponder(editor); refresh(); return
+            case .loaded:
+                editor.programTook(); wrong = nil; usesKeys = false; taken = true; loads += 1      // which keys and whether is said right after it
+                if notice != Self.nothingNew { tell(briefly: "saved", "saved. what you didn't change goes on. cmd-R runs all of it from the beginning.") }
+            case .problem(let s): editor.tell(problem: s)
+            case .remark(let s): editor.tell(remark: s)
+            case .changed: editor.forgetProblems()
+            case .mistake(let s):
+                let there = editor.tell(mistake: s)
+                if first {                                             // nothing ran before it
+                    printed.flush(); end()
+                    stage.picture = Picture(); ended = s.line > 0 ? "line \(s.line) needs a look" : "needs a look"
+                } else { wrong = s.line; slipped = true }
+                hush()
+                window.makeFirstResponder(editor)
+                if !there { tell("what you saved can't run because of line \(s.line). you changed that line since, so save again.") }
+                if first { refresh(); return }
             }
         }
         stage.picture = picture; printed.flush(slowly: true)
         // the keys go where they are needed, but never away from someone who is typing
-        if asked && !typedSince { focusQuestion() } else if (first && !typedSince) || moved { if printed.asks { focusQuestion() } else { window.makeFirstResponder(usesKeys ? stage : editor) } }
+        if slipped {} else if asked && !typedSince { focusQuestion() } else if ((first || taken) && !typedSince) || moved { if printed.asks { focusQuestion() } else { window.makeFirstResponder(usesKeys ? stage : editor) } }
         first = false; refresh()
     }
     private func focusQuestion() { window.makeFirstResponder(printed.box) }
@@ -272,16 +325,16 @@ final class Window: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func end() {
         guard let r = run else { return }
-        stage.letGo(); r.kill(); run = nil; timer?.invalidate(); timer = nil
+        stage.letGo(); r.kill(); run = nil; timer?.invalidate(); timer = nil; wrong = nil; just = ""
         if let a = awake { ProcessInfo.processInfo.endActivity(a); awake = nil }
         let had = keys
         printed.flush(); printed.close()
         if had == .stage || had == .question { window.makeFirstResponder(editor) }
     }
-    func stop() { if run != nil { end(); stageStrip.status = "stopped"; refresh() } }
+    func stop() { if run != nil { end(); ended = "stopped"; refresh() } }
     private func stoppedByItself() {
         let text = "the program stopped by itself. your text is safe."
-        printed.add(text, dim: true); end(); stageStrip.status = "stopped by itself"; tell(text)
+        printed.add(text, dim: true); end(); ended = "stopped by itself"; tell(text)
     }
 
     // pages and the menu

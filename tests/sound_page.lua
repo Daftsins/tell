@@ -4,6 +4,7 @@
 --   Turned: `amount` to 960 at sample 2    a hand turns that knob just before that sample, the first one being 1
 --   Comes out: 0.5, 0.25, 0.125            to 9 digits. Or `Comes out left: ...` and `Comes out right: ...`
 --   On line 3 Tell says: ...               before it begins, or, with samples above it, while it plays
+--   On line 1 Tell remarks: ...            it plays, but that line may not be meant so
 -- Each word of the app `sound` and of the library that a sound may have, each of Tell's words that it may have, and each row of compiler/sound/refused.lua needs its place.
 local PAGE, APP, RATE = "SOUND.md", "sound", 48000
 local TELLS = "every if else repeat stop teach give is not and or yes no use"
@@ -39,13 +40,15 @@ local function reads(l, e)                                           -- see `exa
   return false
 end
 
--- { left, right, tells = { { line, text } } }, and the row of refused.lua if it was refused
+-- { left, right, tells = { { line, text } }, remarks = the same }, and the row of refused.lua if one was told
 local function played(H, compile, row, vocabulary, joined, e)
   local source = joined(e)
   local before = e.other and select(2, e.other.code:gsub("\n", "")) + 1 or 0
   local ok, facts, text = compile(source, vocabulary)
-  if not ok then return { tells = { { line = facts - before, text = text } } }, row() end
-  if not e.goes then return { tells = {} } end
+  if not ok then return { tells = { { line = facts - before, text = text } }, remarks = {} }, row() end
+  local remarks = {}
+  for i, r in ipairs(facts.remarks) do remarks[i] = { line = r.line - before, text = r.text } end
+  if not e.goes then return { tells = {}, remarks = remarks }, row() end
   local sound, told, n = H.sound(APP, source), {}, #e.goes.left
   local p, out, knob = sound.new(RATE, told), { {}, {} }, nil
   for i = 1, n do out[1][i], out[2][i] = 0.0, 0.0 end
@@ -53,16 +56,14 @@ local function played(H, compile, row, vocabulary, joined, e)
   local at = knob and e.turned.at or n + 1
   p.play(e.goes.left, e.goes.right, out[1], out[2], 1, at - 1)
   if knob then p.turn(knob, e.turned.value); p.play(e.goes.left, e.goes.right, out[1], out[2], at, n) end
-  local got = { left = out[1], right = out[2], tells = {} }
+  local got = { left = out[1], right = out[2], tells = {}, remarks = remarks }
   for line, why in pairs(told) do if why ~= 0 then got.tells[#got.tells + 1] = { line = line - before, text = sound.why[why] } end end
   table.sort(got.tells, function(a, b) return a.line < b.line end)
-  return got
+  return got, row()
 end
-local function differs(e, got)                                       -- nothing, or what isn't as the page says
-  for i = 1, math.max(#e.tells, #got.tells) do
-    local function said(t) return t and ("line %s: %s"):format(tostring(t.line), t.text) or "(no message)" end
-    if said(e.tells[i]) ~= said(got.tells[i]) then return ("message %d should be `%s` and is `%s`"):format(i, said(e.tells[i]), said(got.tells[i])) end
-  end
+local function differs(rules, e, got)                                       -- nothing, or what isn't as the page says
+  local other = rules.told_other(e, got)
+  if other then return other end
   if (e.goes ~= nil) ~= (e.shows ~= nil) then return "`Goes in` and `Comes out` belong together" end
   for _, side in ipairs(e.shows and { "left", "right" } or {}) do
     local want, is = e.shows[side], got[side]
@@ -85,18 +86,19 @@ local function main(H)
     H.try(name, function()
       local got, refused = played(H, compile, row, vocabulary, rules.joined, e)
       if refused then seen[refused] = true end
-      local note = differs(e, got)
+      local note = differs(rules, e, got)
       H.check(name, not note, note)
       -- is a change noticed? One number of what comes out, and one letter of what is told
       if e.shows then
         local x = e.shows.right
         x[#x] = x[#x] + 0.001
-        if not differs(e, got) then missed[#missed + 1] = name end
+        if not differs(rules, e, got) then missed[#missed + 1] = name end
         x[#x] = x[#x] - 0.001
       end
-      if e.tells[1] then
-        e.tells[1].text = e.tells[1].text .. "x"
-        if not differs(e, got) then missed[#missed + 1] = name end
+      local one = e.tells[1] or e.remarks[1]
+      if one then
+        one.text = one.text .. "x"
+        if not differs(rules, e, got) then missed[#missed + 1] = name end
       end
     end)
   end

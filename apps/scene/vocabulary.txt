@@ -1,0 +1,17 @@
+uses library
+without print
+without ask
+setting light number
+setting light from 0
+setting light to 10
+setting light start 0
+setting text text
+setting text start ""
+setting x number
+setting x from 0
+setting x to 400
+setting x start 0
+setting y number
+setting y from 0
+setting y to 300
+setting y start 0

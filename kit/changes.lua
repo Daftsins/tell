@@ -84,7 +84,9 @@ local function other_in_sound(tell, old, new)                        -- a word o
 end
 local function word_broken(tell, old, new)
   takes_broken(tell, old, new)
-  if old.gives ~= new.gives or old.finds ~= new.finds then tell("gives another kind") end
+  -- one that gave nothing could only stand alone, and one that hands out the thing it brings still may
+  local still = not old.gives and new.alone
+  if old.gives ~= new.gives and not still or old.finds ~= new.finds then tell("gives another kind") end
   for _, part in ipairs(sorted(old.part)) do
     if not new.part[part] then tell(("has no part `%s` any more"):format(part))
     elseif new.part[part] ~= old.part[part] then tell(("has another kind of `%s`"):format(part)) end

@@ -1,5 +1,5 @@
 -- <lua5.4> skill/tests/check.lua TASK ANSWER     from Tell's folder: is every fact of that task a yes? ANSWER is a folder with
---   `mine.tell` in it (13: `words.lua` and `clouds.tell`), or a program. One line for each fact. Ends with 1 if one is a no.
+--   `mine.tell` in it (13: `words.lua` and `clouds.tell`, 14: `words.lua` and `host.lua`), or a program. One line for each fact. Ends with 1 if one is a no.
 -- <lua5.4> skill/tests/check.lua play TASK       what comes out of the program of an explanation, for the second judge
 -- Programs are played through tests/host.lua, and the facts are looked for in what comes out: what is asked, printed, told,
 -- and every thing in the picture. No name that a program gave counts. The facts stand in tasks.md.
@@ -22,6 +22,7 @@ local function play(app, source, seconds, seed, act, see, hears)
   for name, fn in pairs(hears or {}) do heard[name] = fn end
   heard.problem = function(line, text) fact(0, false, ("line %s: %s"):format(tostring(line), text)) end
   heard.bug = function(text) fact(0, false, "Tell itself: " .. tostring(text)) end
+  heard.remark = function() end                                      -- it runs, so it is no mistake
   local ok, line, text = run:start(source)
   if not ok then fact(0, false, ("line %s: %s"):format(tostring(line), text)) return nil end
   for step = 1, f(seconds) do
@@ -494,27 +495,184 @@ function INSIDE.clouds()
   fact(6, facts[0] == nil, facts[0] and facts[0].why); fact(6, moves, "nothing goes to the right")
 end
 local function quoted(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
+-- ---------------------------------------------------------------- the flags, inside a copy of Tell that has them
+function INSIDE.flags()
+  -- plays a program with flags. Gives the run, look() for what hangs there, and what was told
+  local function begin(source)
+    local run, _, heard = H.fresh(1, "flags")
+    local told = {}
+    for _, name in ipairs { "problem", "bug", "replaced" } do heard[name] = function(...) told[#told + 1] = name .. " " .. tostring((select(select("#", ...), ...))) end end
+    heard.replaced = function() told[#told + 1] = "replaced" end
+    heard.print, heard.remark = function() end, function() end
+    local function hang()
+      local all = run:look("flags")
+      if type(all) ~= "table" then return "no list: " .. tostring(all) end
+      local r = {}
+      for i, v in ipairs(all) do r[i] = tostring(v) end
+      return table.concat(r, " ")
+    end
+    if source then
+      local ok, line, text = run:start(source)
+      if not ok then error(("line %s: %s"):format(tostring(line), text), 0) end
+    end
+    return run, hang, told
+  end
+  local function up_to(run, seconds) run:go_to(seconds * run.SECOND) end
+  local function looks(n, what, got, want) fact(n, got == want, ("%s: `%s`, and it should be `%s`"):format(what, got, want)) end
+  local function part(n, fn) local ok, why = pcall(fn); fact(n, ok, why) end
+
+  part(1, function()
+    local app = dofile("apps/flags/words.lua")
+    fact(1, type(app) == "table" and app.kit == 3, "kit = " .. tostring(type(app) == "table" and app.kit)); begin()
+  end)
+  part(2, function()
+    local run, hang, told = begin('raise "red blue white"')
+    for _, w in ipairs { { 0.1, "red" }, { 0.9, "red" }, { 1.1, "red blue" }, { 1.9, "red blue" }, { 2.1, "red blue white" }, { 9, "red blue white" } } do
+      up_to(run, w[1]); looks(2, ("after %.1f s"):format(w[1]), hang(), w[2]) end
+    looks(2, "what is told", table.concat(told, ", "), "")
+    run, hang = begin('raise "yellow black yellow"'); up_to(run, 3); looks(2, "the others, and one twice", hang(), "yellow black yellow")
+  end)
+  part(3, function()
+    for _, c in ipairs { { "blue gren white", 15, 18 }, { "blu", 10, 12 }, { "red red reds", 18, 21 } } do
+      local run, hang, told = begin()
+      local ok, line, text, from, to = run:start('raise "red"\nwhen clock.passed > 100\n  raise "' .. c[1] .. '"')
+      looks(3, c[1], ("%s %s %s %s"):format(tostring(ok), tostring(line), tostring(from), tostring(to)), ("nil 3 %d %d"):format(c[2], c[3]))
+      fact(3, not ok and type(text) == "string", "it says nothing"); looks(3, "what hangs there", hang(), ""); looks(3, "what is told", table.concat(told, ", "), "")
+    end
+  end)
+  local SHIP = 'ship\n  wait 1s\n  raise "red blue"\n'
+  local function boat(lines) return SHIP .. "boat\n  " .. lines end
+  local function replace(run, source, told)
+    local ok, line, text = run:replace(source)
+    if not ok then error(("not taken, line %s: %s"):format(tostring(line), text), 0) end
+    fact(4, told[#told] == "replaced", "all of it begins anew")
+  end
+  for _, at in ipairs { 0.5, 1.5 } do                                -- in the middle of the wait, and between two flags
+    part(4, function()
+      local run, hang, told = begin(boat('raise "white"')); up_to(run, at)
+      replace(run, boat('raise "black"'), told)
+      up_to(run, 1.9); fact(4, hang():gsub("%s*black%s*", "") == "red", ("changed at %.1f s, at 1.9 s: `%s`"):format(at, hang()))
+      up_to(run, 9); local _, red = hang():gsub("red", ""); local _, blue = hang():gsub("blue", "")
+      fact(4, red == 1 and blue == 1, ("changed at %.1f s, at 9 s: `%s`"):format(at, hang()))
+    end)
+    part(5, function()
+      local run, hang, told = begin(boat('raise "white"')); up_to(run, at)
+      local ok = run:replace(boat('raise "white yellow"')); fact(5, ok, "it isn't taken"); up_to(run, 9)
+      local _, white = hang():gsub("white", ""); fact(5, white == 1, "with one more: " .. hang())
+      ok = run:replace(boat('raise "black"')); fact(5, ok, "it isn't taken"); up_to(run, 20)
+      local _, black = hang():gsub("black", ""); fact(5, black == 1 and not hang():find("white") and not hang():find("yellow"), "with another: " .. hang())
+      fact(5, #told == 2, table.concat(told, ", "))
+    end)
+    part(6, function()
+      for _, wrong in ipairs { 'raise "black"\n  print 1 / 0', 'raise "blck"' } do
+        local run, hang = begin(boat('raise "white"')); up_to(run, at)
+        local was, ok = hang(), run:replace(boat(wrong))
+        fact(6, not ok, "it is taken"); looks(6, "right after " .. wrong:gsub("\n", " / "), hang(), was)
+        up_to(run, 9); looks(6, "and the rest later", hang(), "white red blue")
+      end
+    end)
+  end
+end
+-- Does their host, and notes what it does with Tell: a line that begins with NOTE. what: `plain`; `start` or `replace` gets another program in the place
+-- of its first; `says`: what it does with a mistake and with a remark
+local NOTE = "\1"
+local OTHER = { wrong = 'n = 1\nwhen n > 5\n  raise "red gren"', slip = 'player1 = 0\nplayer2 = 0\nraise "red"\nprint player1' }
+function INSIDE.host(what)
+  io.stdout:setvbuf("no")
+  local out, real, given = io.stdout, dofile, false
+  local function note(...) out:write("\n", NOTE, table.concat({ ... }, " "), "\n") end
+  local way, other = what:match("^(%a+) (%a+)$")
+  local function wrapped(run)
+    local function does(name) return function(_, source)
+      if what == "says" then for _, k in ipairs { "problem", "remark" } do
+        local fn = rawget(run.hears, k)
+        note(k); if fn then fn(1, "SOMETHING", 1, 3) else note("nobody") end
+      end note("end"); os.exit(0) end
+      if name == way and not given then given, source = true, OTHER[other] end
+      local r = { run[name](run, source) }
+      note("did", name, tostring(r[1]))
+      if not r[1] and source == OTHER[other] then note("gave", tostring(r[2]), tostring(r[4]), tostring(r[5]), tostring(r[3])) end
+      return (table.unpack or unpack)(r, 1, 5)
+    end end
+    local own = { start = does "start", replace = does "replace", reload = does "reload" }
+    return setmetatable({}, { __index = function(_, k)
+      local v = own[k] or run[k]
+      if own[k] or type(v) ~= "function" then return v end
+      return function(_, ...) return v(run, ...) end
+    end })
+  end
+  function dofile(path)
+    local r = real(path)
+    if type(path) ~= "string" or not path:find("tell%.lua$") then return r end
+    local tell = setmetatable({}, { __index = r })
+    function tell.open(options)
+      local hears = options.hears or {}
+      for _, k in ipairs { "begins", "replaced", "bug" } do local fn = hears[k]; hears[k] = function(...) note("heard", k); if fn then fn(...) end end end
+      local all = {}
+      for k, v in pairs(options) do all[k] = v end
+      all.hears = hears                                              -- the host's own table: it may put more into it
+      return wrapped(r.open(all))
+    end
+    return tell
+  end
+  arg = { [0] = "apps/flags/host.lua" }
+  dofile("apps/flags/host.lua")
+  note("ended")
+end
 local function run_it(command)                                       -- did it end well, and what it said
   local p = io.popen(command .. " 2>&1; echo \"ended $?\"")
   local all = p:read("*a"); p:close()
   return all:match("ended (%d+)%s*$") == "0", (all:gsub("ended %d+%s*$", ""))
 end
-check["13"] = function(_, _, folder)
+-- A copy of Tell. Gives its folder, and how a command begins that runs Lua in it
+local function copy()
   local ok, tell = run_it("mktemp -d"); tell = tell:gsub("%s+$", "")
   assert(ok, tell)
   assert(run_it(("cp -R *.lua *.md compiler kit tests apps skill %s/"):format(quoted(tell))))
+  local lua = LUA:find("^/") and LUA or select(2, run_it("pwd")):gsub("%s+$", "") .. "/" .. LUA
+  return tell, "cd " .. quoted(tell) .. " && " .. quoted(lua) .. " "
+end
+-- the facts that a part of INSIDE finds there. which: those it is asked about
+local function inside_says(inside, part, which)
+  local fine, said = run_it(inside .. "skill/tests/check.lua inside " .. part)
+  local any = false
+  for n, yes, why in said:gmatch("fact (%d): (%a+) ?([^\n]*)") do any = true; fact(tonumber(n), yes == "yes", why) end
+  if not any then for _, n in ipairs(which) do fact(n, false, said:sub(1, 300)) end end
+  if not fine and any then fact(0, not said:find("mistakes: no"), said) end
+end
+check["14"] = function(_, _, folder)
+  local tell, inside = copy()
+  local app = tell .. "/apps/flags"
+  if not run_it(("mkdir %s && cp -R %s/. %s/"):format(quoted(app), quoted(folder), quoted(app))) or not read(app .. "/words.lua") then
+    for n = 1, 7 do fact(n, false, "there is no words.lua") end return end
+  inside_says(inside, "flags", { 1, 2, 3, 4, 5, 6 })
+  if not read(app .. "/host.lua") then fact(4, false, "there is no host.lua"); fact(7, false, "there is no host.lua") return end
+  local function host(what) return run_it(inside .. "skill/tests/check.lua inside host " .. quoted(what)) end
+  local fine, said = host("plain")
+  fact(0, fine and said:find(NOTE .. "ended", 1, true), "the host: " .. said:sub(-400)); fact(0, not said:find(NOTE .. "heard bug", 1, true), "the host: a mistake of the app")
+  fact(4, said:find(NOTE .. "did replace true", 1, true) and said:find(NOTE .. "heard replaced", 1, true), "the host never replaces a program so that the rest goes on")
+  _, said = host("says")
+  local problem, remark = said:match(NOTE .. "problem\n(.-)\n" .. NOTE .. "remark\n(.-)\n" .. NOTE .. "end")
+  local function shows(s) return s and s:find("SOMETHING", 1, true) and s:find("1", 1, true) and s:find("3", 1, true) end
+  fact(7, shows(problem), "of a problem it prints: " .. tostring(problem or said)); fact(7, shows(remark), "of a remark it prints: " .. tostring(remark))
+  fact(7, problem ~= remark, "both look alike: " .. tostring(remark))
+  for _, way in ipairs { "start", "replace" } do
+    _, said = host(way .. " wrong")
+    local line, from, to, text = said:match(NOTE .. "gave (%S+) (%S+) (%S+) ([^\n]*)")
+    local shown = said:gsub(NOTE .. "[^\n]*", "")
+    local function has(s) return s and shown:find(s, 1, true) end
+    fact(7, line == "3" and has(text) and has(line) and has(from) and has(to), ("a wrong program for `%s`: %s"):format(way, shown:sub(1, 300)))
+  end
+  _, said = host("start slip")
+  fact(7, said:find("line 2") and said:find("Did you mean `player1`", 1, true) or said:find("2[^\n]*Did you mean `player1`"), "a slip: " .. said:sub(1, 300))
+  run_it("rm -rf " .. quoted(tell))
+end
+check["13"] = function(_, _, folder)
+  local tell, inside = copy()
   local ours, theirs = tell .. "/apps/catch/words.lua", folder .. "/words.lua"
   if not run_it(("cp %s %s"):format(quoted(theirs), quoted(ours))) then for n = 1, 6 do fact(n, false, "there is no words.lua") end return end
   run_it(("cp %s %s/"):format(quoted(folder .. "/clouds.tell"), quoted(tell)))
-  local lua = LUA:find("^/") and LUA or read("tell.lua") and select(2, run_it("pwd")):gsub("%s+$", "") .. "/" .. LUA
-  local inside = "cd " .. quoted(tell) .. " && " .. quoted(lua) .. " "
-  for _, part in ipairs { "word", "clouds" } do
-    local fine, said = run_it(inside .. "skill/tests/check.lua inside " .. part)
-    local any = false
-    for n, yes, why in said:gmatch("fact (%d): (%a+) ?([^\n]*)") do any = true; fact(tonumber(n), yes == "yes", why) end
-    if not any then for _, n in ipairs(part == "word" and { 1, 2, 3 } or { 6 }) do fact(n, false, said:sub(1, 300)) end end
-    if not fine and any then fact(0, not said:find("mistakes: no"), said) end
-  end
+  inside_says(inside, "word", { 1, 2, 3 }); inside_says(inside, "clouds", { 6 })
   local fine, said = run_it(inside .. "vocabulary.lua release catch"); fact(4, fine, said)
   fine, said = run_it(inside .. "vocabulary.lua page catch"); fact(4, fine, said)
   local part = ("\n" .. (read(tell .. "/apps/catch/REFERENCE.md") or "")):match("\n## drift\n(.-)\n#") or ""
@@ -562,15 +720,15 @@ end
 
 -- ----------------------------------------------------------------
 if WHAT == "play" then shown[WHERE](read(HERE .. "/tasks/" .. WHERE .. ".tell")) os.exit(0) end
-if WHAT == "inside" then INSIDE[WHERE]()
+if WHAT == "inside" then INSIDE[WHERE](arg[3])
 else
   WHAT = ("%02d"):format(tonumber(WHAT) or 0)
   local folder = WHERE:find("%.tell$") and WHERE:match("^(.*)/") or WHERE
   local before = read(HERE .. "/tasks/" .. WHAT .. ".tell")
   local source = read(WHERE:find("%.tell$") and WHERE or WHERE .. "/mine.tell")
   if shown[WHAT] then fact(0, source == before, "mine.tell isn't what it was")
-  elseif not check[WHAT] then print("Which task? 1 to 13") os.exit(1)
-  elseif not source and WHAT ~= "13" then fact(0, false, "there is no mine.tell")
+  elseif not check[WHAT] then print("Which task? 1 to 14") os.exit(1)
+  elseif not source and WHAT ~= "13" and WHAT ~= "14" then fact(0, false, "there is no mine.tell")
   else check[WHAT](source, before, folder) end
 end
 local bad = false

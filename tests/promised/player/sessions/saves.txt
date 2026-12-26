@@ -1,0 +1,59 @@
+names
+= first
+score = 0
+print "first"
+every 100ms
+  score += 1
+  print "score {score}"
+cat
+  wait 50ms
+  print "cat"
+  wait 10s
+= second
+score = 0
+print "second"
+every 100ms
+  score += 1
+  print "score {score}"
+cat
+  wait 50ms
+  print "cat"
+  wait 10s
+= wrong
+print "a"
+prnt "b"
+= breaks
+print "lost"
+x = 1 / 0
+= late
+print "late"
+wait 20ms
+x = 1 / 0
+= in
+load
+step 10
+load
+step 10
+@second
+load
+step 10
+@wrong
+load
+step 10
+load
+step 5
+@breaks
+load
+step 10
+@none
+load
+step 3
+@late
+load
+over
+step 5
+@first
+step 2
+load
+load
+step 13

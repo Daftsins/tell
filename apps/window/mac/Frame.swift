@@ -3,7 +3,11 @@ import AppKit
 
 /// Bone, with the panes on it one point apart: so every line between them is one point wide
 final class Root: Flipped {
-    var place: (NSRect) -> Void = { _ in }
+    var place: (NSRect) -> Void = { _ in }, onEscape: (() -> Void)?    // onEscape: nobody in a pane has a use for that key
+    override func keyDown(with e: NSEvent) {
+        guard e.keyCode == 53, let onEscape else { return super.keyDown(with: e) }
+        if !e.isARepeat { onEscape() }                                 // held, it would go there and back
+    }
     override func draw(_ dirty: NSRect) { Style.bone.setFill(); bounds.fill() }
     override func layout() { super.layout(); place(bounds.insetBy(dx: 1, dy: 1)) }
 }

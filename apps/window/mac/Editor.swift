@@ -1,13 +1,14 @@
-// Where the program is typed: line numbers, moving lines in and out, and mistakes under their own line.
+// Where the program is typed: line numbers, moving lines in and out, mistakes and remarks under their own line, and a line under the letters they are about.
 import AppKit
 
-/// a mistake, in room made for it under its line. It is no part of the text
+/// what is told of a line, in room made for it under that line. It is no part of the text
 final class MessageView: Flipped {
-    let line: Int, text: String                                        // line 0: nobody knows which
-    init(line: Int, text: String) {
-        self.line = line; self.text = text
+    enum Kind { case mistake, problem, remark }                        // problem: the program that runs told it. remark: nothing is wrong, but maybe it wasn't meant so
+    let line: Int, text: String, kind: Kind                            // line 0: nobody knows which
+    init(line: Int, text: String, kind: Kind) {
+        self.line = line; self.text = text; self.kind = kind
         super.init(frame: .zero)
-        setAccessibilityElement(true); setAccessibilityRole(.staticText); setAccessibilityLabel(text)
+        setAccessibilityElement(true); setAccessibilityRole(.staticText); setAccessibilityLabel(kind == .remark ? "remark: " + text : text)
     }
     required init?(coder: NSCoder) { fatalError() }
     static let inside = NSSize(width: 8, height: 5)
@@ -17,20 +18,32 @@ final class MessageView: Flipped {
     }
     override func draw(_ dirty: NSRect) {
         Style.bg.setFill(); bounds.fill()
-        Style.frame(bounds, Style.rec)
+        Style.frame(bounds, kind == .remark ? Style.dim : Style.rec)
         words.draw(with: bounds.insetBy(dx: Self.inside.width, dy: Self.inside.height), options: [.usesLineFragmentOrigin])
     }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .arrow) }
 }
 
 final class Editor: NSTextView, NSLayoutManagerDelegate {
-    var onEdit: () -> Void = {}, onCaret: () -> Void = {}, onEscape: () -> Void = {}
+    var onEdit: () -> Void = {}, onCaret: () -> Void = {}, onEscape: () -> Void = {}, onWords: () -> Void = {}      // onWords: somebody asks for the list of words
     var suggest: Suggest?                                              // the list of words that fit. Without one all keys do what they do when it is closed
     private(set) var types = false                                     // a letter is just being typed or deleted, so what changes and scrolls now does so because of that
-    private(set) var messages: [(line: Int, view: MessageView)] = []   // `line` is where it stands now, 0 is under the last line
-    private var ran: [Int?] = []                                       // where the lines of the running program are now. nil: changed since
+    /// `line` is where it stands now, 0 is under the last line. letters: those it is about, from the beginning of that line
+    typealias Message = (line: Int, view: MessageView, letters: NSRange?)
+    private var told: [Message] = []
+    /// Those one sees: a remark makes room for a mistake or a problem on its line, and is there again when that goes
+    var messages: [Message] {
+        let taken = Set(told.filter { $0.view.kind != .remark }.map { $0.line })
+        return told.filter { $0.view.kind != .remark || !taken.contains($0.line) }
+    }
+    private var holds = false, wants = false, first: MessageView?      // between `hold` and `letGo`: whether anything has to be arranged, and what is to be seen then
+    /// A program as its file had it. lines: where each of them is in the text now. nil: changed since
+    private struct Source { var lines: [Int?], bytes = Data() }
+    private var ran = Source(lines: []), saved: [Int?] = []            // the one that runs, and what was last saved
+    private var coming: [(over: Bool, source: Source)] = []            // on their way to the player, with `start-over` or `go-on`. It says to each, one after the other, whether it was taken
     private var before = ""
     private let steps = UndoManager()
+    private static let mark: CGFloat = 2, thin: CGFloat = 1            // the line under wrong letters, and that of a remark, as beside a plugin (UNDER_LETTER and UNDER_REMARK in plugin/window.h)
     private static let top: CGFloat = 8, around: CGFloat = 5           // room above the first line, and over and under a message
 
     static func make() -> Editor {
@@ -72,12 +85,15 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
     }
     func line(at place: Int) -> Int { (string as NSString).substring(to: min(place, (string as NSString).length)).utf8.reduce(1) { $0 + ($1 == 10 ? 1 : 0) } }
 
-    func setText(_ s: String, keepCaret: Bool = false) {
+    /// keepCaret: another text of the same program. file: what its file holds, if that isn't this text
+    func setText(_ s: String, keepCaret: Bool = false, file: String? = nil) {
         let caret = min(selectedRange().location, (s as NSString).length)
         suggest?.close()
-        messages.forEach { $0.view.removeFromSuperview() }; messages = []; ran = []
+        drop { !keepCaret || $0 != .remark }                           // the program that told it runs on, so it stays with its line
         textStorage?.setAttributedString(NSAttributedString(string: s, attributes: Self.base))
-        typingAttributes = Self.base; steps.removeAllActions(); before = s
+        typingAttributes = Self.base; steps.removeAllActions()
+        if keepCaret { follow() } else { ran = Source(lines: []); coming = []; before = s }
+        saved = Self.moved(file ?? s, s)
         setSelectedRange(NSRange(location: keepCaret ? caret : 0, length: 0))
         colors(); arrange(); if !keepCaret { scrollToBeginningOfDocument(nil) }
     }
@@ -99,40 +115,132 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
     }
     /// after an edit: lines above it stay where they are, lines below move, and what was said about the changed ones goes
     private func follow() {
-        let old = Self.split(before), new = Self.split(string); before = string
-        guard !messages.isEmpty || !ran.isEmpty else { return }
-        var top = 0; while top < min(old.count, new.count), old[top] == new[top] { top += 1 }
-        var end = 0; while end < min(old.count, new.count) - top, old[old.count - 1 - end] == new[new.count - 1 - end] { end += 1 }
-        func now(_ line: Int) -> Int? { line <= top ? line : line > old.count - end ? line + new.count - old.count : nil }
-        ran = ran.map { $0.flatMap(now) }
-        messages = messages.compactMap { m in
+        let to = Self.moved(before, string); before = string
+        func now(_ line: Int) -> Int? { line <= to.count ? to[line - 1] : nil }
+        ran.lines = ran.lines.map { $0.flatMap(now) }; saved = saved.map { $0.flatMap(now) }
+        for i in coming.indices { coming[i].source.lines = coming[i].source.lines.map { $0.flatMap(now) } }
+        told = told.compactMap { m in
             if m.line == 0 { return m }
-            if let l = now(m.line) { return (l, m.view) }
+            if let l = now(m.line) { return (l, m.view, m.letters) }
             m.view.removeFromSuperview(); return nil
         }
     }
+    /// where each line of one text is in another one. nil: it isn't there, or among what was changed
+    private static func moved(_ a: String, _ b: String) -> [Int?] {
+        let old = split(a), new = split(b)
+        var top = 0; while top < min(old.count, new.count), old[top] == new[top] { top += 1 }
+        var end = 0; while end < min(old.count, new.count) - top, old[old.count - 1 - end] == new[new.count - 1 - end] { end += 1 }
+        return (1...old.count).map { line in line <= top ? line : line > old.count - end ? line + new.count - old.count : nil }
+    }
 
-    // mistakes
-    func programStarts() { ran = (1...lineCount).map { $0 }; messages.forEach { $0.view.removeFromSuperview() }; messages = []; arrange() }
-    /// `line` as the program had it when it was started
-    func tell(_ line: Int, _ text: String) {
+    // mistakes, problems and remarks
+    private func drop(_ which: (MessageView.Kind) -> Bool) { told.filter { which($0.view.kind) }.forEach { $0.view.removeFromSuperview() }; told.removeAll { which($0.view.kind) } }
+    private func clear() { drop { _ in true }; arrange() }
+    /// a card was changed: what went wrong in the program that runs says nothing any more. A mistake in what was saved last stays, and so do remarks: they are about its lines
+    func forgetProblems() { drop { $0 == .problem }; arrange() }
+    /// All that one step tells comes and goes at once: what goes and is there again at the same place doesn't move the text
+    func hold() { holds = true }
+    func letGo() {
+        holds = false
+        if wants { wants = false; arrange() }
+        if let v = first { first = nil; if v.superview != nil { show(v) } }
+    }
+    /// the text is what the file holds now
+    func isSaved() { saved = (1...lineCount).map { $0 } }
+    /// the first program of a process, with what its file holds
+    func programStarts(_ bytes: Data) { ran = Source(lines: saved, bytes: bytes); coming = []; clear() }
+    /// The file was handed to the player: until it answers the old program goes on, and what that one tells has the lines of the old text. Its remarks go when it does
+    /// waiting: how many of those that came before it hasn't been given yet. It reads the file when it gets there, so for them it is this one too
+    func programComes(_ bytes: Data, over: Bool = false, waiting: Int) {
+        let source = Source(lines: saved, bytes: bytes), late = max(0, coming.count - waiting)..<coming.count
+        for i in late { coming[i].source = source }
+        if !coming[late].contains(where: { $0.over == over }) { coming.append((over, source)) }
+        drop { $0 != .remark }; arrange()
+    }
+    /// the player said `loaded`, or `again` (over). false: a program that began again by itself, and it is the one that ran. It tells its remarks anew, too
+    @discardableResult func programTook(over: Bool = false) -> Bool {
+        guard let first = coming.first, first.over == over else { drop { $0 == .remark }; arrange(); return false }
+        ran = first.source; coming.removeFirst(); clear(); return true
+    }
+    /// The player said `mistake`: the newest one can't run. false: that line isn't in the text any more
+    @discardableResult func tell(mistake s: Slip) -> Bool { tell(s, coming.isEmpty ? ran : coming.removeFirst().source, .mistake) }
+    /// The one that runs said it
+    func tell(problem s: Slip) { tell(s, ran, .problem) }
+    /// That one too, but nothing is wrong: so it scrolls nothing, and nobody loses the keys
+    func tell(remark s: Slip) { tell(s, ran, .remark) }
+    @discardableResult private func tell(_ slip: Slip, _ source: Source, _ kind: MessageView.Kind) -> Bool {
         var at = 0
-        if line >= 1 && line <= ran.count { guard let l = ran[line - 1] else { return }; at = l }      // changed since: it isn't about this line any more
-        if let i = messages.firstIndex(where: { $0.line == at }) {
-            if at != 0 || messages[i].view.text == text { return }     // one for each line: the first one. The last one nobody knows the line of counts most
-            messages[i].view.removeFromSuperview(); messages.remove(at: i)
+        let line = slip.line, text = slip.text
+        if line >= 1 && line <= source.lines.count { guard let l = source.lines[line - 1] else { return false }; at = l }      // changed since: it isn't about this line any more
+        if let i = told.firstIndex(where: { $0.line == at && ($0.view.kind == .remark) == (kind == .remark) }) {
+            if at != 0 || told[i].view.text == text { return true }    // one for each line: the first one. The last one nobody knows the line of counts most
+            told[i].view.removeFromSuperview(); told.remove(at: i)
         }
-        let view = MessageView(line: line, text: text)
-        messages.append((at, view)); messages.sort { ($0.line == 0 ? Int.max : $0.line) < ($1.line == 0 ? Int.max : $1.line) }
+        let view = MessageView(line: line, text: text, kind: kind)
+        told.append((at, view, at == 0 ? nil : slip.letters.flatMap { letters($0, of: source, line, at) })); told.sort { ($0.line == 0 ? Int.max : $0.line) < ($1.line == 0 ? Int.max : $1.line) }
         addSubview(view); arrange()
-        if messages.count == 1 { show(view) }
+        if kind != .remark && told.filter({ $0.view.kind != .remark }).count == 1 { if holds { first = view } else { show(view) } }
+        return true
+    }
+    /// Which letters of line `at` those bytes are, whole ones as a person sees them. nil: the file has something else in that line than what stands here
+    private func letters(_ wrong: ClosedRange<Int>, of source: Source, _ line: Int, _ at: Int) -> NSRange? {
+        let rows = source.bytes.split(separator: 10, omittingEmptySubsequences: false)
+        guard line <= rows.count else { return nil }
+        let start = lineStarts[at - 1], ns = string as NSString, end = ns.range(of: "\n", range: NSRange(location: start, length: ns.length - start)).location
+        let here = ns.substring(with: NSRange(location: start, length: (end == NSNotFound ? ns.length : end) - start))
+        var row = Data(rows[line - 1]), from = wrong.lowerBound - 1, to = wrong.upperBound      // from 0, and `to` behind the last one
+        if row.last == 13 { row.removeLast() }
+        if line == 1 && row.starts(with: [0xEF, 0xBB, 0xBF]) { row = Data(row.dropFirst(3)); from -= 3; to -= 3 }      // some editors put it at the beginning. It isn't in the text here
+        guard from >= 0, to <= row.count else { return nil }
+        if String(data: source.bytes, encoding: .utf8) == nil {        // an old file with one byte for each letter (`read` in Files.swift)
+            guard row.count == (here as NSString).length else { return nil }
+        } else {
+            guard row.elementsEqual(here.utf8) else { return nil }
+            func letter(_ byte: Int, _ up: Bool) -> Int {              // the letter that this byte is in, or the next one
+                var n = 0, i = 0
+                for u in here.unicodeScalars { if i >= byte { return n }; i += u.utf8.count; if i > byte && !up { return n }; n += u.utf16.count }
+                return n
+            }
+            (from, to) = (letter(from, false), letter(to, true))
+        }
+        return to > from ? (here as NSString).rangeOfComposedCharacterSequences(for: NSRange(location: from, length: to - from)) : nil
+    }
+    /// the wrong letters, or those that remarks are about, in the text as it is now
+    var wrongLetters: [NSRange] { letters(false) }
+    var remarkedLetters: [NSRange] { letters(true) }
+    private func letters(_ remarks: Bool) -> [NSRange] {
+        let starts = lineStarts
+        return messages.filter { ($0.view.kind == .remark) == remarks }.compactMap { m in m.letters.map { NSRange(location: starts[m.line - 1] + $0.location, length: $0.length) } }
+    }
+    /// The lines under them, in each row if theirs is broken into several
+    var marks: [NSRect] { under(wrongLetters, Self.mark) }
+    var quietMarks: [NSRect] { under(remarkedLetters, Self.thin) }
+    private func under(_ letters: [NSRange], _ high: CGFloat) -> [NSRect] {
+        guard let layout = layoutManager, let box = textContainer else { return [] }
+        var r: [NSRect] = []
+        for w in letters {
+            let all = layout.glyphRange(forCharacterRange: w, actualCharacterRange: nil)
+            layout.enumerateLineFragments(forGlyphRange: all) { row, used, _, glyphs, _ in
+                let one = layout.boundingRect(forGlyphRange: NSIntersectionRange(all, glyphs), in: box).intersection(used)      // without the empty rest of a row
+                r.append(NSRect(x: self.textContainerOrigin.x + one.minX, y: self.textContainerOrigin.y + row.minY + Style.codeLine - high, width: one.width, height: high))
+            }
+        }
+        return r
+    }
+    override func draw(_ dirty: NSRect) {                              // over a selection too
+        super.draw(dirty)
+        Style.dim.setFill(); quietMarks.forEach { $0.fill() }
+        Style.rec.setFill(); marks.forEach { $0.fill() }
     }
     private func show(_ v: NSView) { scrollToVisible(v.frame.insetBy(dx: 0, dy: -2 * Style.codeLine)) }
 
-    /// makes the room under the lines, then puts the messages into it
+    /// Makes the room under the lines, then puts the messages into it. Room that comes or goes further up moves nothing of what one sees
     private func arrange() {
+        if holds { wants = true; return }
         guard let storage = textStorage, let layout = layoutManager, let box = textContainer else { return }
-        let wide = max(100, bounds.width - Style.gutter - Style.pad)
+        let typed = types; types = true                                // what scrolls in here does so because of the room: the list of words goes along with its line, and stays open
+        let messages = messages, wide = max(100, bounds.width - Style.gutter - Style.pad), top = box.size.width == wide ? topLine() : nil
+        for m in told { m.view.isHidden = !messages.contains { $0.view === m.view } }
         if box.size.width != wide { box.size = NSSize(width: wide, height: .greatestFiniteMagnitude) }
         let starts = lineStarts, last = starts.count
         var room: [Int: CGFloat] = [:], heights: [CGFloat] = []
@@ -166,7 +274,26 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
             y[l] = top + heights[i]
         }
         needsDisplay = true
+        if let top, let clip = enclosingScrollView?.contentView, top.start < storage.length {
+            let to = max(0, top.seen + topOf(top.start) - top.y)       // from where it was before: the Mac may have moved it by itself meanwhile
+            if clip.bounds.minY != to { clip.scroll(to: NSPoint(x: clip.bounds.minX, y: to)); enclosingScrollView?.reflectScrolledClipView(clip) }
+        }
+        types = typed
         if !types { suggest?.place() }                                 // a message above it moved its line
+    }
+    /// The first line one sees the text of, how far down it is, and how far the text is scrolled. nil: it isn't
+    private func topLine() -> (start: Int, y: CGFloat, seen: CGFloat)? {
+        guard let clip = enclosingScrollView?.contentView, clip.bounds.minY > 0, let layout = layoutManager, let box = textContainer, layout.numberOfGlyphs > 0 else { return nil }
+        let ns = string as NSString, over = clip.bounds.minY
+        let line = ns.lineRange(for: NSRange(location: layout.characterIndexForGlyph(at: layout.glyphIndex(for: NSPoint(x: 0, y: over - textContainerOrigin.y), in: box)), length: 0))
+        let next = NSMaxRange(line), end = next == ns.length ? ns.length - 1 : next - 1
+        let text = textContainerOrigin.y + layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: end), effectiveRange: nil).minY + Style.codeLine
+        let start = text > over || next == ns.length ? line.location : next      // only the room under it is seen: then the next one
+        return start < ns.length ? (start, topOf(start), over) : nil
+    }
+    private func topOf(_ start: Int) -> CGFloat {
+        guard let layout = layoutManager else { return 0 }
+        return textContainerOrigin.y + layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: start), effectiveRange: nil).minY
     }
     /// where the text of a line ends, without the room under it
     private func bottom(of line: Int, _ starts: [Int]) -> CGFloat {
@@ -207,7 +334,7 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
     }()
 
     // line numbers
-    func isRed(_ line: Int) -> Bool { messages.contains { $0.line == line } }
+    func isRed(_ line: Int) -> Bool { told.contains { $0.line == line && $0.view.kind != .remark } }
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
         guard let layout = layoutManager else { return }
@@ -243,7 +370,7 @@ final class Editor: NSTextView, NSLayoutManagerDelegate {
     func take(_ name: String, _ typed: NSRange) { breakUndoCoalescing(); put(name, typed); breakUndoCoalescing() }
     private var isOpen: Bool { suggest?.isOpen ?? false }
     @objc func showWords(_ sender: Any?) {
-        onEscape()                                                     // the menu of the window closes, as with escape
+        onWords()
         types = true; scrollRangeToVisible(selectedRange()); types = false
         suggest?.ask(byKey: true)
     }

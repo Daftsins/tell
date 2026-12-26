@@ -89,15 +89,15 @@ mkfifo "$D/save"; printf 'n = 0\nask "Old?"\nevery 100ms\n  n += 1\n  print "old
 "$LUA" player.lua "$PWD" "$D/p.tell" window < "$D/save" > "$D/all" 2> "$D/err" & pid=$!
 exec 4> "$D/save"
 blocks() { for _ in {1..100}; do [ "$(grep -c '^end$' "$D/all")" -ge "$1" ] && return; sleep 0.05; done; }
-saved() { printf '%b' "$1" > "$D/p.tell"; echo load >&4; echo 'step 6' >&4; blocks "$2"; grep -vE '^(back|end)' "$D/all" | tail -n +"$((seen + 1))" > "$D/out"; seen=$(grep -cvE '^(back|end)' "$D/all"); }
+saved() { printf '%b' "$1" > "$D/p.tell"; echo go-on >&4; echo 'step 6' >&4; blocks "$2"; grep -vE '^(back|end)' "$D/all" | tail -n +"$((seen + 1))" > "$D/out"; seen=$(grep -cvE '^(back|end)' "$D/all"); }
 echo 'step 13' >&4; blocks 1; seen=$(grep -cvE '^(back|end)' "$D/all")
 saved 'print 1\nprnt 2\n' 2; is "saved with a mistake: it is told, and the old one goes on" 'mistake 2 There is no word `prnt`. Did you mean `print`?
 print old 3'
 saved 'print 1\nx = 1 / 0\n' 3; is "saved with a problem in its first moment: the same, and nothing of it is heard" 'mistake 2 Nothing can be divided by 0.
 print old 4'
-saved 'print "new"\nx = ask "New?"\n' 4; is "saved right: the new one takes over" 'answered
-loaded
+saved 'print "new"\nx = ask "New?"\n' 4; is "saved right: the new one takes over" 'loaded
 print new
+answered
 ask New?'
 exec 4>&-; wait $pid; [ ! -s "$D/err" ]; ok "and nothing went wrong beside it" $?
 printf 'print "a"\n' > "$D/p.tell"; printf 'step 1\njump high\nmouse 5\nstep 1\n' | "$LUA" player.lua "$PWD" "$D/p.tell" window > "$D/out" 2> "$D/err"
@@ -108,4 +108,84 @@ back 0 0 0
 end'
 [ "$(cat "$D/err")" = 'player.lua doesn'"'"'t know: jump high
 games, event `mouse`: `mouse` needs a number as its `y`, and it got nothing.' ]; ok "and who talks to it reads why" $?
+# the letters that are wrong, with an app that looks at its texts
+printf 'n = "x"\nwhen n is 5\n  chime "c yy"\n' > "$D/p.tell"; printf 'step 1\n' | "$LUA" player.lua "$PWD" "$D/p.tell" chimes > "$D/out" 2> "$D/err"
+is "a mistake, and which letters are wrong" 'mistake 3 There is no bell `yy`. There are c, d, e, f, g, a and b.
+marks 12 13
+end'
+printf 'n = "x"\nchime "c {n}"\n' > "$D/p.tell"; printf 'step 1\n' | "$LUA" player.lua "$PWD" "$D/p.tell" chimes > "$D/out" 2> "$D/err"
+is "a problem whose letters aren't known: no marks" 'problem 2 There is no bell `x`. There are c, d, e, f, g, a and b.
+end'
+# a remark: the program runs, and the letters it is about come behind it. One that shows while it runs has none
+printf 'player1 = 0\nplayer2 = 0\na = "5"\nif a is 5\n  print 1\nprint player1\n' > "$D/p.tell"; { echo 'step 1'; sleep 0.5; printf 'go-on\nstep 1\nstart-over\nstep 1\n'; } | "$LUA" player.lua "$PWD" "$D/p.tell" chimes > "$D/out" 2> "$D/err"
+REMARK='remark 2 `player2` gets a value, but nothing ever uses it. Did you mean `player1`?
+marks 1 7'; LATE='remark 4 This is the text "5", and 5 without quotes is a number. Compare it with "5".'
+is "a remark, and it comes again with each new program" "$REMARK
+$LATE
+print 0
+end
+loaded
+$REMARK
+$LATE
+end
+again
+$REMARK
+$LATE
+print 0
+end"
+printf 'x = 1\n' > "$D/p.tell"; { echo 'step 1'; sleep 0.5; printf 'chime "x"\n' > "$D/p.tell"; printf 'go-on\nstep 1\n'; } | "$LUA" player.lua "$PWD" "$D/p.tell" chimes > "$D/out" 2> "$D/err"
+is "saved with a wrong letter" 'end
+mistake 1 There is no bell `x`. There are c, d, e, f, g, a and b.
+marks 8 8
+end'
+# what nobody changed goes on over a save, also in the middle of a wait, and `start-over` begins all of it again
+told() { grep -vE '^(back|end|thing|show|say)' "$D/all" | tail -n +"$((seen + 1))" > "$D/out"; seen=$(grep -cvE '^(back|end|thing|show|say)' "$D/all"); }
+does() { printf '%s\n' "$@" >&4; ends=$((ends + 1)); blocks $ends; told; }          # the last of them is a step
+game() { printf 'score = 0\nshow "score {score}"\ncat\n  wait 1s\n  print "cat {score}"\n  score += 5\n  wait 60s\ncoin\n  color = %s\n  print "coin {score}"\n' "$1" > "$D/p.tell"; }
+game yellow; ends=0; seen=0
+"$LUA" player.lua "$PWD" "$D/p.tell" window < "$D/save" > "$D/all" 2> "$D/err" & pid=$!
+exec 4> "$D/save"
+does 'step 31'; is "a game begins" 'print coin 0'
+game red; does go-on 'step 28'; is "saved in the middle of a wait: what was changed begins anew" $'loaded\nprint coin 0'
+does 'step 3'; is "and the wait ends when it would have" 'print cat 0'
+game blue; does go-on 'step 1'; is "the score stays" $'loaded\nprint coin 5'; [ "$(grep '^show' "$D/all" | tail -1)" = "show score 5" ]; ok "and what shows it" $?
+game "blu"; does go-on 'step 1'; is "a slip" 'mistake 9 There is no `blu` here. Did you mean `blue`?'
+does start-over 'step 1'; is "from the beginning, with a slip: the old one goes on" 'mistake 9 There is no `blu` here. Did you mean `blue`?'; [ "$(grep '^show' "$D/all" | tail -1)" = "show score 5" ]; ok "with its score" $?
+game green; does start-over 'step 59'; is "from the beginning" $'again\nprint coin 0'; [ "$(grep '^show' "$D/all" | tail -1)" = "show score 0" ]; ok "without the score" $?
+does 'step 2'; is "and the wait is a whole one" 'print cat 0'
+# wrong only when its first lines run: nothing of it is heard
+printf 'print "lost"\nx = 1 / 0\n' > "$D/p.tell"; does start-over 'step 1'; is "from the beginning, with a problem in its first moment" 'mistake 2 Nothing can be divided by 0.'; [ "$(grep '^show' "$D/all" | tail -1)" = "show score 5" ]; ok "and the old one has its score" $?
+rm "$D/p.tell"; does start-over 'step 1'; is "no file any more" "mistake 0 There is no file $D/p.tell"
+exec 4>&-; wait $pid; [ ! -s "$D/err" ]; ok "and nothing went wrong beside it either" $?
+printf 'prnt 1\n' > "$D/p.tell"; { echo 'step 1'; sleep 0.5; printf 'print 2\n' > "$D/p.tell"; printf 'start-over\nstep 1\n'; } | "$LUA" player.lua "$PWD" "$D/p.tell" chimes > "$D/out" 2> "$D/err"
+is "from the beginning, when the first one couldn't start" 'mistake 1 There is no word `prnt`. Did you mean `print`?
+end
+again
+print 2
+end'
+printf 'x = 1\n' > "$D/p.tell"; { echo 'step 1'; sleep 0.5; printf 'print "é" 1\nchime "é"\n' > "$D/p.tell"; printf 'start-over\nstep 1\n'; } | "$LUA" player.lua "$PWD" "$D/p.tell" chimes > "$D/out" 2> "$D/err"
+is "from the beginning with a wrong letter of two bytes" 'end
+mistake 2 There is no bell `é`. There are c, d, e, f, g, a and b.
+marks 8 9
+end'
+# what a host of 1.1 hears: each session of tests/promised/player with this player, held against what the player of 1.1 said. Among them an app with events and
+# tells of all names there are in these lines, and `load`, which begins all of it anew. An app that tells `marks` itself gets none of Tell's in between
+S=tests/promised/player; for s in $S/sessions/*.txt; do bash $S/play.sh . "$s" > "$D/$(basename "$s")" 2>&1 & done; wait
+for s in $S/sessions/*.txt; do diff "${s%.txt}.out" "$D/$(basename "$s")" > "$D/out"; ok "as the player of 1.1: $(basename "$s" .txt)" $?; done
+printf 'names\n= first\nplayer1 = 0\nplayer2 = 0\nprint player1\ntell_marks\n= wrong\nprnt 1\n= in\nstep 1\n@wrong\ngo-on\nstep 1\n' > "$D/marks.txt"; bash $S/play.sh . "$D/marks.txt" > "$D/out" 2>&1
+is "an app that tells \`marks\` itself, and \`remark\`, so that of Tell goes to its errors" '> step 1
+print 0
+marks a\sb c d
+size 5
+seen nothing
+end
+> @wrong
+> go-on
+> step 1
+mistake 1 There is no word `prnt`. Did you mean `print`?
+size 5
+seen nothing
+end
+ended with 0
+! ? line 2: `player2` gets a value, but nothing ever uses it. Did you mean `player1`?'
 echo "player: $n checks"; [ $bad = 0 ] || { echo FAILED; exit 1; }

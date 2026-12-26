@@ -1,0 +1,34 @@
+> step 2
+print first
+size 5
+seen nothing
+end
+> step 5
+again
+print first
+again
+print first
+size 5
+seen nothing
+end
+> @second
+> step 4
+again
+print first
+size 5
+seen nothing
+end
+> load
+> step 3
+loaded
+print second
+again
+print second
+again
+print second
+again
+print second
+size 5
+seen nothing
+end
+ended with 0

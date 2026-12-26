@@ -1,6 +1,6 @@
 #!/bin/bash
 # one part of the tests in a web browser, in the folder bundle.lua made. Says what the page says, and ends with 0 only if nothing failed.
-#   bash tests/web.sh BUNDLE main|long|longest|slips [apps/NAME]
+#   bash tests/web.sh BUNDLE main|long|longest|chance|hosted|slips [apps/NAME]
 # Chrome is $CHROME, or the one that is here. It gets a new empty profile, so nobody's own is touched, and no network.
 cd "$(dirname "$0")/.." || exit 1
 BUNDLE=$1; PART=$2; ONLY=$3

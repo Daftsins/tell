@@ -1,0 +1,17 @@
+uses library
+word chime
+word chime takes 1 bells text
+word chime takes_time
+word reverb
+word reverb takes 1 much number
+word reverb takes 1 from 0
+word reverb takes 1 to 1
+word send
+word send takes 1 where thing name
+word send takes 1 choice reverb
+word send takes 2 much number
+word send takes 2 from 0
+word send takes 2 to 1
+setting tone number text
+setting tone start "soft"
+setting tone whole

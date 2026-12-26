@@ -1,6 +1,7 @@
 -- A game of falling things: the words of Tell's window, and two of its own on top of them. The picture and the events
 -- are the window's.
-return { name = "catch", kit = 1, uses = { "window" }, without = { "print", "ask" }, setup = function(app)
+return { name = "catch", kit = 3, goes_on = true, uses = { "window" }, without = { "print", "ask" },
+  setup = function(app)
   local BOTTOM = 600                                                 -- of the screen: `screen.height` of the games
   -- in a second of the window. So `fall 4` is as fast there as `move down 4`, and just as fast with any other step
   local STEPS = 60

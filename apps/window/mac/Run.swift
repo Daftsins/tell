@@ -58,8 +58,17 @@ final class Run {
     static var clock: Double { ProcessInfo.processInfo.systemUptime }
     var alive: Bool { process.alive }
     var pid: pid_t { process.pid }
-    /// how long the player has owed an answer
-    var late: Double { busy ? Run.clock - asked : 0 }
+    private static let late = 0.5                                      // seconds without an answer, from the plan of the window
+    /// it has owed an answer for so long that it may hang. Then it reads no line either
+    var isLate: Bool { busy && Run.clock - asked > Run.late }
+    /// The file was saved, or all of it begins anew. The player reads the file when it gets there, so of each one is enough
+    static let goOn = "go-on", startOver = "start-over"
+    func hand(_ line: String) { if !keeps(line) { send(line) } }
+    static let saveWaits = "the program is still busy, and your save waits for it. cmd-R starts over."
+    /// is that line still here, because the last step has no answer yet?
+    func keeps(_ line: String) -> Bool { waiting.contains(line) }
+    /// how many of those two are
+    var handed: Int { [Run.goOn, Run.startOver].filter(keeps).count }
 
     func start(lua: URL, folder: URL, file: URL, app: String, errors: FileHandle = .nullDevice) throws {
         process.onAnswer = { [weak self] in self?.busy = false; self?.onStep($0) }
@@ -85,7 +94,7 @@ final class Run {
         busy = true; asked = Run.clock
         process.write(text)
     }
-    /// an event of the app, or `load`
+    /// an event of the app
     func send(_ line: String) { if alive { waiting.append(line) } }
     /// a text as it stands at the end of a line, and back
     static func written(_ text: String) -> String { text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\n", with: "\\n") }

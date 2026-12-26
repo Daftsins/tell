@@ -147,6 +147,43 @@ struct Bad: Error { let why: String }
     private func gone(_ pid: pid_t) -> Bool { kill(pid, 0) != 0 }
     private var red: [Int] { w.editor.messages.map { $0.line } }
 
+    // the program that runs
+    private var status: String { w.stageStrip.status }
+    /// in the programs here the cat comes first, and the coin is round or comes behind it
+    private var cat: Thing? { w.stage.picture.things.first { $0.shape == "square" } }
+    private var coin: Thing? { w.stage.picture.things.first { $0.shape != "square" } ?? w.stage.picture.things.dropFirst().first }
+    private var score: Int { Int(w.stage.picture.shows.first?.split(separator: " ").last ?? "") ?? -1 }
+    /// a piece of the text is chosen and typed over, somewhere in the program
+    private func change(_ old: String, _ new: String) throws {
+        let r = (w.editor.string as NSString).range(of: old)
+        try need(r.location != NSNotFound, "there is no `\(old)`")
+        w.window.makeFirstResponder(w.editor); w.editor.setSelectedRange(r)
+        if new.isEmpty { back() } else { write(new) }
+    }
+    /// The space bar for the program that runs, which looks at the keys once in each step. It is down as long as a person's keys are, and as far
+    /// from the one before: 116 and 239 ms, the means in "Observations on Typing from 136 Million Keystrokes" (Dhakal and others, CHI 2018)
+    private func space() async {
+        await pause(max(0, pressed + 0.239 - Run.clock))
+        down(" ", 49); await pause(0.116); up(" ", 49)
+    }
+    /// to the coin with the arrow keys, until there are so many points
+    private func walk(_ points: Int) async throws {
+        try need(w.keys == .stage, "the keys go to \(w.keys)")
+        var held: UInt16 = 0
+        func let_go() { if held != 0 { up(held == 124 ? "\u{F703}" : "\u{F702}", held); held = 0 } }
+        let end = Run.clock + 15                                       // for one or a few: the screen is 160 steps of the cat wide
+        while score < points {
+            guard Run.clock < end, let cat, let coin else { let_go(); throw Bad(why: "\(score) points and not \(points)") }
+            let want: UInt16 = coin.x > cat.x ? 124 : 123
+            if want != held { let_go(); down(want == 124 ? "\u{F703}" : "\u{F702}", want); held = want }
+            await pause(0.01)
+        }
+        let_go(); await pause(0.1)                                     // a step or two until the cat stands
+    }
+    /// By chance the coin comes to where the cat is, and a coin that begins anew there counts at once: its `when` is true. Both are 40 wide, and in
+    /// step 7 the coin gets round: then its `x` is its middle, so it reaches 20 further to the left. And the cat goes 5 in a step
+    private var together: Bool { if let cat, let coin { return abs(cat.x - coin.x) < 65 }; return false }
+
     private var lines: [String] = []
     private func put(_ line: String) { lines.append(line.replacingOccurrences(of: "\n", with: "⏎")); try? (lines.joined(separator: "\n") + "\n").write(to: folder.appendingPathComponent("results.txt"), atomically: true, encoding: .utf8) }
     private func check(_ name: String, _ body: @MainActor () async throws -> String?) async {
@@ -155,7 +192,8 @@ struct Bad: Error { let why: String }
     }
 
     func start(again: Bool) {
-        let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "checks")
+        // latencyCritical: some half a minute after the start the Mac slows the timers of a window that nobody sees, from 60 a second to 10 (measured 2026-12-26)
+        let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "checks")
         Task { @MainActor in
             if again { await self.second(); NSApp.terminate(nil) } else { await self.all() }
             ProcessInfo.processInfo.endActivity(awake)
@@ -186,7 +224,7 @@ struct Bad: Error { let why: String }
             return String(format: "%.0f ms", (at! - from) * 1000)
         }
         await check("mistake on its line") {
-            let right = "cat\n  x = 100\n  color = orange\n  say \"meow\"\n  size = 80", wrong = right.replacingOccurrences(of: "color", with: "colr")
+            let right = "cat\n  x = 100\n  color = orange\n  say \"meow\"\n  size = 80", wrong = right.replacingOccurrences(of: "orange", with: "orang")
             try fresh(right); command("s")
             try await until(1, "the right program doesn't run") { !w.stage.picture.things.isEmpty }
             w.editor.selectAll(nil); type(wrong); command("s")
@@ -195,7 +233,7 @@ struct Bad: Error { let why: String }
             let m = w.editor.messages[0], three = w.editor.bottom(of: 3), four = w.editor.bottom(of: 4) - Style.codeLine
             try need(w.editor.messages.count == 1 && m.line == 3 && w.editor.isRed(3), "it is told on \(red)")
             try need(m.view.frame.minY >= three && m.view.frame.maxY <= four && m.view.frame.height > 20, "it stands from \(m.view.frame.minY) to \(m.view.frame.maxY), line 3 ends at \(three) and line 4 begins at \(four)")
-            try need(w.stage.picture.things.isEmpty && w.stageStrip.status == "line 3 needs a look", "the old picture is still there")
+            try need(w.stage.picture.things.count == 1 && status == "the last good one goes on" && w.hint.text == "line 3 needs a look. the last good one goes on.", "the cat is gone, or it says `\(status)`, `\(w.hint.text)`")
             try need(onDisk() == wrong && w.editor.string == wrong, "the message is in the text or in the file")
             w.editor.setSelectedRange(NSRange(location: (wrong as NSString).length, length: 0))
             await turn(); write("0"); await turn()
@@ -203,10 +241,13 @@ struct Bad: Error { let why: String }
             command("z"); try need(w.editor.string == wrong && red == [3], "undo gave `\(w.editor.string)`")
             w.editor.setSelectedRange(NSRange(location: 0, length: 0)); enter()
             try need(red == [4] && w.editor.isRed(4), "a new line above it, and it didn't move along"); back()
-            w.editor.setSelectedRange(NSRange(location: (wrong as NSString).range(of: "colr").location + 3, length: 0)); write("o")
+            w.editor.setSelectedRange(NSRange(location: (wrong as NSString).range(of: "orang").location + 5, length: 0)); write("e")
             try need(red.isEmpty && !w.editor.isRed(3) && w.editor.string == right, "it stays although its line was changed")
-            command("s"); try await until(1, "put right, it doesn't run") { !w.stage.picture.things.isEmpty }
-            try need(red.isEmpty, "put right, and it is still told")
+            command("s"); try await until(1, "put right, it isn't taken: `\(status)`") { status == "saved" }
+            try need(red.isEmpty && w.stage.picture.things.count == 1, "put right, and it is still told")
+            try fresh(wrong); command("s")                             // and before anything ran
+            try await until(1, "nothing is told") { red == [3] }
+            try need(w.run == nil && w.stage.picture.things.isEmpty && status == "line 3 needs a look" && w.main.title == "save and run" && w.again.isHidden && w.keys == .text, "with no program before it: `\(status)`")
             return nil
         }
         await check("mistake while running") {
@@ -214,6 +255,207 @@ struct Bad: Error { let why: String }
             try await until(1, "nothing is told") { !w.editor.messages.isEmpty }
             try need(red == [3] && w.run != nil, "told on \(red)")
             return nil
+        }
+        await check("goes on") {
+            try fresh("score = 0\nshow \"score {score}\"\ncat\n  color = orange\n  while key right\n    move right 10\n  when key space\n    score += 1\nbell\n  hidden = yes\n  wait 2s\n  print \"ding {score}\"\ncoin\n  shape = circle\n  x = 700\n  color = yellow"); command("s")
+            let begun = Run.clock; var rung: Double?, empty = 0
+            drawn = { if $0.things.count != 2 || $0.shows.count != 1 { empty += 1 }; if rung == nil && self.w.printed.lines.contains("ding 2") { rung = Run.clock } }
+            try await until(1, "it doesn't run") { w.keys == .stage && w.stage.picture.things.count == 2 }; empty = 0
+            let pid = w.run!.pid; await space(); try await until(1, "no point") { score == 1 }; await space(); try await until(1, "no second point") { score == 2 }
+            down("\u{F703}", 124); await pause(0.2); up("\u{F703}", 124); await pause(0.1); let at = cat!.x, yellow = coin!.color
+            try change("yellow", "red"); command("s")
+            try await until(1, "the coin is still yellow") { coin?.color != yellow }
+            try need(status == "saved" && w.hint.text.hasPrefix("saved. what you didn't change goes on."), "it says `\(status)`, `\(w.hint.text)`"); picture("26 saved, and it goes on")
+            try need(score == 2 && cat?.x == at && w.run?.pid == pid && at > 420, "score \(score), the cat at \(cat?.x ?? 0) and not \(at)")
+            try need(w.keys == .stage && !w.again.isHidden, "the keys go to \(w.keys)")
+            try await until(3, "the bell never rings: \(w.printed.lines)") { rung != nil }
+            try need(empty == 0, "\(empty) pictures without something of it"); let took = rung! - begun
+            try need(took > 1.9 && took < 2.6, "the bell rang after \(took) s and not 2")
+            try await until(1, "`saved` stays") { status == "running" }; try need(w.hint.text.hasPrefix("keys go to the program"), "the hint stays: `\(w.hint.text)`")
+            command("s"); await pause(0.1); try need(status == "nothing new" && score == 2 && w.hint.text.contains("cmd-R"), "saved with nothing new it says `\(status)`, `\(w.hint.text)`"); picture("27 nothing new")
+            await space(); try await until(1, "no point any more") { score == 3 }
+            try change("  while key right\n    move right 10\n  when key space\n    score += 1\n", ""); command("s")
+            try await until(1, "it isn't taken") { status == "saved" }; try need(w.keys == .text && score == 3, "nobody asks for keys any more, and they go to \(w.keys)")
+            // saved again before the first answer: the newest one counts
+            try fresh("prnt 1"); command("s"); w.editor.setText("print 2"); command("s")
+            try await until(1, "printed: \(w.printed.lines), told on \(red)") { w.printed.lines == ["2"] && red.isEmpty && w.run != nil }
+            return String(format: "the bell after %.2f s", took)
+        }
+        await check("slip while it runs") {
+            let program = "score = 0\nshow \"score {score}\"\nzero = 0\ncat\n  x = 100\n  color = orange\n  repeat\n    move right 1\nclock\n  hidden = yes\n  every 100ms\n    score += 1\nbell\n  hidden = yes\n  wait 1500ms\n  print 5 / zero"
+            try fresh(program); command("s")
+            try await until(1, "it doesn't run") { score > 1 }; let pid = w.run!.pid
+            @MainActor func goesOn(_ what: String, _ line: Int) async throws {
+                try await until(1, "\(what): nothing is told") { red == [line] }
+                let was = score, x = cat!.x; await pause(0.3)
+                try need(w.run?.pid == pid && score > was && cat!.x > x, "\(what): the old one doesn't go on: \(was) then \(score)")
+                try need(status == "the last good one goes on" && w.hint.text == "line \(line) needs a look. the last good one goes on." && w.keys == .text, "\(what): it says `\(status)`, `\(w.hint.text)`, keys \(w.keys)")
+            }
+            try change("orange", "orang"); command("s"); try await goesOn("a word nobody knows", 6); picture("28 a slip while it runs")
+            try change("orang", "orange"); try change("zero = 0", "zero = 0\nnew = 1 / 0"); command("s"); try await goesOn("one that shows in its first moment", 4)
+            // what the old one tells has the lines of its own text, and that one is a line longer now
+            try await until(2, "the bell's mistake isn't told, only \(red)") { red == [4, 17] }
+            try change("1 / 0", "2"); command("s"); try await until(1, "mended, it isn't taken") { status == "saved" }
+            try need(red.isEmpty && w.run?.pid == pid && score > 5, "mended, told on \(red), score \(score)")
+            try change("orange", "orang"); command("s"); w.editor.setText(program.replacingOccurrences(of: "orange", with: "red"), keepCaret: true)      // mended before it was told
+            try await until(1, "it doesn't say that the line is another one now: `\(w.hint.text)`") { w.hint.text.contains("save again") }
+            return nil
+        }
+        await check("starts over") {
+            let program = "score = 0\nshow \"score {score}\"\ncat\n  color = orange\n  when key space\n    score += 1\n    print score"
+            try fresh(program); try need(w.again.isHidden, "nothing runs, and the button is there"); command("s")
+            @MainActor func points() async throws { try await until(1, "it doesn't run") { w.keys == .stage && score == 0 }; await space(); try await until(1, "no point") { score == 1 && w.printed.lines == ["1"] } }
+            @MainActor func over(_ what: String, _ old: pid_t) async throws {
+                try await until(1.5, "\(what): score \(score)") { score == 0 && w.printed.lines.isEmpty && gone(old) && w.run != nil && w.keys == .stage }
+            }
+            try await points(); var pid = w.run!.pid; command("r"); try await over("the key", pid)
+            try need(status == "from the beginning", "it says `\(status)`"); picture("29 from the beginning")
+            try await points(); pid = w.run!.pid; w.again.hover(true); try need(w.hint.text == "runs your program from the beginning. cmd-R does the same.", w.hint.text); w.again.hover(false)
+            click(w.again); try await over("the button", pid)
+            // it saves nothing
+            try await points(); pid = w.run!.pid; try change("score += 1", "score += 5"); let typed = w.editor.string; command("r"); try await over("with something typed", pid)
+            try need(w.editor.string == typed && w.isUnsaved && onDisk() == program && w.hint.text.contains("last saved"), "it saved, or says `\(w.hint.text)`"); try await points()
+            w.editor.setText(program)
+            // one that hangs
+            pid = w.run!.pid; kill(pid, SIGSTOP); try await until(1.5, "`still busy` doesn't come") { status == "still busy" }; command("r"); try await over("while it hangs", pid)
+            try await points()
+            command("."); try need(w.run == nil && w.again.isHidden && status == "stopped", "it isn't stopped"); command("r"); try await until(1, "nothing begins") { score == 0 && w.run != nil }
+            return nil
+        }
+        await check("a save waits") {
+            @MainActor func busy(_ what: String) async throws { try await until(2, "\(what): `still busy` doesn't come, it says `\(status)`") { status == "still busy" } }
+            // one that gives no answer at all, saved while that shows and before it does
+            try fresh("score = 0\nshow \"score {score}\"\ncat\n  when key space\n    score += 1"); command("s")
+            try await until(1, "it doesn't run") { w.keys == .stage && score == 0 }; await space(); try await until(1, "no point") { score == 1 }
+            let stopped = w.run!.pid; let from = w.loads
+            for wait in [0.8, 0.1] {
+                kill(stopped, SIGSTOP); await pause(wait); command("s"); command("s"); await pause(1)
+                try need(w.run?.pid == stopped && !gone(stopped) && status == "still busy" && w.hint.text == Run.saveWaits, "a save ended it, or it says `\(status)`, `\(w.hint.text)`")
+                kill(stopped, SIGCONT); try await until(1, "it isn't taken: `\(status)`") { w.loads == from + (wait == 0.8 ? 1 : 2) && w.keys == .stage }; try need(status != "still busy" && w.hint.text != Run.saveWaits, "it still says `\(w.hint.text)`")
+                await space(); try await until(1, "the point is gone: \(score)") { score == (wait == 0.8 ? 2 : 3) }
+            }
+            try need(w.loads == from + 2, "\(w.loads - from) saves were taken and not 2: those behind each other are one")
+            // one that calculates for some 2 s, and one with a test without an end, which is told after 5 s
+            for (what, lines) in [("2 s", "  n = 0\n  repeat 18000000\n    n += 1\n  give n"), ("without an end", "  repeat while k > 0\n    n = 1\n  give 9")] {
+                let program = "score = 41\nshow \"score {score}\"\nk = 1\nteach heavy\n\(lines)\ngo = no\nwait 200ms\nscore = 42\ngo = yes\nwhen go and heavy > 5\n  go = no\n"
+                @MainActor func run() async throws { w.editor.setText(program); command("r"); w.stop(); command("s"); try await until(2, "\(what): it doesn't run") { score == 41 }; try await busy(what) }
+                try await run(); var pid = w.run!.pid; let loads = w.loads
+                let mended = program.replacingOccurrences(of: "k > 0", with: "k > 5")      // else the new one hangs too, in its first moment, and the old one goes on
+                for n in 1...3 { w.editor.setText(mended + "print \"\(n) at {score}\"", keepCaret: true); command("s") }
+                try await until(1, "\(what): the hint is `\(w.hint.text)`") { w.hint.text == Run.saveWaits }; try need(w.run?.pid == pid && status == "still busy", "\(what): it says `\(status)`"); if what == "2 s" { picture("37 a save waits") }
+                try await until(12, "\(what): the save isn't taken, printed \(w.printed.lines)") { w.printed.lines.contains("3 at 42") }
+                try need(w.run?.pid == pid && w.loads == loads + 1 && !w.printed.lines.contains { $0.hasPrefix("1 at") || $0.hasPrefix("2 at") }, "\(what): \(w.loads - loads) taken, printed \(w.printed.lines)")
+                try await run(); pid = w.run!.pid; w.editor.setText(program + "prnt 1", keepCaret: true); command("s"); let line = w.editor.lineCount
+                try await until(12, "\(what): the wrong one isn't told, only \(red)") { red.contains(line) }
+                try await until(6, "\(what), a wrong save: the score is \(score)") { score == 42 }; try need(w.run?.pid == pid && (status == "the last good one goes on" || status == "still busy"), "\(what), a wrong save: score \(score), `\(status)`")
+                try await run(); pid = w.run!.pid; command("r"); let at = Run.clock
+                try await until(1, "\(what): cmd-R does nothing") { gone(pid) && score == 41 }; try need(w.run != nil && w.run!.pid != pid && Run.clock - at < 1, "\(what): cmd-R")
+            }
+            return nil
+        }
+        await check("marks the letter") {
+            let family = "👨‍👩‍👧", accent = "e\u{301}"
+            let one = "print \"é ab\"", two = "print \"\(family) c\"", three = "print \"\(accent) d\"", long = "print \"" + String(repeating: "word ", count: 30) + "\""
+            w.editor.setText([one, two, three, long].joined(separator: "\n")); command("s")
+            try await until(1, "it doesn't run") { w.printed.lines.count == 4 }
+            func bytes(_ part: String, _ line: String) -> String { let from = line[..<line.range(of: part)!.lowerBound].utf8.count + 1; return "\(from) \(from + part.utf8.count - 1)" }
+            @MainActor func marked() -> [String] { w.editor.wrongLetters.map { (w.editor.string as NSString).substring(with: $0) } }
+            /// the red dots of each line are where the letters are, and nowhere beside them
+            @MainActor func dots(_ what: String) throws {
+                for m in w.editor.marks {
+                    let area = NSRect(x: m.minX - 8, y: m.minY, width: m.width + 16, height: m.height)
+                    guard let rep = w.editor.bitmapImageRepForCachingDisplay(in: area) else { throw Bad(why: "no picture") }
+                    w.editor.cacheDisplay(in: area, to: rep)
+                    let s = CGFloat(rep.pixelsWide) / area.width
+                    let red = (0..<rep.pixelsWide).filter { x in let c = rep.colorAt(x: x, y: rep.pixelsHigh / 2)!.usingColorSpace(.sRGB)!; return c.redComponent > 0.8 && c.greenComponent < 0.5 && c.blueComponent < 0.5 }
+                    try need(!red.isEmpty && abs(CGFloat(red.first!) / s - 8) <= 1 && abs(CGFloat(red.last! + 1) / s - 8 - m.width) <= 1 && red.count == red.last! - red.first! + 1, "\(what): red from \(red.first ?? -1) to \(red.last ?? -1) of \(rep.pixelsWide), the letters are \(m.width) wide")
+                }
+            }
+            let family4 = two[..<two.range(of: family)!.lowerBound].utf8.count + 6      // in the middle of it
+            let said = ["problem 1 There is no `ab`.", "marks " + bytes("ab", one), "problem 2 No families.", "marks \(family4) \(family4)",
+                        "problem 3 No accents.", "marks \(three[..<three.range(of: accent)!.lowerBound].utf8.count + 2) \(three[..<three.range(of: accent)!.lowerBound].utf8.count + 3)"]
+            w.step(Event.all(said), w.stage.picture)
+            try need(marked() == ["ab", family, accent] && red == [1, 2, 3], "marked are \(marked()) on \(red)"); try dots("each kind"); picture("30 the wrong letters")
+            let m = w.editor.marks[0], x = w.editor.spot((one as NSString).range(of: "ab").location)!
+            try need(m.minX == x.x && m.maxY == x.line.maxY && m.maxY < w.editor.messages[0].view.frame.minY, "the line is at \(m), its letters at \(x)")
+            w.editor.setSelectedRange(NSRange(location: 0, length: 0)); w.window.makeFirstResponder(w.editor); enter()
+            try need(marked() == ["ab", family, accent] && red == [2, 3, 4] && w.editor.string.hasPrefix("\n" + one), "after a new line above: \(marked()) on \(red)"); try dots("after a new line above")
+            await turn(); command("z"); try need(w.editor.string.hasPrefix(one) && marked().count == 3, "undo gives `\(w.editor.string.prefix(20))`, \(marked())")
+            try change("ab", "a"); try need(marked() == [family, accent] && red == [2, 3], "after a change of its line: \(marked()) on \(red)")
+            command("s"); try await until(1, "it isn't taken") { status == "saved" }; try need(marked().isEmpty && red.isEmpty, "a save leaves \(marked())")
+            let all = "word " + String(repeating: "word ", count: 29).dropLast()
+            w.step(Event.all(["mistake 4 Too long.", "marks " + bytes(all, long)]), w.stage.picture)
+            w.editor.setSelectedRange(NSRange(location: (w.editor.string as NSString).length, length: 0)); let rows = Int((lineNow().height / Style.codeLine).rounded())
+            try need(marked() == [all] && rows > 2 && w.editor.marks.count == rows && Set(w.editor.marks.map { $0.minY }).count == rows && status == "the last good one goes on", "a line in several rows: \(w.editor.marks)"); try dots("in several rows"); picture("31 wrong letters in several rows")
+            w.step(Event.all(["problem 1 Nobody has so many.", "marks 40 41"]), w.stage.picture); try need(marked() == [all], "letters that aren't there are marked: \(marked())")
+            // files as other editors write them: with a mark at the beginning and other line ends, or with one byte for each letter
+            for (name, data, row) in [("mark", Data([0xEF, 0xBB, 0xBF]) + Data("print \"é x\"\r\nprint \"é y\"\r\n".utf8), "\u{FEFF}print \"é x\""), ("old", Data([112, 114, 105, 110, 116, 32, 34, 0xE9, 32, 120, 34, 10]), "")] {
+                let there = folder.appendingPathComponent(name + ".tell"); try data.write(to: there); w.open(w.files.known(there)); command("r")
+                try await until(1, "\(name) doesn't run") { !w.printed.lines.isEmpty }
+                w.step(Event.all(["problem 1 There is no `x`.", "marks " + (row.isEmpty ? "10 10" : bytes("x", row))] + (row.isEmpty ? [] : ["problem 2 There is no `y`.", "marks " + bytes("y", "print \"é y\"")])), w.stage.picture)
+                try need(marked() == (row.isEmpty ? ["x"] : ["x", "y"]), "\(name): marked are \(marked())"); try dots(name)
+            }
+            return nil
+        }
+        await check("remarks") {
+            let program = "player1 = 0\nplayer2 = 0\nprint player1", text = "`player2` gets a value, but nothing ever uses it. Did you mean `player1`?"
+            @MainActor func kinds() -> [String] { w.editor.messages.map { "\($0.line) \($0.view.kind)" } }
+            @MainActor func marked() -> [String] { w.editor.remarkedLetters.map { (w.editor.string as NSString).substring(with: $0) } }
+            @MainActor func steps(_ lines: [String]) { w.step(Event.all(lines), w.stage.picture) }
+            /// how many red dots there are in a part of the editor, by the same bounds as `dots` above, and how many gray ones
+            @MainActor func dots(_ area: NSRect) -> (red: Int, gray: Int) {
+                guard let rep = w.editor.bitmapImageRepForCachingDisplay(in: area) else { return (-1, -1) }
+                w.editor.cacheDisplay(in: area, to: rep); var red = 0, gray = 0
+                for x in 0..<rep.pixelsWide { for y in 0..<rep.pixelsHigh {
+                    let c = rep.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!, r = c.redComponent, g = c.greenComponent, b = c.blueComponent
+                    if r > 0.8 && g < 0.5 && b < 0.5 { red += 1 } else if min(r, g, b) > 0.4 && max(r, g, b) < 0.7 { gray += 1 }
+                } }
+                return (red, gray)
+            }
+            try fresh(program); let caret = w.editor.selectedRange(); command("s")
+            try await until(1, "told is \(kinds()), printed \(w.printed.lines)") { kinds() == ["2 remark"] && w.printed.lines == ["0"] }
+            var m = w.editor.messages[0]; let two = w.editor.bottom(of: 2), three = w.editor.bottom(of: 3) - Style.codeLine
+            try need(m.view.text == text && m.view.accessibilityLabel() == "remark: " + text && marked() == ["player2"], "it says `\(m.view.text)` about \(marked())")
+            try need(m.view.frame.minY >= two && m.view.frame.maxY <= three && m.view.frame.height > 20, "it stands from \(m.view.frame.minY) to \(m.view.frame.maxY), between \(two) and \(three)")
+            try need(w.run != nil && status == "running" && !w.hint.text.contains("needs a look") && !w.editor.isRed(2) && w.keys == .text && w.editor.selectedRange() == caret, "`\(status)`, `\(w.hint.text)`, the keys go to \(w.keys)")
+            let mark = w.editor.quietMarks[0], x = w.editor.spot((program as NSString).range(of: "player2").location)!
+            try need(mark.minX == x.x && mark.maxY == x.line.maxY && mark.height == 1 && w.editor.marks.isEmpty, "the line under the letters is at \(mark)")
+            try need(dots(w.editor.bounds).red == 0 && dots(mark).gray > Int(mark.width), "\(dots(w.editor.bounds)) dots, \(dots(mark)) under the letters, at \(mark)"); picture("34 a remark")
+            // one that is wrong: the old program goes on, and what it said too
+            try change("print player1", "print playr1"); command("s"); try await until(1, "told is \(kinds())") { kinds() == ["2 remark", "3 mistake"] }
+            try need(status == "the last good one goes on" && w.hint.text.hasPrefix("line 3 needs a look") && w.editor.isRed(3) && !w.editor.isRed(2) && w.editor.wrongLetters.isEmpty && marked() == ["player2"], "`\(status)`, `\(w.hint.text)`"); picture("35 a remark and a mistake")
+            try change("playr1", "player1"); command("s"); try await until(1, "mended, told is \(kinds())") { status == "saved" && kinds() == ["2 remark"] }
+            // a problem goes before it, and it comes back
+            m = w.editor.messages[0]; let place = m.view.frame
+            steps(["problem 2 It went wrong.", "marks 11 11"]); try need(kinds() == ["2 problem"] && marked().isEmpty && m.view.isHidden && w.editor.isRed(2) && w.editor.marks.count == 1 && dots(w.editor.bounds).red > 0, "behind a problem: \(kinds()), \(marked())"); picture("36 a problem before the remark")
+            steps(["remark 2 Another one."]); try need(kinds() == ["2 problem"], "a later one: \(kinds())")
+            steps(["changed"]); try need(kinds() == ["2 remark"] && w.editor.messages[0].view === m.view && !m.view.isHidden && m.view.frame == place && !w.editor.isRed(2) && w.editor.marks.isEmpty && marked() == ["player2"], "after `changed`: \(kinds()), \(marked())")
+            // it goes along with its line, and goes when that is changed
+            w.editor.setSelectedRange(NSRange(location: 0, length: 0)); enter(); try need(kinds() == ["3 remark"] && marked() == ["player2"], "a new line above: \(kinds()), \(marked())"); back()
+            try change("player2", "player3"); try need(kinds().isEmpty && marked().isEmpty, "its line is another one: \(kinds())")
+            command("s"); try await until(1, "the new program's own: \(kinds())") { kinds() == ["2 remark"] && marked() == ["player3"] }
+            // a new program tells its own
+            steps(["again"]); try need(kinds().isEmpty, "it began again, and the old one stays: \(kinds())")
+            steps(["remark 2 One.", "again", "remark 3 Two."]); try need(kinds() == ["3 remark"] && w.editor.messages[0].view.text == "Two.", "after `again`: \(kinds())")
+            try change("print player1", "print player1 + player3"); command("s"); try await until(1, "all is right, and told is \(kinds())") { status == "saved" && kinds().isEmpty && marked().isEmpty }
+            try fresh("playr = 1\nprint playr2"); command("s"); try await until(1, "nothing is told") { kinds() == ["2 mistake"] }; try need(w.run == nil, "a wrong one runs")
+            // somebody writes further down: nothing moves, whatever comes and goes above
+            let long = "player1 = 0\nplayer2 = 0\n" + String(repeating: "print player1\n", count: 80), below = "\n" + String(repeating: "print player1\n", count: 20)
+            w.editor.setText(long + below); w.window.makeFirstResponder(w.editor); let at = NSRange(location: (long as NSString).length, length: 0)
+            w.editor.setSelectedRange(at); w.editor.scrollRangeToVisible(NSRange(location: ((long + below) as NSString).length, length: 0))
+            @MainActor func seen() -> CGFloat { w.editor.spot(at.location)!.line.minY - w.editorScroll.contentView.bounds.minY }
+            let was = seen(); try need(was > 0 && was < w.editorScroll.contentView.bounds.height && w.editorScroll.contentView.bounds.minY > 200, "(it is scrolled: \(was))")
+            command("s"); try await until(1, "nothing is told in a long one") { kinds() == ["2 remark"] }
+            try need(abs(seen() - was) < 1 && w.keys == .text && w.editor.selectedRange() == at, "it comes, and the line one writes in goes from \(was) to \(seen())")
+            command("s"); await pause(0.2); try need(kinds() == ["2 remark"] && abs(seen() - was) < 1, "saved again, it is at \(seen()) and not \(was)")
+            write("p"); _ = try await self.seen(); try need(list.isOpen && abs(seen() - was) < 1, "typed there, the list is open: \(list.isOpen), \(seen()) and not \(was)"); let listed = list.list.frame
+            steps(["again"]); try need(kinds().isEmpty && list.isOpen && abs(seen() - was) < 1 && list.list.frame == listed, "it goes while the list is open: \(list.isOpen), \(seen()) and not \(was)"); try standsRight()
+            steps(["remark 82 Just here.", "remark 2 There."]); try need(kinds() == ["2 remark", "82 remark"] && list.isOpen && abs(seen() - was) < Style.codeLine * 3, "two come while the list is open: \(kinds()), \(list.isOpen)"); try standsRight(); press("\u{1b}", 53)
+            // many of them
+            let many = (1...300).map { "print \($0)" }.joined(separator: "\n"); w.editor.setText(many); command("s"); try await until(1, "it doesn't run") { w.printed.lines.last == "300" }
+            let from = Run.clock; steps((1...300).map { "remark \($0) This is the text of a remark, and it goes on for a while so that it needs two rows." }); let took = Run.clock - from
+            try need(kinds().count == 300, "\(kinds().count) of 300"); w.editor.setText("")
+            return String(format: "300 of them in %.0f ms", took * 1000)
         }
         await check("never ends") {
             let letters = "abcdefghijklmnopqrstuvwxyzabcdefghijklmn"; var times: [String] = []
@@ -452,7 +694,7 @@ struct Bad: Error { let why: String }
             w.editor.setSelectedRange(NSRange(location: 8, length: 0)); write("p"); _ = try await seen()
             try need(red == [3] && list.isOpen, "told on \(red), open \(list.isOpen)"); try standsRight()
             try need(list.list.frame.intersects(w.editor.convert(w.editor.messages[0].view.frame, to: w.root)), "it isn't over the message"); picture("21 over a message")
-            w.editor.tell(0, "one more"); try standsRight()
+            w.editor.tell(problem: Slip(line: 0, text: "one more")); try standsRight()
             let was = w.window.frame; w.window.setContentSize(Style.smallest); w.showPage("first"); w.root.layoutSubtreeIfNeeded()
             end("cat\n  color ="); write(" "); _ = try await seen(); try standsRight(); picture("22 the smallest window")
             end("x = sor"); write("t"); _ = try await seen(); try standsRight(); picture("23 a long help in the smallest window")
@@ -524,12 +766,8 @@ struct Bad: Error { let why: String }
                     try whole("\(page) \(step + 1)")
                     if page == "first" {
                         let program = w.pane.code(step: step).joined(separator: "\n")
-                        try fresh(program); var steps = 0; drawn = { _ in steps += 1 }; command("s")
-                        if step == 2 { try await until(1, "step 3 has no mistake") { red == [2] } } else {
-                            try await until(1, "step \(step + 1) doesn't start") { w.run != nil && steps >= 5 }
-                            try need(red.isEmpty, "step \(step + 1) has a mistake: \(w.editor.messages.first?.view.text ?? "")")
-                        }
-                        picture("6 step \(step + 1)")
+                        if step == 0 { try fresh(program) } else { w.window.makeFirstResponder(w.editor); w.editor.selectAll(nil); type(program); try need(w.editor.string == program, "typed, and the text is `\(w.editor.string)`") }
+                        do { try await promised(step) } catch { throw Bad(why: "step \(step + 1): \((error as? Bad)?.why ?? "")") }
                         if step < n - 1 { click(w.pane.next); try await until(1, "next does nothing") { w.pane.step == step + 1 } } else { try need(!w.pane.next.enabled, "there is a step 10") }
                     } else { picture("7 \(page)"); picture("8 \(page), all of it", w.pane.view) }
                 }
@@ -544,6 +782,62 @@ struct Bad: Error { let why: String }
         let f = w.window.frame
         try? "\(f.minX) \(f.minY) \(f.width) \(f.height)".write(to: folder.appendingPathComponent("frame.txt"), atomically: true, encoding: .utf8)
         try? "\(getpid())".write(to: folder.appendingPathComponent("end-me.txt"), atomically: true, encoding: .utf8)
+    }
+    /// Saves this step of the first 10 minutes while the one before it runs, and looks for all that stands under `What should happen`
+    private func promised(_ step: Int) async throws {
+        if step == 7 || step == 8 { try await until(10, "the coin stays at the cat") { !together } }      // it goes away by itself
+        let before = score, old = cat, loads = w.loads
+        command("s")
+        if step == 2 {
+            try await until(1, "no mistake") { red == [2] }
+            try need(w.editor.messages[0].view.text.contains("`orange`") && w.run != nil && cat?.x == old?.x && cat != nil, "it says `\(w.editor.messages[0].view.text)`, and the cat is \(cat == nil ? "gone" : "there")")
+            picture("6 step 3")
+            try change("orang", "orange"); command("s"); try await until(1, "mended, it isn't taken") { red.isEmpty && w.loads > loads }
+            return try need(cat != nil, "the cat is gone")
+        }
+        try await until(1, "it doesn't start: `\(status)`, \(w.editor.messages.first?.view.text ?? "")") { w.run != nil && (step == 0 || w.loads > loads) }
+        picture("6 step \(step + 1)")
+        @MainActor func says(_ text: String, _ at: Thing?) -> Bool { w.stage.picture.says.contains { $0.text == text && $0.at.map { p in p.x == at?.x && p.y == at?.y } ?? (at == nil) } }
+        switch step {
+        case 0:
+            try await until(1, "no hello") { says("hello", nil) }; let from = Run.clock
+            try await until(3, "hello stays") { w.stage.picture.says.isEmpty }; try need(Run.clock - from > 1.5, "hello was there for \(Run.clock - from) s")
+        case 1: try await until(1, "no cat that says meow") { cat?.x == 400 && cat?.y == 300 && says("meow", cat) }
+        case 3:
+            try await until(1, "the keys go to \(w.keys)") { w.keys == .stage }; let x = cat!.x
+            down("\u{F703}", 124); try await until(1, "it doesn't walk to the right") { cat!.x > x + 50 }; up("\u{F703}", 124); await pause(0.1)
+            let far = cat!.x; await pause(0.1); try need(cat!.x == far, "it doesn't stop")
+            down("\u{F702}", 123); try await until(1, "it doesn't walk to the left") { cat!.x < far - 50 }; up("\u{F702}", 123)
+        case 4:
+            try await until(1, "the keys go to \(w.keys)") { w.keys == .stage }; let floor = cat!.y; var jumps = 0, high = false
+            drawn = { if let y = $0.things.first?.y { if y < floor - 20 && !high { high = true; jumps += 1 } else if y == floor { high = false } } }
+            down(" ", 49); try await until(1, "it doesn't jump") { jumps == 1 }; await pause(1.2); up(" ", 49); try need(jumps == 1 && !high, "it jumps \(jumps) times"); drawn = { _ in }
+        case 5: try need(score == 0, "score \(score)"); let x = coin!.x; try await walk(1); try await until(0.5, "the coin is where it was") { coin!.x != x }
+            let left = cat!.x > 400; if together { down(left ? "\u{F702}" : "\u{F703}", left ? 123 : 124); try await until(1, "the cat doesn't go") { !together }; up(left ? "\u{F702}" : "\u{F703}", left ? 123 : 124); await pause(0.1) }
+        case 6:
+            try need(score == before && before > 0 && coin?.shape == "circle", "score \(score) after \(before), the cat at \(cat?.x ?? -1), the coin at \(coin?.x ?? -1), a \(coin?.shape ?? "")")
+            let x = coin!.x; try await until(3.5, "the coin stays") { coin!.x != x }
+        case 7:
+            try need(score == before, "score \(score) after \(before)"); try await walk(before + 1); try await until(0.5, "met, and no `here!`") { says("here!", coin) }
+            // 2 s after the last hop. It may hop by itself or meet the cat again meanwhile, but between two hops by itself are 3 s
+            try await until(8, "`here!` stays") { !says("here!", coin) }; try await until(3.5, "and no `here!` by itself") { says("here!", coin) }
+            try await somethingElse()
+        default:
+            try need(score == before, "score \(score) after \(before)"); command("r"); try await until(1, "cmd-R leaves \(score) points") { score == 0 && w.keys == .stage }
+            for n in 1...5 { try await walk(n); if n == 4 { try need(!says("You win!", nil), "it is won with 4") } }
+            try await until(0.5, "5 points, and nobody wins") { says("You win!", nil) }; picture("6 step 9, won")
+        }
+        try need(red.isEmpty, "told on \(red)")
+    }
+    /// in the game of step 8: another color, then a slip, and it can still be played
+    private func somethingElse() async throws {
+        try await walk(max(2, score)); try await until(10, "the coin stays at the cat") { !together }
+        let was = score, at = cat!.x, color = coin!.color; var loads = w.loads
+        try change("yellow", "red"); command("s"); try await until(1, "another color isn't taken") { w.loads > loads && coin!.color != color }
+        try need(score == was && cat!.x == at, "another color: score \(score) after \(was), the cat at \(cat!.x) after \(at)"); picture("32 step 8, another color")
+        try change("circle", "circl"); command("s"); try await until(1, "the slip isn't told") { red.count == 1 }
+        click(w.stage); down("\u{F703}", 124); try await until(1, "the cat doesn't walk any more") { abs(cat!.x - at) > 50 }; up("\u{F703}", 124); picture("33 step 8, a slip")
+        loads = w.loads; try change("circl", "circle"); command("s"); try await until(1, "mended, it isn't taken") { w.loads > loads }
     }
     private func whole(_ name: String) throws {                        // all the text is laid out inside the pane, and no line of code is broken in two
         let v = w.pane.view, layout = v.layoutManager!, box = v.textContainer!, ns = v.string as NSString

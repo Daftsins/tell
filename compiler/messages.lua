@@ -1,6 +1,8 @@
--- Mistakes, in plain words, as data until the very end. One is a table: line, text, and what is known besides:
+-- Mistakes and remarks, in plain words, as data until the very end. One is a table: line, text, and what is known
+-- besides:
 --   fix: the person's line put right, and lead: what comes before it. rest: what goes on a line of its own under that
 --   slip: the text names a word that was surely meant
+--   only: it is told only if `fix` works
 --   needs_lines: only lines under it are missing. above: the line the wrong ones stand under. late: the line is right
 -- A text is a text, or a list of texts if there is something else in it: { line = 9 }, a line of the program, and
 -- { typed = "..." }, taken from the program just as it stands. `finish` makes one text of it.
@@ -49,6 +51,18 @@ local function oops(line, text, slip) error({ line = line, text = text, slip = s
 -- The same with the person's line put right. bare: the text if the line can't be given.
 local function right(line, lead, fix, bare, rest)
   error({ line = line, lead = lead, fix = fix, text = bare or without_line(lead), rest = rest }, 0)
+end
+-- Not a mistake: the line can be done, but it may not do what was meant. The letters from..to are places in the line's
+-- `text`. lead, fix: as in `right`, and then `text` is what is said if that line doesn't work. once: it only holds if
+-- a test says no, see `said_no` in lines.lua. Gives it, for what is rare:
+--   gets: a word that would get one value less with that line
+--   only: it is told only if that line works. alone: if it doesn't, nobody says why
+local function remark(P, line, from, to, text, lead, fix, once)
+  local moved = P.root.lines[line].moved
+  if P.root.lines[line].asleep then return {} end                    -- it does nothing, so it can't be meant otherwise
+  P.remarks[#P.remarks + 1] = { line = line, from = from - moved, to = to - moved, text = text or without_line(lead),
+    lead = lead, fix = fix, once = once }
+  return P.remarks[#P.remarks]
 end
 -- An `if` that asks something that changes was meant as one of these. test: how it was typed
 local BOTH = " Both go straight inside a thing or at the left edge."
@@ -102,12 +116,14 @@ local function finish(text, source, line, where)
   return table.concat(r)
 end
 
-local function put(source, line, fix, rest)                          -- the program with that line put right
+-- the program with some lines put right. fixes: line -> { fix, rest }
+local function put(source, fixes)
   local r, n = {}, 0
   for raw in (source .. "\n"):gmatch("(.-)\r?\n") do
     n = n + 1
     r[n] = raw
-    if n == line then
+    if fixes[n] then
+      local fix, rest = fixes[n][1], fixes[n][2]
       local indent = raw:match("^%s*")
       local off = raw:match("^%s*(%-%s*)[^%-%s]") or ""
       r[n] = indent .. off .. fix .. (rest and "\n" .. indent .. "  " .. rest or "")
@@ -116,6 +132,6 @@ local function put(source, line, fix, rest)                          -- the prog
   return table.concat(r, "\n")
 end
 
-return { typed = typed, code = code, join = join, say = say, oops = oops, right = right, BOTH = BOTH,
-  instead_of_if = instead_of_if, finish = finish, put = put }
+return { typed = typed, code = code, join = join, say = say, oops = oops, right = right, remark = remark,
+  BOTH = BOTH, instead_of_if = instead_of_if, finish = finish, put = put }
 end

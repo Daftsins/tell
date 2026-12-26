@@ -1,0 +1,36 @@
+> over
+> step 1
+mistake 1 There is no word `prnt`. Did you mean `print`?
+size 5
+seen nothing
+end
+> over
+> step 1
+size 5
+seen nothing
+end
+> load
+> step 1
+mistake 1 There is no word `prnt`. Did you mean `print`?
+size 5
+seen nothing
+end
+> @second
+> step 1
+size 5
+seen nothing
+end
+> load
+> step 2
+loaded
+print b
+size 5
+seen nothing
+end
+> over
+> step 1
+size 5
+seen over  
+end
+ended with 0
+! There is no program yet, so `send` can't be done. First comes `start`.

@@ -33,7 +33,7 @@ extern char **environ;
 namespace tell_plugin {
 namespace tune {
 namespace {
-constexpr int EVERY = 100;                       // ms between two looks at the file: far below the second of REQ-51. Chosen 2026-12-24
+constexpr int EVERY = 100;                       // ms between two looks at the file: far below the second within which a save has to be heard. Chosen 2026-12-24
 constexpr std::size_t STACK = 8 * 1024 * 1024;   // bytes, as the main thread of a Mac has. Another one has 512 KB there, and the compiler calls itself
 constexpr int LONGEST = 100;                     // ms for the words that fit: what takes longer isn't felt as at once (Nielsen 1993, "Response times"), and the DAW waits meanwhile
 constexpr int STEPS = 10000;                     // of Lua between two looks at the clock: some 0.1 ms (measured 2026-12-25)
@@ -79,7 +79,7 @@ bool written(int file, const std::string &text) {
 
 // ---------------------------------------------------------------- Lua, with take.lua
 struct Used { std::string path; bool there; std::string text; };
-struct Result { std::shared_ptr<Taken> sound; std::string wrong; int line = 0; std::vector<Used> used; };
+struct Result { std::shared_ptr<Taken> sound; std::string wrong; int line = 0, from = 0, to = 0; std::vector<Remark> remarks; std::vector<Used> used; };
 std::string field(lua_State *L, const char *name) {  // of the table on top
   std::size_t size = 0;
   lua_getfield(L, -1, name);
@@ -134,12 +134,17 @@ public:
     });
     r.wrong = field(L, "text");
     r.line = static_cast<int>(number(L, "line"));
+    r.from = static_cast<int>(number(L, "from"));    // no such field: 0
+    r.to = static_cast<int>(number(L, "to"));
     if (!r.wrong.empty()) return r;
     r.sound = std::make_shared<Taken>();
     r.sound->lua = field(L, "lua");
     r.sound->whole = field(L, "whole");
     list(L, "knobs", [&] {
       r.sound->knobs.push_back({field(L, "name"), field(L, "low"), field(L, "kind"), number(L, "start"), static_cast<int>(number(L, "line"))});
+    });
+    list(L, "remarks", [&] {
+      r.remarks.push_back({static_cast<int>(number(L, "line")), field(L, "text"), static_cast<int>(number(L, "from")), static_cast<int>(number(L, "to"))});
     });
     return r;
   }
@@ -357,14 +362,14 @@ private:
     if (others_changed()) done.clear();
     before = done;
     if (r.sound) keep_good(r.sound->whole);
-    publish(std::move(r.sound), r.wrong, r.line, text);
+    publish(std::move(r.sound), r.wrong, r.line, text, r.from, r.to, std::move(r.remarks));
   }
-  void publish(std::shared_ptr<const Taken> sound, const std::string &wrong, int line, const std::string &text) {
+  void publish(std::shared_ptr<const Taken> sound, const std::string &wrong, int line, const std::string &text, int from = 0, int to = 0, std::vector<Remark> remarks = {}) {
     if (!sound) sound = news()->sound;           // a mistake changes nothing
     if (!sound) sound = last_good();
     if (!sound) sound = as_built();
     auto next = std::make_shared<News>();
-    next->text = text; next->wrong = wrong; next->line = line; next->sound = std::move(sound);
+    next->text = text; next->wrong = wrong; next->line = line; next->from = from; next->to = to; next->remarks = std::move(remarks); next->sound = std::move(sound);
     {
       const std::lock_guard<std::mutex> hold(lock);
       next->number = now->number + 1;

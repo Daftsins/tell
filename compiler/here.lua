@@ -3,6 +3,7 @@
 -- changes, and a `try` notes in its own table what its lines do.
 --   vars: value -> "later" (no line gave it yet), "maybe" (not every way through gives it) or "set". A body of its own
 --     sees the names around it, and keeps its own
+--   off: value of these -> the first line that gives it, if all that do are turned off
 --   used: the values of these that somebody asked for
 --   body: these lines are the ones with values of their own, not lines further in
 --   it: there is an `it`. on: under a line that these change. word: the taught word around it
@@ -16,12 +17,12 @@ local NO = false
 local KINDS = {
   -- the lines of the program or a thing, and those that aren't rules
   scope = { "", {} },
-  first = { "vars used top", { at_start = true, body = true } },
-  -- the same body
-  later = { "vars used body it on word loop leaves returns under top rule", { at_start = NO } },      -- after a wait
-  test = { "vars used body it on word loop leaves returns under top at_start", { rule = true } },      -- of a rule
-  same = { "vars used it on word loop leaves returns top rule at_start", { under = true } },      -- `if`, `else`, `try`
-  loop = { "vars used it on word returns top rule", { under = true, loop = true, at_start = NO } },
+  first = { "vars off used top", { at_start = true, body = true } },
+  -- the same body. later: after a wait. test: of a rule. same: `if`, `else`, `try`
+  later = { "vars off used body it on word loop leaves returns under top rule", { at_start = NO } },
+  test = { "vars off used body it on word loop leaves returns under top at_start", { rule = true } },
+  same = { "vars off used it on word loop leaves returns top rule at_start", { under = true } },
+  loop = { "vars off used it on word returns top rule", { under = true, loop = true, at_start = NO } },
   -- a body of its own
   item = { "used on word returns rule at_start", { it = true, loop = true } },      -- of an `each`
   rule = { "used it on", { rule = true, at_start = NO } },
@@ -42,8 +43,9 @@ return function(kind, around, more)
   for _, field in ipairs(KINDS[kind][1]) do r[field] = around[field] end
   for field, v in pairs(KINDS[kind][2]) do r[field] = v end
   for field, v in pairs(more or {}) do r[field] = v end
-  if kind == "scope" then r.vars, r.used, r.body = {}, {}, true
+  if kind == "scope" then r.vars, r.off, r.used, r.body = {}, {}, {}, true
   elseif OWN[kind] then
+    r.off = setmetatable({}, { __index = around.off })
     r.vars, r.body, r.under = setmetatable({}, { __index = around.vars, owner = around }), true, true end
   return r
 end

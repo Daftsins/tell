@@ -82,6 +82,7 @@ local function main(H)
   is("a save tells the new one", tostring(ok) .. " " .. heard, "true 1")
   local fine, line = run:reload(PLANTED[1][2])
   is("a wrong one tells none", ("%s %s %d"):format(tostring(fine), tostring(line), heard), "nil 1 1")
+  fine = run:replace(small.quiet); is("in the place of another it begins anew, as with `reload`", tostring(fine) .. " " .. heard, "true 2")
   H.planted("sound", PLANTED)
 end
 for i, c in ipairs(PLANTED) do small["planted" .. i] = c[2] end

@@ -7,12 +7,10 @@ final class Catch: Pane {
     var view: NSView { stage }
     var send: (String) -> Void { get { stage.send } set { stage.send = newValue } }
 
-    init() { stage.isLive = { true } }
-    func lines(_ lines: [String]) {
-        if lines.contains("again") { stage.letGo() }                   // the new round doesn't know of a key that is still held
-        stage.picture = Picture(lines)
-    }
-    func loaded() { stage.letGo() }
+    init() { stage.isLive = { true }; stage.takesEscape = false }      // escape gives the keys back to the text
+    func lines(_ lines: [String]) { stage.picture = Picture(lines) }
+    func loaded() {}                                                   // each step gives the whole picture, and a key that is held stays held
+    func again() { stage.letGo() }                                     // the new round doesn't know of a key that is still held
     func stop() { stage.letGo() }
 
     // it tries itself

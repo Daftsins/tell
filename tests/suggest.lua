@@ -5,11 +5,24 @@
 -- Then: nothing that is typed ever ends in an error, and how much work it is.
 local me = "tests/suggest"
 local function nothing() end
-local app = { name = "suggest", kit = 1, uses = { "library" }, setup = function(app)
+local app = { name = "suggest", kit = 3, uses = { "library" }, setup = function(app)
   app.word { name = "row", help = "Begins a row.", example = "row", opens = "row", run = nothing }
   app.word { name = "quick", help = "Makes the row above it quicker.", example = "quick 2", under = "row", takes = { { "times", "number" } }, run = nothing }
   app.word { name = "after", help = "Has limits, for the values to type.", example = "after x", takes = { { "long", "time", above = app.time(5, "s") }, { "far", "number", from = 20, start = 20 } }, run = nothing }
   app.setting { name = "deep", kind = "number", start = 1, help = "How deep it lies." }
+  -- of two kinds, in both orders, and a value that is a thing or a name. `reverb` and `level` are words too
+  local gold = app.value { name = "gold", sort = "metal" }
+  for name, d in pairs { tone_1 = { "number text", 7 }, tone_2 = { "text number", 7 }, note_1 = { "number text", "la" }, note_2 = { "text number", "la" }, skin_1 = { "number metal", gold }, skin_2 = { "metal number", gold },
+    calm_1 = { "yes or no time", false }, calm_2 = { "time yes or no", false }, tune_1 = { "list text", app.list { 1, 2 } }, tune_2 = { "text list", app.list { 1, 2 } } } do
+    app.setting { name = name, kind = d[1], start = d[2], help = "Of two kinds." } end
+  app.word { name = "reverb", help = "Makes it echo.", example = "reverb 20%", takes = { { "much", "number" } }, run = nothing }
+  app.word { name = "level", help = "How loud it is.", gives = "number", run = function() return 3 end }
+  for i, kind in ipairs { "thing name", "name thing" } do
+    local where = { "where", kind, choices = { "reverb", "delay", "level" } }
+    app.word { name = "send_" .. i, help = "Sends it there.", example = "send_" .. i .. " reverb 20%", takes = { where, { "much", "number" } }, run = nothing }
+    app.word { name = "mix_" .. i, help = "Mixes it.", example = "mix_" .. i .. " 20% reverb", any_order = true, takes = { where, { "much", "number" } }, run = nothing }
+  end
+  app.word { name = "set_to", help = "Sets it.", example = "set_to level", takes = { { "to", "number name", choices = { "reverb", "level" } } }, run = nothing }
 end }
 local LEAST = 9000                                                   -- places: 9630 were found on 2026-12-25. Fewer means that it isn't looking
 local MARK = "|"

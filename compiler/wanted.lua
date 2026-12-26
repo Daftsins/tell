@@ -28,8 +28,8 @@ local function join(a, b)
 end
 local function set_of(list) local r = {} for _, k in ipairs(list) do r[k] = true end return r end
 local function result(w)
-  if w.finds then return { ["yes or no"] = true } end
-  return w.result and set_of(w.result) or nil
+  local gives = meaning.gives(w)
+  return gives and set_of(gives) or nil
 end
 -- Those of the words of Tell that stand for a value: language.lua has their sort
 local ALWAYS = { me = { thing = true } }
@@ -151,11 +151,11 @@ local function in_brackets(W, slots)
     local k = x.kinds
     local list = k and (k.list or k.named)
     if list and W.sound then r[i] = { kinds = NUMBERS.kinds, bracket = true }
-    elseif list and not x.of then r[i] = { bracket = true, names = x.names, word = x.word }
+    elseif list and not x.of then r[i] = { bracket = true, names = x.names, word = x.word, at = x.at }
     else
       if list then k = join(k, x.of) end
       if k and (k.number or k.time) then k = join(k, NUMBERS.kinds) end
-      r[i] = { kinds = k, names = x.names, word = x.word, strict = x.strict, bracket = true }
+      r[i] = { kinds = k, names = x.names, word = x.word, at = x.at, strict = x.strict, bracket = true }
     end
   end
   return r
@@ -327,6 +327,20 @@ local BETWEEN = {
   end,
 }
 
+-- Does the word that waits for a value here take that name, though a word is called so too? See meaning.lua
+local function is_name(s, v)
+  local f, up, slots = s.f, #s.up, s.f.slots
+  if not s.expect then
+    slots = room(s)
+    while f.word and not f.command and #slots == 0 do
+      f, up = s.up[up], up - 1
+      slots = room({ f = f, W = s.W })
+    end
+  end
+  for _, x in ipairs(slots or {}) do
+    if x.names and meaning.name_first(s.P, s.W.scope, x.word, x.at, v) then return true end end
+  return false
+end
 local function one_name(s, v)
   local P, W = s.P, s.W
   if language[v] then
@@ -335,6 +349,7 @@ local function one_name(s, v)
     return
   end
   local kinds, w = meant(P, W, v, s.seen)
+  if w and is_name(s, v) then kinds, w = { ["name"] = true }, nil end
   begin(s, kinds, v)
   if w and w.value and (w.most or 1) > 0 then
     push(s, { word = w, count = 0, got = {}, gives = kinds or false, left = any_order(W, w) })
@@ -442,7 +457,7 @@ end
 local function value(P, W, p, from, frame)                           -- gives W, or nothing
   if is(p[#p], ".") then W.what, W.of = "part", before_dot(P, W, p); return W end
   local s = { P = P, W = W, f = frame, up = {}, expect = not frame.command, no = true }
-  frame.base = frame.slots
+  frame.base, W.test = frame.slots, frame.test
   read(s, p, from)
   wanted(s, W)
   W.what, W.straight = "value", #p < from

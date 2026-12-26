@@ -1,0 +1,31 @@
+-- click a door, pick a lamp at my_lamp,
+-- and tell the door: unlock "gold"
+door
+  my_lamp = nothing
+  key = "gold"
+  text = "closed"
+  teach unlock with
+    if with is key
+      my_lamp.light = 10
+      text = "open"
+      wait 2s
+      my_lamp.light = 1
+      text = "closed"
+    else
+      text = "wrong key"
+
+lamp
+  light = 1
+  flicker = no
+  every 0.5s
+    if flicker
+      light = 10 - light
+
+cat
+  speed = 1
+  repeat
+    -- turns around at the walls
+    if x + speed > 400 or x + speed < 0
+      speed = -speed
+    x += speed
+    wait 0.02s

@@ -22,8 +22,8 @@ end }
 local LIVE = "This `%s` looks only once, right at the start. To do it each time it happens: `when %s`. To do it for as long as it lasts: `while %s`"
 local VALUE = "This `%s` looks only once, right at the start, when %s, so the lines under it never run. To do it the moment that changes: `when %s`. To do it for as long as it's so: `while %s`"
 local BOTH = ". Both go straight inside a thing or at the left edge."
-local function live(line, test, how, under) return { ("line %d: " .. LIVE):format(line, how or "if", test, test) .. (under and BOTH or ""), not under and test or nil } end
-local function still(line, test, value, how, under) return { ("line %d: " .. VALUE):format(line, how or "if", value, test, test) .. (under and BOTH or ""), not under and test or nil } end
+local function live(line, test, how, under) return { ("remark line %d: " .. LIVE):format(line, how or "if", test, test) .. (under and BOTH or ""), not under and test or nil } end
+local function still(line, test, value, how, under) return { ("remark line %d: " .. VALUE):format(line, how or "if", value, test, test) .. (under and BOTH or ""), not under and test or nil } end
 local TOLD = {
   { "in the program", 'if held a\n  out 1', live(1, "held a") },
   { "in a thing", 'cat\n  if held a\n    out 1', live(2, "held a") },
@@ -37,7 +37,7 @@ local TOLD = {
   { "after a word that takes no time", 'walk\nif near\n  out 1', live(2, "near") },
   { "a line above it that is off", '- wait 1s\nif near\n  out 1', live(2, "near") },
   { "after tell, which takes no time here", 'cat\n  teach purr\n    wait 1s\ntell cat purr\nif near\n  out 1', live(5, "near") },
-  { "repeat while", 'repeat while near\n  out 1', { "line 1: This `repeat while` can only begin right at the start. To do it whenever it's so: `while near`", "near" } },
+  { "repeat while", 'repeat while near\n  out 1', { "remark line 1: This `repeat while` can only begin right at the start. To do it whenever it's so: `while near`", "near" } },
   { "a value that is still something else", 'lives = 3\nif lives is 0\n  out 1\nevery 1s\n  lives -= 1', still(2, "lives is 0", "`lives` is still 3") },
   { "less than", 'cat\n  lives = 3\n  if lives < 1\n    out 1\n  when near\n    lives -= 1', still(3, "lives < 1", "`lives` is still 3") },
   { "not", 'going = yes\nif not going\n  out 1\nwhen near\n  going = no', still(2, "not going", "`going` is still yes") },
@@ -91,6 +91,12 @@ return { app = app, main = function(H)
     list[#list + 1] = { "once: " .. c[1], c[2], message, fix = c[1]:find("else if") and {} or fix, why = "it has to go somewhere else" }
   end
   H.planted(me, list)
+  -- one that hangs on the answer says so, and one whose lines can surely never run doesn't
+  for _, c in ipairs(TOLD) do
+    local _, facts = H.compiler.compile(c[2], H.vocabulary(me))
+    local hangs = not c[3][1]:find("is still", 1, true) or nil
+    H.check("hangs on the answer: " .. c[1], facts.remarks[1].once == hangs, tostring(facts.remarks[1].once))
+  end
   for _, c in ipairs(QUIET) do
     local ok, line, text = H.compiler.compile(c[2], H.vocabulary(me))
     H.check("not told: " .. c[1], ok, not ok and ("line %d: %s"):format(line, text))

@@ -3,22 +3,44 @@ import Foundation
 
 struct Thing { var shape: String, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, color: [Double], text: String }
 struct Said { let at: CGPoint?, text: String }                         // no place: the program itself says it
+/// A mistake, a problem or a remark. line: 0 if nobody knows it. letters: the first and the last one it is about, as bytes from 1 in that line as the file has it
+struct Slip { let line: Int, text: String; var letters: ClosedRange<Int>? }
 enum Event {
-    case print(String), lost(Int), ask(String), answered, again, usesKeys, usesMouse
-    case mistake(Int, String), problem(Int, String)
+    case print(String), lost(Int), ask(String), answered, again, loaded, changed, usesKeys, usesMouse
+    case mistake(Slip), problem(Slip), remark(Slip)
 
-    init?(_ line: String) {
+    /// what one step says. `marks` belongs to the one before it
+    static func all(_ lines: [String]) -> [Event] {
+        var r: [Event] = []
+        for l in lines {
+            if l.hasPrefix("marks ") {
+                let p = l.split(separator: " ").compactMap { Int($0) }
+                guard p.count == 2, p[0] >= 1, p[1] >= p[0], let last = r.popLast() else { continue }
+                switch last {
+                case .mistake(var s): s.letters = p[0]...p[1]; r.append(.mistake(s))
+                case .problem(var s): s.letters = p[0]...p[1]; r.append(.problem(s))
+                case .remark(var s): s.letters = p[0]...p[1]; r.append(.remark(s))
+                default: r.append(last)
+                }
+            } else if let e = Event(l) { r.append(e) }
+        }
+        return r
+    }
+    private init?(_ line: String) {
         let (word, rest) = split(line)
-        func numbered() -> (Int, String) { let p = parts(rest, 1); return (p.first.flatMap { Int($0) } ?? 0, p.count > 1 ? Run.plain(p[1]) : "") }
+        func slip() -> Slip { let p = parts(rest, 1); return Slip(line: p.first.flatMap { Int($0) } ?? 0, text: p.count > 1 ? Run.plain(p[1]) : "") }
         switch word {
         case "print": self = .print(Run.plain(rest))
         case "lost": self = .lost(Int(rest) ?? 0)
         case "ask": self = .ask(Run.plain(rest))
         case "answered": self = .answered
         case "again": self = .again
+        case "loaded": self = .loaded
+        case "changed": self = .changed
         case "uses": self = rest == "keys" ? .usesKeys : .usesMouse
-        case "mistake": let (l, t) = numbered(); self = .mistake(l, t)
-        case "problem": let (l, t) = numbered(); self = .problem(l, t)
+        case "mistake": self = .mistake(slip())
+        case "problem": self = .problem(slip())
+        case "remark": self = .remark(slip())
         default: return nil
         }
     }

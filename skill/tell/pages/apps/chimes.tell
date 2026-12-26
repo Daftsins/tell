@@ -1,0 +1,15 @@
+-- the bells are c d e f g a b, and . is a rest
+-- change a letter between the quotes, and save
+over = no
+reverb 60%
+send reverb 20%
+send hall 40%
+
+repeat 8
+  chime "c e g . a g e ."
+  chime "f d . c"
+over = yes
+
+hall
+  when over
+    chime "c g c"

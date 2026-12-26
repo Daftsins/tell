@@ -118,7 +118,7 @@ local REFUSED = {
   { "put once", "keeps = tub 1s\nevery tick\n  if wire > 0\n    keeps += wire", "line 4: `keeps += ...` stands once in a sound, straight under `every tick`, or it would miss a sample or get two. Work the value out first, and put it in there." },
   { "put once", "keeps = tub 1s\nevery tick\n  keeps += wire\n  keeps += 1", "line 4: `keeps += ...` stands once in a sound, straight under `every tick`, or it would miss a sample or get two. Work the value out first, and put it in there." },
   { "memory alone", "keeps = tub 1s\nevery tick\n  keeps += wire\n  wire = keeps", "line 4: `keeps` is a tub. What was in it a while ago is `back`, like: `back keeps 300ms`" },
-  { "never filled", "keeps = tub 1s\nevery tick\n  - keeps += wire\n  wire = back keeps 1s", "line 1: Nothing is ever put into `keeps`. Write a line under `every tick`, like: `keeps += wire`" },
+  { "never filled", "keeps = tub 1s\nevery tick\n  - keeps += wire\n  wire = back keeps 1s", "remark line 1: Nothing is ever put into `keeps`. Write a line under `every tick`, like: `keeps += wire`" },
   { "too much", "x = 1\nevery tick\n  repeat 900\n    x += 1", "line 4: This is too much for one sample: here the sound gets to 1801 steps, and a computer has time for 1200. Take away lines, or let `repeat` go round less often." },
   { "no sound", "size = dial 0.5 0 1", "line 1: `dial` is only for a sound, and this program is none: it has no line `every tick` with lines under it." },
   { "no sound", "x = 1\nwhen x > 1\n  x = wire", "line 3: `wire` is only for a sound, and this program is none: it has no line `every tick` with lines under it." },
@@ -293,6 +293,8 @@ local function watched(H)
       refused = file(inner)
       local refuse = refused.refuse
       function refused.refuse(P, line, row, given) last = row; return refuse(P, line, row, given) end
+      local remark = refused.remark
+      function refused.remark(P, line, piece, row, given) last = row; return remark(P, line, piece, row, given) end
       return refused
     end
   end)
@@ -338,14 +340,14 @@ local function main(H)
   local seen = {}
   for i, c in ipairs(REFUSED) do H.try("sound, refused " .. i, function()
     local ok, line, why = compile(c[2], vocabulary)
-    local got = ok and "no mistake" or ("line %d: %s"):format(line, why)
+    local got = H.verdict(ok, line, why)
     if row() then seen[row()] = true end
     H.check("sound, refused " .. i, got == c[3] and row() == c[1], ("gives `%s` (%s) and should give `%s` (%s)"):format(got, tostring(row()), c[3], c[1]))
   end) end
   for name in pairs(ROWS) do H.check("sound: a check for `" .. name .. "`", seen[name], "no program here gets it") end
   for i, c in ipairs(AS_ALWAYS) do
     local ok, line, why = compile(c[1], vocabulary)
-    local got = ok and "no mistake" or ("line %d: %s"):format(line, why)
+    local got = H.verdict(ok, line, why)
     H.check("sound, as always " .. i, got == c[2] and not row(), got)
   end
 

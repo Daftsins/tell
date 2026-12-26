@@ -10,17 +10,22 @@ app.setting { name = "background", kind = "color", start = colors.black, whole =
   help = "The color of the whole screen." }
 local SAID = app.time(2, "s")                                        -- how long a text of `say` stays, without a time
 
-local shows, said = {}, {}                                           -- said: thing -> { text, till }, a moment
-app.on("start", function() shows, said = {}, setmetatable({}, { __mode = "k" }) end)
-app.on("after step", function()
+local kept = app.memory()                                            -- said: thing -> { text, till }, a moment
+app.on("start", function() kept.shows, kept.said = {}, setmetatable({}, { __mode = "k" }) end)
+local function forget(which)                                         -- the shows of these things
   local left = {}
-  for _, s in ipairs(shows) do if not app.gone(s.who) then left[#left + 1] = s end end
-  shows = left
+  for _, s in ipairs(kept.shows) do if not which(s.who) then left[#left + 1] = s end end
+  kept.shows = left
+end
+app.on("after step", function() forget(app.gone) end)
+app.on("anew", function(thing)                                       -- its lines say all of it again
+  forget(function(who) return who == thing end)
+  kept.said[thing] = nil
 end)
 
 app.word { name = "show", help = "Writes at the top left of the screen, and stays up to date.",
   example = 'show "score {score}"', takes = { { "text", "live" } },
-  run = function(me, text) shows[#shows + 1] = { who = me, text = text } end }
+  run = function(me, text) table.insert(kept.shows, { who = me, text = text }) end }
 app.tells { name = "say", takes = { { "who", "thing" }, { "text", "text" } } }
 app.word { name = "say", help = "A text beside the thing. With a time, the next line waits that long.",
   example = 'say "hello"', any_order = true, takes_time = true,
@@ -28,7 +33,7 @@ app.word { name = "say", help = "A text beside the thing. With a time, the next 
   hints = { more = 'To put a value in it: say "score {score}"' },
   run = function(me, what, long)
     local text = app.text(what)
-    said[me] = { text = text, till = app.later(app.moment(), long or SAID) }
+    kept.said[me] = { text = text, till = app.later(app.moment(), long or SAID) }
     app.tell("say", me, text)
     if long then app.wait(long) end
   end }
@@ -53,7 +58,7 @@ app.word { name = "anywhere", help = "A place on the screen by chance.", example
 -- ---------------------------------------------------------------- the picture
 local function shown()
   local r = {}
-  for _, s in ipairs(shows) do if not app.gone(s.who) then r[#r + 1] = app.peek(s.text) or "" end end
+  for _, s in ipairs(kept.shows or {}) do if not app.gone(s.who) then r[#r + 1] = app.peek(s.text) or "" end end
   return r
 end
 local function thing(t)
@@ -62,7 +67,7 @@ local function thing(t)
     text = app.peek(function() return app.text(t.text) end) or "" }
 end
 local function says(r, t)
-  local s = said[t]
+  local s = kept.said[t]
   if not s or app.passed(s.till) or places.hidden(t) then return end
   local x, y
   if t ~= app.program() then x, y = places.middle(t) end

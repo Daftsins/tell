@@ -1,6 +1,9 @@
 -- what the tests run for the sound: what goes out to whoever plays it, worked out by hand, and each message. How it sounds is in tests/sound.cpp.
 local PROGRAM = "apps/echoes/program.tell"
 local P = {
+  by_two = 'rack\n  connect strings wah\nwah\n  part = filter\nconnect strings tail\ntail\n  part = drive',
+  by_one = 'wah\n  part = filter\nconnect strings tail\ntail\n  part = drive',
+  by_two_then = 'rack\n  connect strings wah\nwah\n  part = filter\nn = 1\nconnect strings tail\ntail\n  part = drive\n  amount = n',
   value = 'connect strings wah\nwah\n  part = filter\nwait 100ms\nwah.cutoff = 300\nwait 100ms\nwah.cutoff = 300\nvolume = 20%',
   slide = 'connect strings tail\ntail\n  part = echo\nwait 100ms\ntail.gap = 1.5s\ntail.slide = no',
   later = 'connect strings wah tail\nwah\n  part = filter\ntail\n  part = echo\n  slide = no\nwait 1s\nconnect strings tail',
@@ -31,13 +34,13 @@ local TOLD = {
 }
 local PLANTED = {
   { "a slip in connect", 'conect strings wah\nwah\n  part = filter', "line 1: There is no word `conect`. Did you mean `connect`?", why = "it names the word that was meant" },
-  { "a slip in cutoff", 'connect strings wah\nwah\n  part = filter\n  cutof = 300', "line 4: `cutof` gets a value, but nothing ever uses it. Did you mean `cutoff`?", why = "it names the setting" },
+  { "a slip in cutoff", 'connect strings wah\nwah\n  part = filter\n  cutof = 300', "remark line 4: `cutof` gets a value, but nothing ever uses it. Did you mean `cutoff`?", why = "it names the setting" },
   { "a slip in echo", 'connect strings tail\ntail\n  part = ehco', "line 3: There is no `ehco` here. Did you mean `echo`?", why = "it names the value that was meant" },
-  { "a slip in part", 'connect strings tail\ntail\n  prat = echo', "line 3: `prat` gets a value, but nothing ever uses it. Did you mean `part`?", why = "it names the setting" },
+  { "a slip in part", 'connect strings tail\ntail\n  prat = echo', "remark line 3: `prat` gets a value, but nothing ever uses it. Did you mean `part`?", why = "it names the setting" },
   { "a slip in the name of a thing", 'connect strings tial\ntail\n  part = echo', "line 1: There is no `tial` here. Did you mean `tail`?", why = "it names the thing" },
   { "a gap without its unit", 'tail\n  part = echo\n  gap = 0.3', "line 3: `gap` is always a time, and this is the number 0.3.", why = "s or ms, only the person knows" },
   { "a word from elsewhere", 'patch strings wah\nwah\n  part = filter', "line 1: There is no word `patch`. Write `connect`, like: `connect strings wah`", why = "it shows an example" },
-  { "a setting from elsewhere", 'tail\n  part = echo\n  feedback = 3\nconnect strings tail', "line 3: `feedback` changes nothing here. How much of an echo comes again is `again`, like: `again = 40%`", why = "it shows an example" },
+  { "a setting from elsewhere", 'tail\n  part = echo\n  feedback = 3\nconnect strings tail', "remark line 3: `feedback` changes nothing here. How much of an echo comes again is `again`, like: `again = 40%`", why = "it shows an example" },
 }
 local small = {}
 for name, source in pairs(P) do small[name] = source end
@@ -108,6 +111,11 @@ local function main(H)
   is("another part of the same name, and none", play(P.other_part, 0.5), wah .. "\n" .. begins("part wah drive\nvalue wah amount 0.3", "connect strings wah"):gsub("\nnote $", "")
     .. "\nnote `wah` is no part of a sound yet. Give it one, like: `part = filter`")
   is("nothing connected", play(P.nothing_there, 0.5), "print hello\nsound\nvolume 0.5\ndone\nnote Nothing is connected, so nothing sounds. Write a line like: `connect strings`")
+  is("a `connect` of lines that begin anew is there once, and that of the others stays", (H.replaced("echoes", { small.by_two, small.by_two_then }, 0.1, 0.1)):match("connect.*$"),
+    "connect strings tail | connect strings wah | done | note  | <taken> | sound | part strings strings | part wah filter | part tail drive | value wah cutoff 800 | value tail amount 1 | "
+      .. "volume 0.5 | connect strings wah | connect strings tail | done")
+  is("a `connect` of a thing that isn't there any more is gone with it", (H.replaced("echoes", { small.by_two, small.by_one }, 0.1, 0.1)):match("<taken>.*$"),
+    "<taken> | sound | part strings strings | part tail drive | value tail amount 0.3 | volume 0.5 | connect strings tail | done | note wah isn't connected, so nobody hears it.")
   H.check("echoes: no source", play(P.no_source, 0.5):find("note No `connect` begins with `strings`, so nothing sounds.", 1, true) ~= nil, "nobody says so")
   H.check("echoes: what was unheard is heard", play(P.unheard, 0.5):find("note wah isn't connected, so nobody hears it.\n.*\nnote $") ~= nil, play(P.unheard, 0.5))
   local swell = play(P.swell, 2.5)

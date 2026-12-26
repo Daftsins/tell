@@ -105,5 +105,22 @@ local function sorted(t)                                             -- the name
   return r
 end
 
-return { PART = PART, set = set, sorted = sorted, lower = lower, character = character,
-  letters_to = letters_to, near = near, two_swapped = two_swapped, mean = mean }
+-- A text as Lua writes it, the same on each: `%q` writes a `\r` in three ways, and Lua 5.1 leaves other such letters
+local function quoted(s)
+  return '"' .. s:gsub('[%z\1-\31\127"\\]', function(c)
+    if c == "\n" or c == '"' or c == "\\" then return "\\" .. c end
+    return ("\\%03d"):format(c:byte())
+  end) .. '"'
+end
+
+-- A text as one number, to see whether two are the same. 257: more than a byte has values. 2147483647 is 2^31 - 1, a
+-- prime: Park and Miller take it too, see `seeded` in tests/harness.lua. The product stays below 2^40, so a double has
+-- it exactly.
+local function number_of(text)
+  local h = 0
+  for i = 1, #text do h = (h * 257 + text:byte(i)) % 2147483647 end
+  return h
+end
+
+return { PART = PART, set = set, quoted = quoted, number_of = number_of, sorted = sorted, lower = lower,
+  character = character, letters_to = letters_to, near = near, two_swapped = two_swapped, mean = mean }

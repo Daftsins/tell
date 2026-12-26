@@ -26,6 +26,7 @@ local MEANT = {
   { "n = 1\nbag = 2, 3", "if n + 1 in bag", "if bag has n + 1", "  out 1", "1" },
   { "n = 1", "if n + 1 is between 2 and 6", "if n + 1 >= 2 and n + 1 <= 6", "  out 1", "1" },
   { "n = 9", "if not n is between 1 and 6", "if not (n >= 1 and n <= 6)", "  out 1", "1" },
+  -- these two can be done as they are typed, so that is a remark
   { "lives = 3", 'out "You have "lives" lives"', 'out "You have {lives} lives"', "", "You have 3 lives" },
   { "bag = 1, 2", 'out "You have "bag.count" things"', 'out "You have {bag.count} things"', "", "You have 2 things" },
   { "n = 1", "if n is 1 and n + 1 is between 2 and 6", "if n is 1 and n + 1 >= 2 and n + 1 <= 6", "  out 1", "1" },

@@ -51,6 +51,66 @@ F=$(dirname "$(sound plain)"); printf 'teach half x\n  give x * 0.5\n' > "$F/too
 one first 0.25
 printf 'teach half x\n  give x *\n' > "$F/tools.tell"; one first 0.25
 rm "$F/tools.tell"; one first 0.25; cp plugin/example/src/sound.tell "$F/sound.tell"
+# which letter is wrong, in the watcher's news. The word that looks at its text is this test's own: a sound has no texts, so what uses it is no sound
+cat > "$D/letters.cpp" << 'END'
+#include "tune.h"
+#include <cstdio>
+#include <fstream>
+#include <unistd.h>
+using namespace tell_plugin;
+static int bad = 0;
+static void put(const std::string &path, const std::string &text) { std::ofstream(path, std::ios::binary | std::ios::trunc) << text; }
+int main(int, char **arg) {
+  tune::Copy copy(arg[1]);
+  const std::string file = tune::file();
+  const auto is = [&](const char *name, const std::string &text, const std::string &wanted) {
+    put(file, text);
+    std::shared_ptr<const tune::News> n;
+    for (int i = 0; i < 500; ++i) { n = copy.news(); if (n->number > 0 && n->text == text) break; ::usleep(10000); }
+    const std::string got = n->text != text ? "no news" : std::to_string(n->line) + " " + std::to_string(n->from) + " " + std::to_string(n->to) + (n->wrong.empty() ? " right" : "");
+    std::printf("%s letters: %s%s\n", got == wanted ? "ok  " : "FAIL", name, got == wanted ? "" : (": `" + got + "` and not `" + wanted + "`, " + n->wrong).c_str());
+    if (got != wanted) bad = 1;
+  };
+  const std::string RIGHT = "every sample\n  sound *= 1\n";
+  is("at the left edge", "chime \"c x e\"\n", "1 10 10");
+  is("under a line", "n = 1\nevery 1s\n  chime \"c xyz e\"\n", "3 12 14");
+  is("behind a letter of two bytes", "chime \"\xC3\xA9 x\"\n", "1 11 11");
+  is("behind the mark at the very beginning", "\xEF\xBB\xBF" "chime \"c x\"\n", "1 13 13");
+  put(file.substr(0, file.find_last_of('/')) + "/rings.tell", "chime \"c x\"\n");
+  is("none in a file of `use`", "n = 1\nuse \"rings\"\n", "2 0 0");
+  is("none for a mistake of Tell's own", "chime \"c\"\nx = darkre\n", "2 0 0");
+  is("none in a sound, where no text is possible", "every sample\n  sound = chime \"c x\"\n", "2 0 0");
+  is("(wrong again)", "chime \"c x\"\n", "1 10 10");
+  is("mended, they are gone", RIGHT, "0 0 0 right");
+  const auto remarks = [&](const char *name, const std::string &text, const std::string &wanted) {
+    put(file, text);
+    std::shared_ptr<const tune::News> n;
+    for (int i = 0; i < 500; ++i) { n = copy.news(); if (n->text == text) break; ::usleep(10000); }
+    std::string got = n->text != text ? "no news" : n->sound->plays == tune::Plays::FILE && n->wrong.empty() ? "plays" : "wrong";
+    for (const auto &r : n->remarks) got += " " + std::to_string(r.line) + " " + std::to_string(r.from) + " " + std::to_string(r.to) + " " + r.text.substr(0, 6);
+    std::printf("%s remarks: %s%s\n", got == wanted ? "ok  " : "FAIL", name, got == wanted ? "" : (": `" + got + "` and not `" + wanted + "`").c_str());
+    if (got != wanted) bad = 1;
+  };
+  remarks("beside a sound that is taken", "gain = 1\ngian = 2\nevery sample\n  sound *= gain\n", "plays 2 1 4 `gian`");
+  remarks("none beside a mistake", "gain = 1\ngian = 2\nevery sample\n  sound *= gani\n", "wrong");
+  remarks("(and again)", "gain = 1\ngian = 2\nevery sample\n  sound *= gain\n", "plays 2 1 4 `gian`");
+  remarks("mended, it is gone", "gain = 1\nevery sample\n  sound *= gain\n", "plays");
+  return bad;
+}
+END
+cp plugin/example/parts/words.lua "$D/words.lua"
+{ sed -e 's/kit = 2/kit = 3/' -e '/^end }$/d' "$D/words.lua"; cat << 'END'; } > "$F/../parts/words.lua"
+  app.word { name = "chime", help = "Rings.", example = 'chime "c e g"', run = function() end, takes = { { "bells", "text", check = function(text)
+    for at, bell in text:gmatch("()(%S+)") do
+      if not bell:find("^[a-g]$") and bell ~= "\195\169" then return "There is no bell `" .. bell .. "`.", at, at + #bell - 1 end
+    end
+  end } } }
+end }
+END
+if xcrun clang++ -std=c++20 -Iplugin "$D/letters.cpp" "$P/libSmallEcho_tune.a" "$P/libtell_lua_inside.a" -o "$D/letters" > "$D/said" 2>&1; then
+  "$D/letters" "$D/letters tuning" > "$D/said" 2>&1; code=$?; cat "$D/said"; [ $code = 0 ] || fail "letters: it ended with $code"
+else fail "letters.cpp can't be built"; grep -A4 -E 'error|ndefined' "$D/said" | head -20; fi
+rm -f "$F/rings.tell"; cp "$D/words.lua" "$F/../parts/words.lua"; cp plugin/example/src/sound.tell "$F/sound.tell"
 
 # (odr: a plugin that was unloaded and is loaded again at the same address counts as two of the same name, whatever is in it)
 # with a look at the threads and at the memory: these two may run side by side, no clock is asked

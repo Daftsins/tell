@@ -1,9 +1,9 @@
 #!/bin/bash
 # builds the window and lets it try itself: typing, saving, running, stopping, quitting. Ends with 1 if anything is wrong.
-# Nothing of the owner's is touched: programs go to a new folder. Takes some 15 s, and MOST is only for one that hangs.
-NAMES=("opens" "runs within a second" "mistake on its line" "mistake while running" "never ends" "hangs" "killed" "asks" "plays" "nothing lost" "files" "pages" "curly quotes" "colors"
+# Nothing of the owner's is touched: programs go to a new folder. Takes some 65 s, and MOST is only for one that hangs.
+NAMES=("opens" "runs within a second" "mistake on its line" "mistake while running" "goes on" "slip while it runs" "starts over" "a save waits" "marks the letter" "remarks" "never ends" "hangs" "killed" "asks" "plays" "nothing lost" "files" "pages" "curly quotes" "colors"
   "suggests" "suggests nothing by force" "suggests with a mistake elsewhere" "suggests though its process dies" "suggests where there is room")
-MOST=50                                                              # seconds for all of it
+MOST=120                                                             # seconds for all of it: 54 to 67 measured in six runs (2026-12-26), and how far the cat has to walk is chance
 cd "$(dirname "$0")/../../.." || exit 1
 bash apps/window/mac/build.sh || exit 1
 APP="$PWD/.build/Tell.app"; LS=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister

@@ -5,11 +5,11 @@
 import AppKit
 
 final class App: NSObject, NSApplicationDelegate {
-    var shell: Shell!
+    var shell: Shell!, checks: URL?                                    // checks: where its pictures go, while it tries itself
     func applicationDidFinishLaunching(_ n: Notification) {
         let name = Bundle.main.infoDictionary?["CFBundleName"] as? String ?? ""
         shell = Shell(name: name, home: Start.option("--home"), resources: Bundle.main.resourceURL!)
-        NSApp.mainMenu = Start.menu(name, file: [Start.item("Save", "s", #selector(save), target: self), Start.item("Show in Finder", "", #selector(finder), target: self)])
+        NSApp.mainMenu = Start.menu(name, file: [Start.item("Save", "s", #selector(save), target: self), Start.item("Start Over", "r", #selector(startOver), target: self), Start.item("Show in Finder", "", #selector(finder), target: self)])
         if let folder = Start.option("--check") {
             shell.window.orderFrontRegardless()
             // from a timer and not from the main queue: while the checks let time go by, that queue has to go on
@@ -22,12 +22,13 @@ final class App: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ n: Notification) { shell?.quit() }
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
     @objc func save() { shell.saveNow() }
+    @objc func startOver() { shell.startOver() }
     @objc func finder() { NSWorkspace.shared.activateFileViewerSelecting([shell.url]) }
 
     // ---------------------------------------------------------------- it tries itself, with any program
     private func type(_ text: String) { shell.editor.selectAll(nil); shell.editor.insertText(text, replacementRange: shell.editor.selectedRange()) }
-    private func press() {                                             // cmd-S, through the menu
-        let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: shell.window.windowNumber, context: nil, characters: "s", charactersIgnoringModifiers: "s", isARepeat: false, keyCode: 1)!
+    private func press(_ letter: String = "s", _ code: UInt16 = 1) {   // cmd-S, through the menu
+        let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: shell.window.windowNumber, context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: code)!
         _ = NSApp.mainMenu!.performKeyEquivalent(with: e)
     }
     /// the list of words: the first one the example itself brings, by its first letter, with real keys. What was shown goes to shown.txt, for tests/shown.lua
@@ -62,13 +63,68 @@ final class App: NSObject, NSApplicationDelegate {
         return result(name, stands && hint && taken == word && again && !list.isOpen && e.string == word + "\n" + word.prefix(1) + "\n",
                       "it stands at \(list.list.frame), its line at \(caret), the hint is right: \(hint), tab gave `\(taken)`, open again: \(again), and then `\(e.string)`")
     }
+    /// A save never ends a program, however busy it is; only cmd-R does. What was reached shows in a mistake the saved line makes: only with 42 there is one
+    private func waits(_ s: Shell, _ first: String) -> String {
+        let name = "a save waits while it is busy"
+        func told() -> [Int] { s.editor.messages.map { $0.line } }
+        func busy() -> Bool { until(3) { s.paneStrip.status == "still busy" } }
+        /// cmd-R, and the first answer after it is there: the player began again, or there is a new one
+        func over() -> Bool {
+            let old = s.run?.pid, agains = s.agains; press("r", 15); let steps = s.steps
+            return until(3) { s.agains > agains || (s.run?.pid != old && s.steps > steps) }
+        }
+        guard over() else { return result(name, false, "nothing begins") }
+        for (what, lines) in [("2 s", "  n = 0\n  repeat 18000000\n    n += 1\n  give n"), ("without an end", "  repeat while k > 0\n    n = 1\n  give 9")] {
+            let program = "reached = 41\nk = 1\nteach heavy\n\(lines)\ngo = no\nwait 200ms\nreached = 42\ngo = yes\nwhen go and heavy > 5\n  go = no\n"
+            func run() -> Bool {
+                let loads = s.loads; type(program); press(); guard until(12, { s.loads > loads }) else { return false }
+                return over() && busy()                                // `heavy` is told only once
+            }
+            guard run() else { return result(name, false, "\(what): it isn't busy: `\(s.paneStrip.status)`, told on \(told())") }
+            var pid = s.run!.pid; let loads = s.loads
+            let mended = program.replacingOccurrences(of: "k > 0", with: "k > 5")      // else the new one hangs too, in its first moment, and the old one goes on
+            for n in 1...3 { type(mended + "-- \(n)\nif reached is 42\n  k = 1 / (reached - 42)"); press() }
+            let line = s.editor.lineCount, hint = until(1) { s.hint.text == Run.saveWaits }; if what == "2 s" { picture(s.root, "7 a save waits", delegate.checks!) }
+            guard hint, until(12, { told().contains(line) }), s.run?.pid == pid, s.loads == loads + 1 else { return result(name, false, "\(what): the hint was right: \(hint), \(s.loads - loads) taken, the same process: \(s.run?.pid == pid), told on \(told()) and not \(line)") }
+            guard run() else { return result(name, false, "\(what): it isn't busy again") }
+            pid = s.run!.pid; type(program + "nosuchword 5"); press(); let wrong = s.editor.lineCount
+            guard until(12, { told().contains(wrong) }), s.run?.pid == pid, s.hint.text == "line \(wrong) needs a look. the last good one goes on." else { return result(name, false, "\(what), a wrong save: told on \(told()), `\(s.paneStrip.status)`") }
+            guard run() else { return result(name, false, "\(what): it isn't busy a third time") }
+            pid = s.run!.pid; let at = Run.clock
+            guard over(), Run.clock - at < 1, s.run!.pid != pid, until(1, { kill(pid, 0) != 0 }) else { return result(name, false, "\(what): cmd-R doesn't begin anew") }
+        }
+        // one that gives no answer at all. cmd-R before anybody can know that works as soon as it shows
+        let from = s.steps; type(first); press(); _ = until(12) { s.steps > from + 5 && s.paneStrip.status == "" && told().isEmpty }
+        let old = s.run!.pid; kill(old, SIGSTOP); type(first + "\n-- waits"); press(); pause(1)
+        let stays = s.run?.pid == old && kill(old, 0) == 0 && s.hint.text == Run.saveWaits, loads = s.loads
+        kill(old, SIGCONT); let taken = until(2) { s.loads == loads + 1 } && s.run?.pid == old
+        kill(old, SIGSTOP); press("r", 15); let soon = until(2) { s.run != nil && s.run!.pid != old }
+        type(first); press(); _ = until(2) { s.paneStrip.status == "" && told().isEmpty }
+        return result(name, stays && taken && soon, "stopped, it stays: \(stays), goes on: \(taken), cmd-R begins: \(soon)")
+    }
+    /// the keys go to what is at the right and back without the mouse
+    private func escapes(_ s: Shell) -> String {
+        let name = "escape gives the keys to the other side", e = s.editor, list = e.suggest!, view = s.pane.view, picks = view.acceptsFirstResponder
+        func escape(held: Bool = false) { s.window.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: s.window.windowNumber, context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: held, keyCode: 53)!); pause(0.05) }
+        func has(_ v: NSView) -> Bool { s.window.firstResponder === v }
+        s.window.makeFirstResponder(e); e.showWords(nil)
+        guard until(1, { list.isOpen }) else { return result(name, false, "there is no list") }
+        let text = e.string; escape(); let first = !list.isOpen && has(e)
+        escape(); let there = has(picks ? view : e), told = s.hint.text
+        escape(held: true); let stays = has(picks ? view : e)
+        escape(); let back = has(e)
+        return result(name, first && there && stays && back && e.string == text && (picks ? told == "keys go to \(s.name). escape: back to the text." : !told.contains("escape")),
+                      "it takes keys: \(picks), the list goes first: \(first), there: \(there), held it stays: \(stays), back: \(back), `\(told)`")
+    }
     private func check(_ folder: URL) {
+        checks = folder
         let s = shell!, first = (try? String(contentsOf: s.url, encoding: .utf8)) ?? ""
         var lines: [String] = []
         func put(_ l: String) { lines.append(l); try? (lines.joined(separator: "\n") + "\n").write(to: folder.appendingPathComponent("results.txt"), atomically: true, encoding: .utf8) }
         func onDisk(_ u: URL) -> String { (try? String(contentsOf: u, encoding: .utf8)) ?? "no file" }
         func red() -> [Int] { s.editor.messages.map { $0.line } }
         func last() -> Int { s.editor.lineCount }
+        let picks = s.pane.view.acceptsFirstResponder, calm = "change something and press cmd-S." + (picks ? " escape: the keys go to \(s.name)." : "")      // picks: what is at the right takes keys
 
         var ok = until(3) { s.steps > 5 } && red().isEmpty
         put(result("opens", ok && !first.isEmpty && s.editor.string == first, "after 3 s \(s.steps) steps, told on \(red())"))
@@ -106,16 +162,40 @@ final class App: NSObject, NSApplicationDelegate {
         put(result("opened again after somebody else's save", again.editor.string == first + "\n-- theirs" && onDisk(fourth) == first + "\n-- from last time", "it has `\(again.editor.string.suffix(20))`, beside it: `\(onDisk(fourth).suffix(20))`"))
         again.quit(); again.window.orderOut(nil)
 
+        // from the beginning: cmd-R saves nothing and runs what was saved, the button too, and a new process if the old one hangs
+        type(first); press(); _ = until(2) { s.loads == 4 }
+        type(first + "\n-- not yet"); press("r", 15)
+        ok = until(2) { s.agains == 1 } && red().isEmpty && onDisk(s.url) == first && s.editor.string == first + "\n-- not yet"
+        let told = s.hint.text; s.again.press(); ok = until(2) { s.agains == 2 } && ok
+        type(first + "\nnosuchword 5"); press(); _ = until(2) { !red().isEmpty }; press("r", 15); pause(0.3)
+        let stays = s.agains == 2 && red() == [last()] && s.hint.text == "line \(last()) needs a look. the last good one goes on."
+        type(first); press(); _ = until(2) { red().isEmpty }
+        let old = s.run?.pid ?? 0; kill(old, SIGSTOP); pause(0.8); press("r", 15)
+        let anew = until(2) { s.run != nil && s.run!.pid != old && red().isEmpty } && until(2) { s.hint.text == calm }
+        put(result("starts over", ok && told.contains("last saved") && stays && anew, "\(s.agains) times, `\(told)`, with a slip it goes on: \(stays), one that hangs begins: \(anew), `\(s.hint.text)`"))
+
+        put(waits(s, first))
+
         if let run = s.run { kill(run.pid, SIGKILL) }
         ok = until(2) { s.run == nil }
         type(first + "\nnosuchword 5"); press()
         ok = until(2) { !red().isEmpty } && ok
         put(result("a wrong save after it stopped by itself", ok && s.hint.text == "line \(last()) needs a look. nothing runs yet.", "`\(s.hint.text)`"))
         type(first); press()
-        ok = until(2) { red().isEmpty && s.hint.text == "change something and press cmd-S." }
+        ok = until(2) { red().isEmpty && s.hint.text == calm }
         put(result("and a right one begins", ok, "`\(s.hint.text)`, told on \(red())"))
 
+        // a remark: it runs, and nothing says that something is wrong
+        let odd = first + "\nplayer1 = 0\nplayer2 = 0\nother_name = player1", loads = s.loads, e = s.editor
+        func kinds() -> [String] { e.messages.map { "\($0.line) \($0.view.kind)" } }
+        type(odd); press(); ok = until(2) { s.loads > loads } && kinds() == ["\(last() - 1) remark"]; let quiet = s.hint.text == calm && s.window.firstResponder === e
+        let about = e.remarkedLetters.map { (e.string as NSString).substring(with: $0) }; e.scrollToEndOfDocument(nil); pause(0.1); picture(s.root, "6 a remark", folder)
+        type(odd + "\nnosuchword 5"); press(); let both = until(2) { kinds() == ["\(last() - 2) remark", "\(last()) mistake"] }; pause(0.1); picture(s.root, "6 a remark and a mistake", folder)
+        type(first); press(); let gone = until(2) { s.loads == loads + 2 && kinds().isEmpty }
+        put(result("a remark beside its line", ok && quiet && about == ["player2"] && both && gone, "right: \(ok), quiet: \(quiet), about \(about), beside a mistake: \(both), gone: \(gone), told now \(kinds())"))
+
         put(words(s, folder))
+        put(escapes(s))
         type(first); press()                                           // the program as it was, for what the view tries
         _ = until(2) { red().isEmpty }
 

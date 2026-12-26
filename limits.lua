@@ -7,7 +7,17 @@ local function says(...)
     return false
   end
 end
+-- A person stopped it: `laction` in the lua.c of each Lua, after ctrl-C. LuaJIT says no place before it
+local function stopped(text)
+  return type(text) == "string" and (text == "interrupted!" or text:find(":%d+: interrupted!$") ~= nil)
+end
+-- Around a pcall: that is nobody's mistake, so it goes on to whoever runs the program
+local function through(ok, bad, ...)
+  if not ok and stopped(bad) then error(bad, 0) end
+  return ok, bad, ...
+end
 return {
+  stopped = stopped, through = through,
   no_memory = says("not enough memory"),
   -- too many calls, one inside the other
   too_deep = says("stack overflow", "loop in gettable", "chain too long"),

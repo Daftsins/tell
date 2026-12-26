@@ -15,14 +15,24 @@ local function reason(why, missing)
   if missing and why == "No such file or directory" then return missing end
   return REASON[why] or why
 end
-local function files() return app.host.files or fail("There are no files here.") end
+-- What whoever runs Tell brings may do less than all of it. Gives what does this, or tells the person what goes here
+local DOES = { "read", "write", "delete", "rename" }
+local function does(what)
+  local files, can = app.host.files or {}, {}
+  if files[what] then return files[what] end
+  for _, name in ipairs(DOES) do if files[name] then can[#can + 1] = name end end
+  if #can == 0 then fail("There are no files here.") end
+  local last = table.remove(can)
+  fail(("This program can %s files here, but not %s them.")
+    :format((#can > 0 and table.concat(can, ", ") .. " and " or "") .. last, what))
+end
 local function read(name)
-  local s, why = files().read(name)
+  local s, why = does("read")(name)
   if not s and why then fail(("The file \"%s\" can't be read. %s"):format(name, reason(why))) end
   return s
 end
 local function write(name, s, more)
-  local ok, why = files().write(name, s, more)
+  local ok, why = does("write")(name, s, more)
   if not ok then
     fail(("The file \"%s\" can't be written. %s")
       :format(name, reason(why or "The disk may be full.", "There is no such folder."))) end
@@ -53,13 +63,13 @@ app.word { name = "append", help = "Writes one more line at the end of a file.",
   end }
 app.word { name = "delete", help = "Deletes a file.", example = 'delete "notes.txt"', takes = { FILE },
   run = function(_, name)
-    local ok, why = files().delete(name)
+    local ok, why = does("delete")(name)
     if not ok then fail(("The file \"%s\" can't be deleted. %s"):format(name, reason(why))) end
   end }
 app.word { name = "rename", help = "Gives a file another name.", example = 'rename "notes.txt" "old notes.txt"',
   takes = { FILE, { "new", "file" } },
   run = function(_, name, new)
-    local ok, why = files().rename(name, new)
+    local ok, why = does("rename")(name, new)
     if not ok then fail(("The file \"%s\" can't be renamed. %s"):format(name, reason(why))) end
   end }
 

@@ -53,10 +53,10 @@ local CAPITALS = {
 local PLANTED = {
   { "the word of an app, hidden by a thing", 'key\n  lives = 1\ncat\n  when key space\n    out key.lives', "line 4: Here `key` is your own thing, so the word `key` can't be used. Give your thing another name.", why = "the name is the person's to pick" },
   { "one value twice", 'teach f a a\n  out a\nf 1 2', "line 1: `teach f` has `a` twice.", why = "the name is the person's to pick" },
-  { "a loop is no thing by itself", 'loop\n  out "x"', "line 1: `loop` isn't Tell. Write `repeat`.", fix = { "repeat" } },
-  { "otherwise at the left edge", 'otherwise\n  out "x"', "line 1: `otherwise` isn't Tell. Write `else`.", why = "there is no `if` above it" },
-  { "always at the left edge", 'always\n  out "x"', "line 1: `always` isn't Tell. Write `repeat`.", fix = { "repeat" } },
-  { "esle at the left edge", 'if yes\n  out "x"\nesle\n  out "y"', "line 3: There is no `esle`. Did you mean `else`?", fix = { "else" } },
+  { "a loop is no thing by itself", 'loop\n  out "x"', "remark line 1: `loop` is a thing here, so its lines run once. Write `repeat`.", fix = { "repeat" } },
+  { "otherwise at the left edge", 'otherwise\n  out "x"', "remark line 1: `otherwise` is a thing here, so its lines run once. Write `else`.", why = "there is no `if` above it" },
+  { "always at the left edge", 'always\n  out "x"', "remark line 1: `always` is a thing here, so its lines run once. Write `repeat`.", fix = { "repeat" } },
+  { "esle at the left edge", 'if yes\n  out "x"\nesle\n  out "y"', "remark line 3: `esle` is a thing here. Did you mean `else`?", fix = { "else" } },
   { "x for times", 'a = 5\nout a x 3', "line 2: To multiply, write `*`: `out a * 3`", fix = { "out a * 3" } },
   { "a name as it was typed", 'Score = 1\nout "{Scroe} {Score}"', "line 2: There is no `Scroe` here. Did you mean `Score`?", why = "only the name is wrong" },
 }

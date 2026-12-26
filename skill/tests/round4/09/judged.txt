@@ -1,0 +1,6 @@
+fact 1: yes "It shows you a French word and you type the English one."
+fact 2: yes "After a short pause, if there are cards in it, the next round starts with only those."
+fact 3: yes "Cards you get wrong come back until you've had every one right."
+fact 4: yes "With that one mistake you get **4 questions**, and the last line is **`Done in 2 rounds`**."
+fact 5: yes "With that one mistake you get **4 questions**, and the last line is **`Done in 2 rounds`**."
+wrong: none

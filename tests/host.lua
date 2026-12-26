@@ -1,5 +1,5 @@
 -- the tests on a Lua that has files, from the top folder:
---   <lua> tests/host.lua main|long|longest|slips [apps/NAME]     all of it in four parts (`long` and `longest`: the suites that take long), or only what belongs to that app
+--   <lua> tests/host.lua main|long|longest|chance|hosted|slips [apps/NAME]     all of it in six parts (`long`, `longest`, `chance` and `hosted`: the suites that take long), or only what belongs to that app
 --   <lua> tests/host.lua main tests/names           only that one of Tell's own
 --   <lua> tests/host.lua slips some.tell some.lua   which spelling slips get through
 --   <lua> tests/host.lua record d/1_fizz            writes down what a program does now. Read it against the task before you believe it.
@@ -27,6 +27,12 @@ function H.sound(app, source)                                         -- what th
   return assert(H.load(assert(facts.sound, "this is no sound").lua, "=sound"))()
 end
 function H.program(app, source) return assert(H.load(made(app, source), "=tell"))() end
+function H.made_ready(app, source, files)                            -- its text
+  local T = H.runtime(app)
+  local program, line, text = H.file("tell").load(T, source, { files = files and { read = function(name) return files[name] end } })
+  return H.module("ready").text(T, program or error(("line %s: %s"):format(tostring(line), text), 0))
+end
+function H.ready(app, source, files) return assert(H.load(H.made_ready(app, source, files), "=ready"))() end
 function H.from_file(app, source)
   local path = os.tmpname()
   local f = assert(io.open(path, "wb")); f:write((made(app, source))); f:close()
@@ -52,6 +58,6 @@ elseif part == "slips" and rest and not only then
   dofile("tests/harness.lua")(H)
   H.module("tests/slips")(H, { name = "these", paths = { (table.unpack or unpack)(arg, 2) } })
   os.exit(0)
-elseif part ~= "main" and part ~= "long" and part ~= "longest" and part ~= "slips" or rest and not only then print("Say what to run: main, long, longest, slips or record"); os.exit(1) end
+elseif part ~= "main" and part ~= "long" and part ~= "longest" and part ~= "chance" and part ~= "hosted" and part ~= "slips" or rest and not only then print("Say what to run: main, long, longest, chance, hosted, slips or record"); os.exit(1) end
 H.list = arg[3] == "list"
 os.exit(dofile("tests/harness.lua")(H).run(part, only) and 0 or 1)

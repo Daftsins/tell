@@ -1,0 +1,52 @@
+> step 1
+uses keys
+uses mouse
+back 0 0 0
+thing square 400 300 40 40 1 0.25 0.3 
+show score 0
+end
+> down space
+> step 1
+back 0 0 0
+thing square 410 300 40 40 1 0.25 0.3 
+show score 1
+end
+> up space
+> step 1
+back 0 0 0
+thing square 410 300 40 40 1 0.25 0.3 
+show score 1
+end
+> click 400 300
+> step 2
+problem 10 `x` is always a number, and this is nothing.
+back 0 0 0
+thing square 410 300 40 40 1 0.25 0.3 
+show score 1
+say 410 300 ouch
+end
+> mouse 5
+> mouse 5 6
+> step 1
+back 0 0 0
+thing square 410 300 40 40 1 0.25 0.3 
+show score 1
+say 410 300 ouch
+end
+> @second
+> load
+> step 2
+loaded
+uses keys
+back 0 0 0
+thing square 400 300 40 40 0.3 0.55 1 
+show score 0
+end
+> down space
+> step 2
+back 0 0 0
+thing square 400 300 40 40 0.3 0.55 1 
+show score 1
+end
+ended with 0
+! games, event `mouse`: `mouse` needs a number as its `y`, and it got nothing.

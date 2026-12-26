@@ -1,0 +1,20 @@
+library
+= first
+name = ask "Who?"
+print "hi {name}"
+n = 0
+repeat 2500
+  n += 1
+  print n
+print "a\b"
+next = ask "And?"
+print next
+= in
+step 1
+step 2
+answer Ann \\ Bob\nCarl
+step 1
+answer
+step 1
+answer more
+step 1

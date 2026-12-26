@@ -1,0 +1,15 @@
+-- clouds drift over the sky, and come back in from the left
+background = blue
+
+repeat 5
+  make cloud
+
+cloud
+  shape = circle
+  width = random 100 180
+  height = 50
+  x = random 0 800
+  y = random 60 400
+  speed = random 1 3
+  while yes
+    drift speed

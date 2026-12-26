@@ -6,6 +6,8 @@ This page is made by `lua vocabulary.lua page library`, from what the app says a
 
 A word that gives something is a value, and a value can't stand alone on a line. Write `x = ...`, `if ...` or `when ...`, or put it behind another word, in brackets.
 
+Where a word wants a text, a number will do too: it counts as its text.
+
 ## angle
 The angle to a point, in degrees. The first number is how much further to the right it is, the second how much lower. It wants two numbers, and gives a number.
 

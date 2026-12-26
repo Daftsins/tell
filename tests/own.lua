@@ -45,13 +45,13 @@ local RUNS = {
   { "with `me`, under a word that opens lines", 'ball\n  fold\n    x = 9\n    out me.x\n  out x', "9 | 0" },
   { "a text of its own", 'ball\n  word = "a"\n  when x is 0\n    out "{word}!"', "a!" },
 }
-local ONCE = "line 3: This `if` looks only once, right at the start, when `x` is still 0, so the lines under it never run. To do it the moment that changes: `when x > 50`. To do it for as long as it's so: `while x > 50`"
+local ONCE = "remark line 3: This `if` looks only once, right at the start, when `x` is still 0, so the lines under it never run. To do it the moment that changes: `when x > 50`. To do it for as long as it's so: `while x > 50`"
 local function nothing(name) return ("Inside `ball`, `%s` is its own already, so this changes nothing. To use the one at the left edge, give that one another name."):format(name) end
 local PLANTED = {
   { "own: an if about its own value", 'x = 100\nball\n  if x > 50\n    out 1\n  every 1s\n    x += 5', ONCE, fix = { "when x > 50", "while x > 50" } },
   { "own: an if, and only the program's changes", 'x = 100\nball\n  if x is 0\n    out 1\nevery 1s\n  x += 5', "no mistake", why = "it is right" },
-  { "own: x = x in a when", 'x = 100\nball\n  when x is 0\n    x = x', "line 4: " .. nothing "x", why = "the name is the person's to pick" },
-  { "own: x = x straight in the thing", 'x = 100\nball\n  x = x', "line 3: " .. nothing "x", why = "the name is the person's to pick" },
+  { "own: x = x in a when", 'x = 100\nball\n  when x is 0\n    x = x', "remark line 4: " .. nothing "x", why = "the name is the person's to pick" },
+  { "own: x = x straight in the thing", 'x = 100\nball\n  x = x', "remark line 3: " .. nothing "x", why = "the name is the person's to pick" },
   { "own: a value the program has too", 'Score = 100\nball\n  Score = 5', "line 3: The program has a `Score` already, on line 1. Pick another name for the one of `ball`.", why = "the name is the person's to pick" },
   { "own: x = x * 2 does something", 'x = 100\nball\n  when x is 0\n    x = x * 2', "no mistake", why = "it is right" },
   { "own: a name after teach", 'x = 100\nball\n  teach roll x\n    x = x\n    out x\n  roll 1', "no mistake", why = "both are that name" },

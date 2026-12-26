@@ -1,0 +1,26 @@
+`drift` is now in `apps/catch/words.lua`, and `apps/catch/clouds.tell` uses it. I haven't run either of them.
+
+**How `drift` works**
+- `drift 3` moves a thing right by 3 for each 1/60 of a second, which is 180 a second. That is the speed of `fall 3` when gravity is 1.
+- `gravity` doesn't change `drift`. I took your "when gravity is 1" as the measure for the speed only. If gravity should count too, it's one more factor in that line.
+- A thing comes back only when all of it is past the right edge. It then starts just out of sight on the left and slides in. This also works for circles, whose `x` is their middle.
+- Only the thing's own width counts. If a part sticks out to the side of it, you may see that part jump at the edge.
+
+**What `clouds.tell` does**
+It makes five white clouds on a blue sky. Each has its own width, place and speed, picked by chance.
+
+**Still to do in Tell's folder**
+
+Play it for 5 seconds without a window, which lists any mistakes:
+
+    lua run.lua apps/catch/clouds.tell 5 --app catch
+
+A cloud can take longer than that to reach the edge. To see one come back, play it for 20 seconds or watch it in the window.
+
+If that is fine, bring the word list and the reference page up to date:
+
+    lua vocabulary.lua release catch
+    lua vocabulary.lua page catch
+
+I left `vocabulary.txt` and `REFERENCE.md` alone because these commands write them. There is no `tests.lua` in `apps/catch` here, so `drift` has no test yet.
+

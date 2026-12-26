@@ -1,8 +1,8 @@
 -- The first look at a whole program: which things, values and words exist, whose part a name is, what sort a value has,
 -- and which words can take time. So order in the file doesn't matter to the lines after it.
 -- Takes P. Fills P.kinds, P.main, P.order, P.from_outside and P.by_tell, and marks lines: `thing` (it begins a thing),
--- `top` and `part`. A name that means a part gets its whole name in its piece. Throws what is wrong with the names
--- themselves.
+-- `top`, `part`, `odd`, `never` and `asleep` (it is off, or a line that it stands under). A name that means a part gets
+-- its whole name in its piece. Throws what is wrong with the names themselves.
 return function(need)
 local language, letters, messages = need("language"), need("letters"), need("compiler/messages")
 local elsewhere = need("compiler/elsewhere")
@@ -17,19 +17,41 @@ local ALONE = {}                                                     -- Tell's w
 for v, w in pairs(language) do if w.opens and w.alone then ALONE[v] = true end end
 
 -- ---------------------------------------------------------------- values
+-- Which names may this line give something, whoever's they are? `v = cat`, `door.v = cat`, `v += me`, and `v.1 = cat`,
+-- which makes a list of nothing. But not `v = nothing`, nor `v.size = 5`. `teach` and `each` hand something on too
+local function may_give(P, n)
+  local p, at, given = n.p, sign_at(n.p), P.given
+  if n.asleep then return end
+  for v in pairs(program.names_of(n)) do given[v] = true end
+  if not at or p[at].v == "=" and #p == at + 1 and name_at(p, at + 1, "nothing") then return end
+  for i = 1, at - 1 do
+    local t = p[i]
+    -- `door.(which) = cat`: that may be any of them
+    if is(t, "(") or t.t == "text" and t.v:find("{", 1, true) then given[1] = true end
+    local gets = i == at - 1 or is(p[i + 1], ".") and not name_at(p, i + 2)
+    if gets and (t.t == "name" or t.t == "text") then given[letters.lower(t.v)] = true end
+  end
+end
 local function from_elsewhere(P)                                     -- values that not the thing's own lines give
   for _, n in pairs(P.root.lines) do
+    may_give(P, n)
     for i = 2, #n.p - 2 do
-      if is(n.p[i], ".") and n.p[i + 1].t == "name" and is(n.p[i + 2], "=") then P.from_outside[n.p[i + 1].v] = true end
+      if is(n.p[i], ".") and n.p[i + 1].t == "name" and is(n.p[i + 2], "=") then
+        local v = n.p[i + 1].v
+        P.from_outside[v] = not n.asleep or P.from_outside[v] or "off"
+      end
     end
-    if first(n) == "tell" and not n.off then
+    if first(n) == "tell" and not n.asleep then
       local function look(list) for _, k in ipairs(list) do
-        if is(k.p[2], "=") and not k.off then P.by_tell[first(k)] = true end
+        if is(k.p[2], "=") and not k.asleep then P.by_tell[first(k)] = true end
         look(k.kids)
       end end
       look(n.kids)
     end
   end
+end
+local function mark_asleep(nodes, asleep)
+  for _, n in ipairs(nodes) do n.asleep = asleep or n.off or false; mark_asleep(n.kids, n.asleep) end
 end
 -- off: those of lines that are turned off, if nothing else gives them. They are checked too. under: these stand under
 -- an `if`; in a thing, a name of the program is meant as that there. Straight in the thing it is told, see `in_both`.
@@ -37,7 +59,7 @@ local function gather_vars(P, nodes, scope, off, under)
   local main = P.main
   for _, n in ipairs(nodes) do
     local a = first(n)
-    if is(n.p[2], "=") and n.p[1].t == "name" and (n.off or false) == off and not (off and main.vars[a]) then
+    if is(n.p[2], "=") and n.p[1].t == "name" and n.asleep == off and not (off and main.vars[a]) then
       local others = scope ~= main and meaning.owner(P, a, scope) == "program"
       if not (others and (under or P.app.settings[a])) then scope.vars[a] = scope.vars[a] or n.line end
     end
@@ -50,28 +72,41 @@ local function all_vars(P, nodes, scope) gather_vars(P, nodes, scope, false); ga
 -- as a value or a thing, not as the word a line begins with
 local function used_names(P)
   local uses = {}
-  for _, n in pairs(P.root.lines) do
+  for _, n in pairs(P.root.lines) do if not n.asleep then
     each_name(P, n.p, function(t, i, p, in_text)
       if not in_text and (i == 1 and not is(p[2], ".") or i == 2 and first(n) == "teach"
         or i == 3 and first(n) == "tell") then
         return end
       uses[t.v] = true
     end)
-  end
+  end end
   return uses
 end
--- `loop`, `print` or `els` with lines under it has to prove that it is a thing: it is used, or has a rule or a value of
--- its own
+-- `loop`, `print` or `els` with lines under it proves that it is a thing: it is used, or has a rule or a value of its
+-- own. If not, a word of an app is that word. All others are things by the rule, but maybe that wasn't meant: `odd` of
+-- the line has the remark, its `text`, and `wrong`, what is said if something about the line is surely wrong. of_app:
+-- it is a word of an app, for nothing proves that it is a thing
 local function proves_thing(P, n, uses, w, slip, others)
   local a, yes = first(n), uses[first(n)] or false
   for _, k in ipairs(n.part and slip and {} or n.kids) do
-    if is_rule(k) or is(k.p[2], "=") and k.p[1].t == "name" and not P.main.vars[first(k)] then yes = true end
+    local gives = is(k.p[2], "=") and k.p[1].t == "name" and not P.main.vars[first(k)]
+    if not k.off and (is_rule(k) or gives) then yes = true end
   end
+  if not yes and w then n.of_app = true end
+  if yes or w then return yes end
   local theirs = elsewhere.told(a)
-  if not yes and theirs then oops(n.line, theirs) end
-  if not yes and not w then oops(n.line, ("There is no `%s`.%s"):format(a, mean(slip, others)), slip) end
-  return yes
+  if theirs then
+    -- with an app that puts things there, nobody knows how often
+    local once = P.app.puts and "" or ", so its lines run once"
+    n.odd = { wrong = theirs, text = ("`%s` is a thing here%s. %s"):format(a, once, elsewhere.word(a).says) }
+  else
+    n.odd = { wrong = ("There is no `%s`.%s"):format(a, mean(slip, others)), slip = slip,
+      text = ("`%s` is a thing here.%s"):format(a, mean(slip, others)) }
+  end
+  return true
 end
+-- Something is wrong because that line is a thing. Then it surely wasn't meant as one, if there is a doubt
+local function not_meant(n) if n.odd then oops(n.line, n.odd.wrong, n.odd.slip) end end
 local function is_thing(P, n, uses)
   local p, a = n.p, first(n)
   local w = P.app.words[a]
@@ -107,6 +142,8 @@ local function find_things(P, nodes, outer, uses)
     n.thing = is_thing(P, n, uses)
     if n.thing then
       local shown = first(n)
+      if n.p[2] or P.kinds[outer and shown .. PART .. outer.name or shown] then not_meant(n) end
+      if n.odd then messages.remark(P, n.line, n.p[1].from, n.p[1].to, n.odd.text) end
       if n.p[2] then right(n.line, "No `:` needed: ", raw(P, n.line, n.p, 1, 1)) end
       local a = outer and shown .. PART .. outer.name or shown       -- two things may each have a `top`
       if P.kinds[a] then oops(n.line, ("There are two `%s`. Put their lines together."):format(a)) end
@@ -185,11 +222,12 @@ local function in_both(P)
   local lines, both = P.root.lines, nil
   for _, k in ipairs(P.order) do for v, line in pairs(k.vars) do
     local other = P.main.vars[v]
-    if other and not P.app.settings[v] and not lines[line].off and not lines[other].off
+    if other and not P.app.settings[v] and not lines[line].asleep and not lines[other].asleep
       and (not both or math.max(line, other) < math.max(both.line, both.other)) then
       both = { k = k, v = v, line = line, other = other } end
   end end
   if not both then return end
+  not_meant(both.k.node)
   local v, line, other, p = both.v, both.line, both.other, lines[both.line].p
   if other > line then
     oops(other, say("`%s` has a `%s` already, on %s. Pick another name for this one.", both.k.shown, v,
@@ -216,7 +254,10 @@ local function gather_words(P, nodes, scope)
     local w = n.p[2].v
     if P.language[w] then
       oops(n.line, ("`%s` is one of Tell's own words. Pick another name for the word."):format(w)) end
-    if P.kinds[w] then oops(n.line, ("`%s` is a thing already. Pick another name for the word."):format(w)) end
+    if P.kinds[w] then
+      not_meant(P.kinds[w].node)
+      oops(n.line, ("`%s` is a thing already. Pick another name for the word."):format(w))
+    end
     if scope.words[w] then oops(n.line, ("`teach %s` is here twice."):format(w)) end
     local takes = #n.p - 2
     scope.words[w] = { taught = true, value = gives(n), least = takes, most = takes, line = n.line, node = n,
@@ -246,8 +287,8 @@ local function gather_sorts(P, nodes, scope, unsure)
         end
       end
     end
-    local w = P.app.words[first(n)]
-    gather_sorts(P, n.kids, (first(n) == "tell" or w and w.makes) and n.p[2] and kinds[n.p[2].v] or scope, unsure)
+    local other = n.p[program.about_at(P.app.words, n) or 0]
+    gather_sorts(P, n.kids, other and kinds[other.v] or scope, unsure)
   end
 end
 local function all_sorts(P)
@@ -258,16 +299,20 @@ local function all_sorts(P)
     if unsure.all then scope.sort = {} else for v in pairs(unsure.names) do scope.sort[v] = nil end end
   end
   only_sure(P.main)
-  for _, k in ipairs(P.order) do only_sure(k) end
+  -- with an app that puts things there, a card may give one another value than its lines (card.lua)
+  for _, k in ipairs(P.order) do if P.app.puts then k.sort = {} else only_sure(k) end end
 end
 
--- what comes after such a line is no longer the start
-local function takes_time(P, n)
-  if n.off then return false end
+-- What comes after such a line is no longer the start. again, line: only what goes by before that line does the word
+-- `again`
+local function takes_time(P, n, again, line)
+  if n.off or line and n.line > line then return false end
   local a, p, yes, w = first(n), n.p, false, word_at(n.p, 1)
-  if w.takes_time == "always" or w.takes_time and (not p[2] or name_at(p, 2, w.followed_by)) then return true end
+  local around = line and program.last_line(n) >= line               -- a loop's first round begins at once
+  if not around and (w.takes_time == "always" or w.takes_time and (not p[2] or name_at(p, 2, w.followed_by))) then
+    return true end
   each_name(P, p, function(t, i, _, in_text)
-    if a == "tell" and i == 3 and not in_text then return end
+    if a == "tell" and i == 3 and not in_text or t.v == again then return end
     local w, taught = P.app.words[t.v], P.main.words[t.v]
     if taught and taught.takes_time then yes = true end
     for _, k in ipairs(P.order) do
@@ -276,8 +321,13 @@ local function takes_time(P, n)
     end
     if w and w.takes_time and not taught then yes = true end
   end)
-  for _, k in ipairs(n.kids) do yes = yes or takes_time(P, k) end
+  for _, k in ipairs(n.kids) do yes = yes or takes_time(P, k, again, line) end
   return yes
+end
+-- May time go by in the lines under n before that line does the word `again`?
+local function time_before(P, n, again, line)
+  for _, k in ipairs(n.kids) do if takes_time(P, k, again, line) then return true end end
+  return false
 end
 -- words can use each other: again until nothing changes
 local function slow_words(P)
@@ -294,9 +344,23 @@ local function slow_words(P)
   until not more
 end
 
+-- A line below a loop that never ends doesn't get its turn, so it gives nothing: `never`. edge: they stand straight in
+-- the program or a thing, where the rules and the things don't wait for the others
+local function never_done(P, nodes, edge)
+  local ended = false
+  for _, n in ipairs(nodes) do
+    if not (edge and (is_rule(n) or n.thing)) then
+      if ended then n.never, P.unreached = true, true end
+      ended = ended or not program.goes_below(n)
+    end
+    never_done(P, n.kids, n.thing)
+  end
+end
+
 -- The order matters. Each step says what it needs from the ones before.
 local function look(P)
   local kids, main, order = P.root.kids, P.main, P.order
+  mark_asleep(kids, false)
   from_elsewhere(P)
   local uses = used_names(P)                                         -- before a part gets its whole name
   all_vars(P, kids, main)                                            -- a thing's lines ask what the program has
@@ -313,7 +377,8 @@ local function look(P)
   for _, k in ipairs(order) do gather_words(P, k.node.kids, k) end
   all_sorts(P)                                                       -- needs all things and values
   slow_words(P)                                                      -- needs all words
+  never_done(P, kids, true)                                          -- needs to know which lines are things
 end
 
-return { look = look, takes_time = takes_time }
+return { look = look, takes_time = takes_time, time_before = time_before, not_meant = not_meant }
 end

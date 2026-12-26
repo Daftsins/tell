@@ -1,0 +1,27 @@
+With that one mistake you get **4 questions**, and the last line is **`Done in 2 rounds`**. I haven't run the program; I worked this out from its lines and Tell's rules.
+
+## What it does
+
+It's a small French vocabulary trainer, like a stack of flash cards. It shows you a French word and you type the English one. Cards you get wrong come back until you've had every one right.
+
+1. **It makes the cards.** There are three: *la maison* = house, *le chien* = dog, *la pomme* = apple.
+2. **It starts a round.** It counts the round and sets up an empty "missed" pile.
+3. **It asks each card in the stack, in order.** It waits until you answer, then prints `Right!` or, for example, `No, it's dog.` Capitals and spaces around your answer don't matter, so `Dog` is fine too. A wrong card goes on the missed pile.
+4. **The missed pile becomes the new stack.** After a short pause, if there are cards in it, the next round starts with only those.
+5. **When no cards are left,** it prints how many rounds you needed and ends.
+
+## Your example
+
+| Round | It asks | You type | It prints |
+|---|---|---|---|
+| 1 | la maison | house | `Right!` |
+| 1 | le chien | cat | `No, it's dog.` |
+| 1 | la pomme | apple | `Right!` |
+| 2 | le chien | dog | `Right!` |
+
+After another short pause comes the last line:
+
+    Done in 2 rounds
+
+The number counts rounds, not questions or mistakes. If you also got the apple wrong in round 1, it would still say 2 rounds, but you'd get 5 questions. If you get everything right the first time, it says `Done in 1 rounds`, because "rounds" is fixed text.
+

@@ -157,7 +157,8 @@ local function in_words(P, n, scope, here)
   local i = p[1].v == "else" and 3 or 2
   local w = is_test(p) and name_at(p, i) and name_at(p, i + 1) and P.app.words[p[i + 1].v]
   local who = p[i] and p[i].v
-  if w and w.value and not mine(P, p[i + 1].v, scope, here) and (kinds[who] or who == "it" and not here.it) then
+  if w and w.value and not w.gives_new and not mine(P, p[i + 1].v, scope, here)
+    and (kinds[who] or who == "it" and not here.it) then
     local k, fix = kinds[who], rewrite(P, line, { cut(p, i) })
     right(line, (k and k ~= scope)
       and ("Only `%s` itself can ask that. Put it with the lines of `%s`: "):format(who, who)
@@ -212,7 +213,7 @@ local function giving_to(P, n, scope, here, thing)
   if thing and p[2] and (name_at(p, 2) or is(p[2], ".") and name_at(p, 3)) then
     local k = is(p[2], ".") and 3 or 2
     local w = p[k].v
-    if kinds[v].words[w] or P.main.words[w] or app.words[w] and not app.words[w].value then
+    if kinds[v].words[w] or P.main.words[w] or app.words[w] and program.does(app.words[w]) then
       right(line, ("To tell `%s` something, start with `tell`: "):format(v), "tell " .. said(1, 1)
         .. " " .. said(k)) end
   end
@@ -232,6 +233,11 @@ local function giving_to(P, n, scope, here, thing)
   end
 end
 local LIKE = { time = "2s", list = "1, 2" }
+local LIKELY = { "number", "text", "yes or no", "time", "list" }     -- of several, the plainest first
+local function likely(P, v)                                         -- of a setting, or nothing
+  for _, kind in ipairs(P.app.settings[v] and LIKELY or {}) do if meaning.may_be(P, v, kind) then return kind end end
+  return P.app.settings[v] and "a sort"
+end
 -- `score + 1`, `score is 5`, `player.x: 5`, or `score` alone
 local function giving_after(P, n, scope, here, thing)
   local p, line, v, app = n.p, n.line, n.p[1].v, P.app
@@ -240,7 +246,7 @@ local function giving_after(P, n, scope, here, thing)
   if is(p[2], ".") and p[3] and (p[3].t == "name" or p[3].t == "number") then j = 3 elseif thing then return end
   if not (mine(P, v, scope, here) or app.settings[v]) then return end
   local target, t = raw(P, line, p, 1, j), p[j + 1]
-  local kind = app.settings[p[j].v] and app.settings[p[j].v].kind
+  local kind = likely(P, p[j].v)
   if not t and kind and kind ~= "number" and kind ~= "text" then
     local start = app.settings[p[j].v].start
     local other = kind == "yes or no" and (start and "no" or "yes") or LIKE[kind] or start.name or "nothing"
@@ -558,10 +564,11 @@ end
 
 -- the first one is told
 local PARTS = { in_words, giving, foreign, pressed, signs, endings, texts, times, articles, fillers,
-  every_line.brackets }
+  every_line.no_sign, every_line.brackets }
 local function judge(P, n, scope, here)
   local p, words = n.p, P.app.words
   strange_signs(P, n)
+  every_line.other_reading(P, n)
   every_line.several(P, n, scope, here)
   local w = name_at(p, 1) and (name_at(p, 1, "tell") and p[3] and words[p[3].v] or words[p[1].v])
   if w and program.takes_text(w) then texts(P, n, scope, here, true) end      -- all of `print x == y is wrong` is one

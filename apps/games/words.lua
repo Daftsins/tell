@@ -26,7 +26,7 @@ local GIVEN = {
   ["rotation"] = "Things can't turn.",
   ["screen"] = "The color of the screen is `background = blue`",
 }
-return { name = "games", kit = 1, uses = { "library", "keys" }, setup = function(app)
+return { name = "games", kit = 3, goes_on = true, uses = { "library", "keys" }, setup = function(app)
   for names, says in pairs(HINTS) do app.hint { names = names, says = says } end
   for names, says in pairs(GIVEN) do app.hint { names = names, says = says, given = true } end
   local places, colors = app.file("words/things")(app)

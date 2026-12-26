@@ -30,12 +30,13 @@ final class App: NSObject, NSApplicationDelegate {
 
     private func menu() -> NSMenu {
         func mine(_ title: String, _ key: String, _ what: Selector) -> NSMenuItem { Start.item(title, key, what, target: self) }
-        return Start.menu("Tell", file: [mine("New", "n", #selector(new)), mine("Save and Run", "s", #selector(save)), mine("Stop", ".", #selector(stop)),
+        return Start.menu("Tell", file: [mine("New", "n", #selector(new)), mine("Save and Run", "s", #selector(save)), mine("Start Over", "r", #selector(startOver)), mine("Stop", ".", #selector(stop)),
                                          .separator(), mine("Rename", "", #selector(rename)), mine("Show in Finder", "", #selector(finder))],
                           help: [mine("First 10 Minutes", "", #selector(first)), mine("Card", "", #selector(card)), mine("Rules", "", #selector(rules)), mine("Words", "", #selector(words)), mine("Library", "", #selector(library))])
     }
     @objc func new() { window.new() }
     @objc func save() { window.save() }
+    @objc func startOver() { window.startOver() }
     @objc func stop() { window.stop() }
     @objc func rename() { window.rename() }
     @objc func finder() { window.showInFinder() }

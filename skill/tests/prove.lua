@@ -60,6 +60,25 @@ local WRONG = {                                                      -- { task, 
   { "13", 5, "fall is broken", "words", "me.y %+ far", "me.y + 2 * far" },
   { "13", 6, "nothing drifts", "clouds", "drift 2", "x += 0" },
   { "13", 6, "a mistake in it", "clouds", "drift 2", 'drift "a"' },
+  { "14", 1, "for an older kit", "words", "kit = 3, goes_on = true", "kit = 2" },
+  { "14", 1, "it doesn't load", "words", "app%.offers", "app.ofers" },
+  { "14", 2, "all at once", "words", "if not first then .- end", "" },
+  { "14", 2, "the last one first", "words", "table%.insert%(kept%.flags, ", "table.insert(kept.flags, 1, " },
+  { "14", 2, "no yellow one", "words", "yellow = true, ", "" },
+  { "14", 3, "only told as it runs", "words", ", check = colors", "", "for color in text:gmatch%(\"%%S%+\"%) do", "%0 if colors(color) then app.fail((colors(color))) end" },
+  { "14", 3, "no letters", "words", ", at, at %+ #word %- 1", "" },
+  { "14", 3, "one letter too far", "words", "at %+ #word %- 1", "at + #word" },
+  { "14", 3, "letters of the first one like it", "words", ", at, at %+ #word %- 1", ", text:find(word:sub(1, 3), 1, true), #word" },
+  { "14", 4, "all of it begins anew", "words", "goes_on = true, ", "" },
+  { "14", 4, "the host begins all anew", "host", "run:replace", "run:reload" },
+  { "14", 4, "the host only starts", "host", "run:replace", "run:start" },
+  { "14", 5, "twice", "words", 'app%.on%("anew", take_down%)', "" },
+  { "14", 4, "the flags of all others go too", "words", "if kept%.flags%[i%]%.who == thing then (.-) end", "%1" },
+  { "14", 6, "a refused one leaves its flags", "words", "app%.memory%(%)", "{}" },
+  { "14", 7, "it hears no remark", "host", ', remark = show%("maybe a slip"%)', "" },
+  { "14", 7, "both look alike", "host", '"maybe a slip"', '"MISTAKE"' },
+  { "14", 7, "no letters", "host", "if from then .- end\n", "\n" },
+  { "14", 7, "a refused program isn't told", "host", "check%(run:replace%(%(PROGRAM:gsub%(\"yellow\", \"black\"%)%)%)%)", 'run:replace((PROGRAM:gsub("yellow", "black")))' },
 }
 local function read(path) local f = assert(io.open(path, "rb"), path); local s = f:read("*a"); f:close(); return s end
 local function write(path, s) local f = assert(io.open(path, "wb"), path); f:write(s); f:close() end
@@ -69,13 +88,13 @@ local bad, count = 0, 0
 local function say(ok, name, said) count = count + 1; if not ok then bad = bad + 1; print("FAIL " .. name .. "\n" .. said) end end
 
 local _, folder = run("mktemp -d"); folder = folder:match("^[^\n]+")
-for _, n in ipairs { "01", "02", "03", "04", "05", "06", "07", "08", "13" } do local code, said = check(n, HERE .. "/right/" .. n); say(code == "0", "the right answer to " .. n, said) end
+for _, n in ipairs { "01", "02", "03", "04", "05", "06", "07", "08", "13", "14" } do local code, said = check(n, HERE .. "/right/" .. n); say(code == "0", "the right answer to " .. n, said) end
 for _, n in ipairs { "05", "06", "07", "08" } do local code, said = check(n, HERE .. "/tasks/" .. n .. ".tell"); say(code == "1", "the program of " .. n .. " as it was given passes", said) end
 for i, w in ipairs(WRONG) do
   local task, fact, what, file = w[1], w[2], w[3], w[4]
   local to = folder .. "/" .. i
   run(("cp -R '%s/right/%s' '%s'"):format(HERE, task, to))
-  local path = to .. "/" .. file .. (file == "words" and ".lua" or ".tell")
+  local path = to .. "/" .. file .. ((file == "words" or file == "host") and ".lua" or ".tell")
   local s = read(path)
   for k = 5, #w, 2 do
     local new, n = s:gsub(w[k], w[k + 1]); say(n > 0 and new ~= s, what .. " changes nothing in " .. task, w[k]); s = new end

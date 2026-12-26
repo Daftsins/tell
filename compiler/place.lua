@@ -23,7 +23,8 @@
 --     alone). Where it comes from: take and at (the value of the word, and which one), got (the kinds of those before
 --     it), setting, or asks (a word of Tell)
 --     no: `not` may come. after_is: right behind an `is`. between: `is`, `and` ... may come. left: the kinds of the
---     value before that. straight: it is the first behind the `=`. also: words of Tell that go here too
+--     value before that. straight: it is the first behind the `=`. also: words of Tell that go here too. test: the
+--     line asks a yes or no
 return function(need)
 local language, letters, wanted = need("language"), need("letters"), need("compiler/wanted")
 local reader, program, names = need("compiler/pieces"), need("compiler/program"), need("compiler/names")
@@ -96,13 +97,14 @@ end
 local function put(n, text, units)
   n.p, n.typed, n.text = reader.pieces(text, n.line, units), n.typed or n.text, text
 end
--- A line that gives a value has no lines under it. Those moved in by mistake belong beside it
-local function flat(nodes)
+-- A line that gives a value has no lines under it, but for `mine = hatch cat`. Those moved in by mistake belong
+-- beside it
+local function flat(nodes, app)
   local r = {}
   for _, n in ipairs(nodes) do
     r[#r + 1] = n
-    local inner = flat(n.kids)
-    if sign_at(n.p) then
+    local inner = flat(n.kids, app)
+    if sign_at(n.p) and program.about_at(app.words, n) ~= 4 then
       for _, k in ipairs(inner) do r[#r + 1] = k end
       n.kids = {}
     else n.kids = inner end
@@ -142,7 +144,7 @@ local function outline(source, line, app, shared)
   local mended, how = {}, {}
   while true do
     local root = reader.tree(source, app.units, true)
-    root.kids, root.taken, root.gone = flat(root.kids), {}, {}
+    root.kids, root.taken, root.gone = flat(root.kids, app), {}, {}
     root.over = #root.lines[line].kids > 0                           -- lines stand under the one with the caret
     for _, m in ipairs(mended) do MEND[m.how](root, root.lines[m.line], m, app.units) end
     local P = program.new(root, app, nil, shared)
@@ -200,11 +202,15 @@ UNDER["while"] = function(_, W) return W.top and "rule" or "during", { it = true
 UNDER["every"] = function(_, W) return not W.here.on and "rule" or nil end
 UNDER["teach"] = function(_, _, n) return "word", { word = first(n, 2) } end
 UNDER["tell"] = function(P, W, n)
-  W.scope = n.p[2] and P.kinds[n.p[2].v] or W.scope
+  local k = n.p[program.about_at(P.app.words, n) or 2]
+  W.scope = k and P.kinds[k.v] or W.scope
   return "about"
 end
-local function under_word(P, W, n)                                   -- under a word of the app
-  local w = not sign_at(n.p) and not meaning.mine(P, first(n), W.scope, W.here) and P.app.words[first(n)]
+local function under_word(P, W, n)                                   -- under a word of an app, or `mine = hatch cat`
+  local gives = sign_at(n.p) ~= nil
+  if gives and program.about_at(P.app.words, n) ~= 4 then return nil end
+  local v = first(n, gives and 3 or 1)
+  local w = not meaning.mine(P, v, W.scope, W.here) and P.app.words[v]
   if not w then return nil elseif w.opens then return "opened" end
   return UNDER["tell"](P, W, n)
 end
@@ -340,7 +346,7 @@ local function in_line(P, W, p)
   if LINE[a] then return LINE[a](P, W, p) end
   if l then return l.line and by_word(P, W, p, l) or nil end
   local w = W.scope.words[a] or P.main.words[a] or P.app.words[a]
-  if not w or w.value and not w.taught and not w.by_name then return nil end
+  if not w or not (w.taught or w.by_name or program.does(w)) then return nil end
   return value(P, W, p, 2, doing(W, w))
 end
 

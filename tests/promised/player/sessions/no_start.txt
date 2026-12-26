@@ -1,0 +1,20 @@
+names
+= first
+prnt "a"
+= second
+print "b"
+when seen is "over - -"
+  print "over"
+= in
+over
+step 1
+over
+step 1
+load
+step 1
+@second
+step 1
+load
+step 2
+over
+step 1

@@ -67,13 +67,13 @@ local OK = {
   { 'a value of another thing with the name of a word', 'door\n  teach open\n    wait 1s\nchest\n  open = no\n  gold = 10\n  teach unlock\n    open = yes\n    gold = 0\ntell chest unlock\nprint chest.open chest.gold', "yes 0" },
   { 'run in a told word', 'cat\n  n = 0\n  teach grow\n    n += 1\n  teach act w\n    run w\ntell cat act "grow"\nprint cat.n', "1" },
   { 'things don\'t wait for a wait', 'wait 100ms\nboss = yes\nwhen boss is yes\n  print "boss"\ncat\n  print "cat"', "cat / boss" },
-  { 'a calculation in a text', 'price = nothing\nprice."apple" = 3\nbag = "a", "b"\nname = "red"\nprint "Two cost {2 * price."apple"} {5 + (position bag "b")}"\ncss = "body { color: " + name + " }"\nprint css', "Two cost 6 7 / body { color: red }" },
+  { 'a calculation in a text', 'price = nothing\nprice."apple" = 3\nbag = "a", "b"\nname = "red"\nprint "Two cost {2 * price."apple"} {5 + (position bag "b")}"\ncss = "body { color: " + name + " }"\nprint css', "? line 6: The text ends at this quote, so the { in it is only a sign. A value stands between { and } in one text, like \"{5 + 1}\". / Two cost 6 7 / body { color: red }" },
   { 'a word beside one like it', 'teach star\n  print 1\nteach start\n  print "go"\nteach angel\n  print 2\nstart', "go" },
   { 'lists that got empty, and names that stay', 'bag = "a", "b"\nbag -= "a"\nbag -= "b"\nprint (random bag)\nprice = nothing\nprice."a" = 1\nprice."b" = 2\nmixed = shuffled price\nprint (removed price 1) mixed."a" (remainder 12345678.9 0.1)', "nothing / b 2 1 0" },
   { 'things begin after a line that waits for them', 'lives = 3\nrepeat while lives > 0\n  wait 100ms\nlives = 9\nprint "again"\nenemy\n  every 100ms\n    if lives < 5\n      lives -= 1', "again" },
   { 'a mistake in the first lines, and the rest', 'n = 1 / 0\nspeed = 4\nevery 1s\n  print "every"\nball\n  print "ball"', "! line 1: Nothing can be divided by 0. / ball / every / every / every" },
   { 'told in a very long row', 'done = 0\ncat\n  teach down k\n    if k is 0\n      fail "end"\n    tell me down (k - 1)\n    done += 1\ntell cat down 700\nprint done', "! line 5: End / 700" },
-  { 'brackets around joined texts', 'n = 3\nname = "Bob"\nprint "Points: { 1, " + n + " }"\nprint "f() { return " + name + " }"', "Points: { 1, 3 } / f() { return Bob }" },
+  { 'brackets around joined texts', 'n = 3\nname = "Bob"\nprint "Points: { 1, " + n + " }"\nprint "f() { return " + name + " }"', "? line 3: The text ends at this quote, so the { in it is only a sign. To put a value there, write `print \"Points: {1, \" + n + \" }\"` / ? line 4: The text ends at this quote, so the { in it is only a sign. A value stands between { and } in one text, like \"{5 + 1}\". / Points: { 1, 3 } / f() { return Bob }" },
   { 'a word with two letters changed that isn\'t used yet', 'teach trial\n  print 1\nteach trail\n  print 2\ntrail', "2" },
   { 'things and rules about a value that comes later', 'print "3 2 1"\nwait 1s\nlives = 3\nplaying = yes\nwhen playing\n  print "go"\nenemy\n  print "enemy {lives}"\ncat\n  print "cat"\n  when lives is 3\n    print "cat sees 3"', "3 2 1 / cat / enemy 3 / go / cat sees 3" },
   { 'a value set back after a question at the end', 'score = 0\nevery 1s\n  score += 1\nwait 2500ms\nprint score\nscore = 0', "2" },
@@ -138,7 +138,7 @@ local TOLD = {
 -- the description knows what each word takes: slips with it, told before the program runs
 local PLANTED = {
   { "library: a text without quotes", 'print (upper hello)', 'line 1: There is no `hello` here. If it\'s text, it needs quotes: `print (upper "hello")`', fix = { 'print (upper "hello")' } },
-  { "library: two numbers with a comma and no space", 'x = random 1,6\nprint x', "line 1: No commas needed: `x = random 1 6`", fix = { "x = random 1 6" } },
+  { "library: two numbers with a comma and no space", 'x = random 1,6\nprint x', "remark line 1: No commas needed: `x = random 1 6`", fix = { "x = random 1 6" } },
   { "library: two bits with a comma", 'x = bitand 6, 3\nprint x', "line 1: No commas needed: `x = bitand 6 3`", fix = { "x = bitand 6 3" } },
   { "library: a number of a list with a comma", 'bag = 4, 9\nx = random bag.1, -6\nprint x', "no mistake", why = "`-6` is two pieces, so nothing is sure" },
   { "library: a list without brackets", 'n = sum 1, 2, 3\nprint n', "line 1: `sum` needs a list. Put brackets around it: `n = sum (1, 2, 3)`", fix = { "n = sum (1, 2, 3)" } },
@@ -154,9 +154,22 @@ local PLANTED = {
   { "library: a way to round that isn't there", 'print (rounded 2.7 dwon)', "line 1: There is no `dwon` here. Did you mean `down`?", why = "only the name is wrong" },
   { "library: filler words", 'word = "hello"\nprint (piece word from 1 to 3)', "line 2: `piece` only needs its values: `print (piece word 1 3)`", fix = { "print (piece word 1 3)" } },
 }
+-- whoever runs it may bring only a part of what files.lua has: { what there is, a program, what is told }
+local PARTLY = {
+  { "read", 'x = read "a"\nwrite "a" x', "2 This program can read files here, but not write them." },
+  { "read", 'append "a" "b"', "1 This program can read files here, but not write them." },
+  { "read", 'save "a" 5', "1 This program can read files here, but not write them." },
+  { "read write", 'delete "a"', "1 This program can read and write files here, but not delete them." },
+  { "read write delete", 'write "a" "b"\nrename "a" "b"', "2 This program can read, write and delete files here, but not rename them." },
+  { "write", 'x = load "a" 0', "1 This program can write files here, but not read them." },
+  { "write", 'append "a" "b"', "1 This program can write files here, but not read them." },
+  { "", 'write "a" "b"', "1 There are no files here." },
+  { "read write delete rename", 'append "a" "b"\ndelete "a"\nrename "a" "b"', nil },
+}
 local small = { quiz = 'score = 0\neach (2, 4, 3) n\n  a = ask "{n} + {n}?"\n  if a is n + n\n    print "right"\n    score += 1\n  else\n    print "wrong"\n  wait 300ms\nprint "{score} of 3"', nofiles = 'print (read "a")', rate = 'far = 0\nwhile yes\n  far += 300 * deltatime\nwait 2s\nprint (rounded far)' }
 for i, c in ipairs(OK) do small["ok" .. i] = c[2] end
 for i, c in ipairs(TOLD) do small["told" .. i] = c[1] end
+for i, c in ipairs(PARTLY) do small["partly" .. i] = c[2] end
 
 local function disk()                                                -- a stand-in: the tests never touch a real file.
   local all = { ["odd.json"] = "{ what" }
@@ -170,6 +183,8 @@ local function play(H, source, answers)
   H.play("library", source, function(l) lines[#lines + 1] = (l:gsub("^%s*[%d.]+  ", "")) end, 3, { answers = answers }, { files = disk(), calendar = calendar })
   return table.concat(lines, " / ")
 end
+-- replaced while a question waits: { the program, the one in its place }
+small.asks, small.asks_then = 'cat\n  x = ask "old?"\n  print x\ndog\n  y = ask "dog?"\n  print y', 'cat\n  x = ask "new?"\n  print x\ndog\n  y = ask "dog?"\n  print y'
 local function main(H)
   for i, c in ipairs(OK) do H.try("library: " .. c[1], function() local got = play(H, small["ok" .. i]); H.check("library: " .. c[1], got == c[3], ("gives `%s` and should give `%s`"):format(got, c[3])) end) end
   for i, c in ipairs(TOLD) do H.try("library: told " .. i, function() local got = play(H, small["told" .. i]); local want = ("! line %d: %s"):format(c[3] or 1, c[2]); H.check("library: told " .. i, got == want, ("gives `%s` and should give `%s`"):format(got, want)) end) end
@@ -194,11 +209,21 @@ local function main(H)
   local function says(answer) return function(send) send("answer", answer) end end
   local got = H.module("tests/time").every_way(H, "a quiz", begin, { { 480 * 14700, says "4" }, { SECOND, says "9" }, { SECOND * 2.4, says "6" } }, 5 * SECOND)
   H.check("library: the quiz was played", got:find("right.*wrong.*right.*2 of 3") ~= nil, got)
+  local asked = H.replaced("library", { small.asks, small.asks_then }, 0.5, 1, nil, function(run) for _, a in ipairs { 1, 2 } do run:step(); run:send("answer", a .. ""); run:step() end end)
+  H.check("library: a question of lines that began anew isn't asked any more", asked == "ask old? | <taken> | answered | ask dog? | answered | print 1 | ask new? | answered | print 2", asked)
   H.try("library: no files", function()
     local told
     local run = H.fresh(7, "library", { files = false, hears = { problem = function(_, t) told = t end } })
     run:start(small.nofiles); run:step()
     H.check("library: no files", told == "There are no files here.", told)
+    local all = { read = function() return "a\n" end, write = function() return true end, delete = function() return true end, rename = function() return true end }
+    for i, c in ipairs(PARTLY) do
+      local some, got = {}, nil
+      for name in c[1]:gmatch("%a+") do some[name] = all[name] end
+      run = H.fresh(7, "library", { files = some, hears = { problem = function(line, t) got = got or line .. " " .. t end } })
+      run:start(c[2]); run:step()
+      H.check("library: files that can only do a part, " .. i, got == c[3], got)
+    end
   end)
 end
 local EXAMPLES = "apps/library/EXAMPLES.md"                           -- a program for each word, read and played as tests/rules.lua does with RULES.md

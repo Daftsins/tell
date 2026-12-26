@@ -743,8 +743,8 @@ local function sound_of(P, read)
     r.comes = come_and_go(S, line)
   end)
   r.sides = #r.comes == 1 and 2 or 1
-  for _, x in ipairs(r.stores) do if not x.filled then
-    refuse(P, x.line, "never filled", { name = x.name }) end end
+  for _, x in ipairs(r.stores) do if not x.filled then                -- then it gives 0
+    refused.remark(P, x.line, P.root.lines[x.line].p[1], "never filled", { name = x.name }) end end
   for i, n in pairs(P.root.lines) do r.typed[i] = n.text:match("^%s*(.-)%s*$") end
   return r
 end

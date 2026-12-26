@@ -7,10 +7,12 @@ protocol Pane: AnyObject {
     var size: NSSize { get }                                           // the least it needs. It gets more if the window is bigger
     var send: (String) -> Void { get set }                             // an event line for the app, like `press 2`; what may stand in one: player.lua
     func lines(_ lines: [String])                                      // what the app said in one step
-    func loaded()                                                      // a new program took over: what is on the screen is of the old one
+    func loaded()                                                      // a new program took over. What nobody changed goes on, if its words can (`goes_on` in KIT.md)
+    func again()                                                       // it began from the beginning: what is on the screen is of before
     func stop()                                                        // the window closes, or the program is gone
     func check(_ folder: URL) -> [String]                              // it tries itself; one line `ok   name` or `FAIL name: why` for each. Pictures go to that folder
 }
+extension Pane { func again() { loaded() } }                           // for a view that makes no difference between the two
 
 /// For checks: lets time go by, and everything else goes on
 func pause(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
@@ -30,7 +32,7 @@ func mouse(_ kind: NSEvent.EventType, _ at: NSPoint, in view: NSView) -> NSEvent
     NSEvent.mouseEvent(with: kind, location: view.convert(at, to: nil), modifierFlags: [], timestamp: 0, windowNumber: delegate.shell.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
 }
 /// another program, as a person writes and saves it
-func save(_ text: String) { delegate.shell.editor.setText(text); delegate.shell.saveNow() }
+func save(_ text: String) { delegate.shell.editor.setText(text, keepCaret: true); delegate.shell.saveNow() }
 /// what a view looks like, as a picture in that folder
 func picture(_ view: NSView, _ name: String, _ folder: URL) {
     view.layoutSubtreeIfNeeded()

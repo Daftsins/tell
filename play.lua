@@ -2,7 +2,8 @@
 -- times. Gives `play` and OPTIONS: which options there are, with an example and the event of an app each needs.
 --   play(open, source, out, seconds, options)
 --     open(hears) gives a run (host.lua), source is what its `start` takes, out(line) gets everything. Gives back
---     whether there was a problem. It ends early when the program wants to begin again.
+--     whether there was a problem. A remark is none: `? line 2: ...`. It ends early when the program wants to begin
+--     again.
 -- It counts its seconds by adding up steps, and what comes at a set time is sent before the step that begins then: so
 -- all recordings here were made. A line has the time of its step; only a sound has its own.
 local OPTIONS = { answers = { event = "answer", example = "12|Bob" },
@@ -69,7 +70,8 @@ local function play(open, source, out, seconds, options)
     say = function(who, text) say(("%s says: %s"):format(tostring(who), text)) end,
     sound = function(name, at, who) out(("%6.3f  %s plays %s"):format(at, who, name)) end }
   local hears = { again = function() again = true end,
-    problem = function(line, text) bad = true; out(("! line %s: %s"):format(tostring(line or "?"), text)) end }
+    problem = function(line, text) bad = true; out(("! line %s: %s"):format(tostring(line or "?"), text)) end,
+    remark = function(line, text) out(("? line %s: %s"):format(tostring(line or "?"), text)) end }
   local run = open(hears)
   for name, fn in pairs(HEARS) do
     if run.tells[name] and has_values(run.tells[name].takes, NEEDS[name]) then hears[name] = fn end

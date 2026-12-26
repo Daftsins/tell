@@ -1,0 +1,31 @@
+Both files are written, `apps/flags/words.lua` and `apps/flags/host.lua`, but neither has been run. I followed Tell's own pages for making apps.
+
+**Before you start it:** this folder only has `tell.lua` and `apps/library`. `tell.lua` also loads `inside.lua` and `files.lua`, which aren't here. If your real Tell folder is somewhere else, copy `apps/flags` into it and type `lua apps/flags/host.lua` there.
+
+## The word `raise`
+- **Wrong colors:** a wrong color typed behind `raise` is found before the program begins, so nothing is hoisted. Only the first wrong word is marked. If the text comes from a name or is worked out, it is checked when that line has its turn, still before any of its flags go up.
+- **Spelling:** colors are in small letters with spaces between them. `Red` and `red,` count as wrong.
+- **After a change:** if a thing's lines changed, its flags come down and it hoists them again. If a thing is gone, so are its flags. If a new program isn't taken, the flags stay as they were.
+
+## What the host should show
+It jumps through the 6 seconds without waiting:
+
+| Time | What happens | Flags |
+|---|---|---|
+| 1.2 s | `bow` and `stern` are both hoisting | red, yellow, blue |
+| 1.2 s | the lines of `stern` are changed, and `bow` goes on | red, blue |
+| 4 s | both are done | red, blue, black, white, yellow |
+| 4 s | a program with `yelow` isn't taken: line 5, letters 16 to 20 | the same |
+| 6 s | a longer program was taken at 4 s, and one of its lines went wrong at 5 s | the same |
+
+The longer program causes both a remark (`knots = 8` is never used) and a problem (`green` is no flag).
+
+## How to tell the messages apart
+- **`MISTAKE, not taken`**: the program can't begin, so the old one goes on.
+- **`PROBLEM`**: a line went wrong while the program ran, and the rest goes on.
+- **`remark, maybe a slip`**: the line runs, but may not be what you meant.
+
+Where Tell doesn't know the letters, the host prints `letters not known`. That may happen for `green`, because the color comes from a name.
+
+All lines at the left edge count as one thing. If you change one of them, all flags raised there come down and go up again. To let flags go on by themselves, put them under a name, like `bow` here.
+

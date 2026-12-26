@@ -33,8 +33,8 @@ local CASES = {
   { "a word of that name", 'teach until\n  out 1', "line 1: `until` is one of Tell's own words. Pick another name for the word." },
   { "with a slip", 'n = 0\nuntl n > 3\n  n += 1', "line 2: There is no word `untl`. Did you mean `until`?" },
   { "a sign from elsewhere in its test", 'n = 0\nuntil n == 3\n  n += 1', "line 2: To compare, write `is`: `until n is 3`" },
-  { "after one that never ends", 'teach f\n  until no\n    wait 1s\n  out 1\nf', "line 4: This line never gets its turn: the `until` on line 2 goes on forever." },
-  { "after another loop without an end", 'ever\n  wait 1s\nout 1', "line 3: This line never gets its turn: the `ever` on line 1 goes on forever." },
+  { "after one that never ends", 'teach f\n  until no\n    wait 1s\n  out 1\nf', "remark line 4: This line never gets its turn: the `until` on line 2 goes on forever." },
+  { "after another loop without an end", 'ever\n  wait 1s\nout 1', "remark line 3: This line never gets its turn: the `ever` on line 1 goes on forever." },
   { "after one that a stop ends", 'n = 0\never\n  n += 1\n  if n is 3\n    stop\nout n', "", "3" },
   { "the first lines are over after it", 'ever\n  wait 1s\n  if no\n    stop\nif 1 is 2\n  out 1', "", "" },
 }
@@ -55,7 +55,7 @@ return { app = app, main = function(H)
   for _, c in ipairs(CASES) do
     H.try("a new word: " .. c[1], function()
       local lua, line, text = compiler.compile(c[2], H.vocabulary(me))
-      local told = lua and "" or ("line %d: %s"):format(line, text)
+      local told = lua and not line.remarks[1] and "" or H.verdict(lua, line, text)
       H.check("a new word: " .. c[1], told == c[3], ("tells `%s` and should tell `%s`"):format(told, c[3]))
       if not (lua and c[4]) then return end
       if not H.load then return H.check("a new word does it: " .. c[1], true) end      -- Luau can't load text, so there it is only compiled

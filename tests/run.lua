@@ -29,6 +29,7 @@ local P = {
   slow = 'teach ever\n  i = 0\n  repeat while i >= 0\n    i += 1\n  give i > 0\nprint "lost"\nwhen ever\n  print "never"',
   later = 'print "new"\nwait 100ms\nx = 1 / 0',
   knock = 'when knocked > 0\n  print knocked',
+  sent = 'player1 = 0\nplayer2 = player1\nwhen key a\n  print "a"\nwhen knocked > 0\n  print knocked',
   asks = 'x = ask "Old?"\nprint x', asks_too = 'x = ask "New?"\nprint x',
   mood = 'print mood',
   again = 'print "one"\nwait 100ms\nbegin_again\nprint "never"',
@@ -63,9 +64,9 @@ local function plays(H)
       local lines = {}
       local function open(hears)
         function hears.bug(detail) error(detail, 0) end
-        return H.module("host").open({ apps = { "small" }, hears = hears }, function() return app end)
+        return H.module("host").open({ apps = { "small" }, hears = hears }, function() return app end, function() return EMPTY end)
       end
-      local bad = H.module("play").play(open, EMPTY, function(line) lines[#lines + 1] = line end, 0.01)
+      local bad = H.module("play").play(open, "", function(line) lines[#lines + 1] = line end, 0.01)
       local got = table.concat(lines, "\n")
       H.check(("run: played, %s %d"):format(c[1], i), not bad and got == c[4], ("gives `%s` and should give `%s`"):format(got, c[4]))
     end)
@@ -144,6 +145,7 @@ local function main(H)
     told("going back", function() run:go_to(0) end, "This program is at 47040000 already")
     told("an event nobody has", function() run:send("dwon", "a") end, "there is no event `dwon`. Did you mean `down`?")
     told("a value that is wrong", function() run:send("knock", "a") end, "run, event `knock`: `knock` needs a number from 1 up, and this is the text \"a\".")
+    told("a table that isn't a plain one", function() H.open(me, { hears = setmetatable({}, {}) }) end, "tell.open: `hears` has to be a table, and it is a table with a metatable.")
     told("one that goes too far", function() run:send("knock", 0) end, "`knock` needs a number from 1 up, and this is the number 0.")
     told("a name it hasn't got", function() run:send("knock", 1, "sfot") end, "Did you mean `soft`?")
     told("a value too few", function() run:send("knock") end, "`knock` needs a number from 1 up as its `times`, and it got nothing.")
@@ -210,6 +212,15 @@ local function main(H)
     run, said = begin(P.again)
     run:go_to(SECOND); is("it wants to begin again", said(), "0 begins, 0 print one, 6 again, 7 print never")
     run:start(P.again); is("and does, if who runs it says so", said(), "60 begins, 60 print one")
+  end
+
+  -- whoever hears that a program begins may send it something right there, or say what will happen
+  for _, c in ipairs { { "begins", "start" }, { "begins", "start", P.old }, { "begins", "reload", P.old }, { "remark", "start" }, { "remark", "start", P.old }, { "remark", "reload", P.old }, { "remark", "replace", P.old } } do
+    local run, said, hears = begin(c[3])
+    function hears.remark() end
+    hears[c[1]] = function() run:send("down", "a"); run:send_at(run:reached() + 2.5 * STEP, "knock", 3) end
+    said(); assert(run[c[2]](run, P.sent)); run:go_to(4 * STEP)
+    is(("sent while it hears `%s` of a `%s`%s"):format(c[1], c[2], c[3] and ", after another program" or ""), (said():gsub("^%d begins, ", "")), "1 print a, 2.5 print 3")
   end
 
   for name, line in pairs { wrong = "2 There is no word `prnt`. Did you mean `print`?", breaks = "2 Nothing can be divided by 0.",

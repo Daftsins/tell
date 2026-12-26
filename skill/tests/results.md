@@ -34,7 +34,31 @@ Each went to another new Claude, with the same words. The tasks and checks are a
 
 With that each of the thirteen was done right by a new Claude. It took 21 calls: 16 answers and 5 for the second judge. Each of them gave an answer.
 
-## The misses, each with its cause and what was mended
+## Round 3 and 4: for Tell 1.2
+
+`RULES.md` and `KIT.md` were written anew for 1.2, and Tell got remarks, `replace` and the letters of a mistake. So a new task came, 14: an app of one's own, and a host that changes a program while it runs.
+Its facts and checks were fixed before anybody was asked (`fixed.txt`). Beside it three of the old tasks were asked again, those that go through the pages that changed most. 8 calls: 6 answers and 2 for the second judge.
+
+| round | task | came out | |
+|---|---|---|---|
+| 3 | 14 an app with flags, and its host | all seven facts at the first try. It keeps the flags in a `memory()`, and takes them down at `anew` and at `gone` | right |
+| 3 | 1 write a quiz with five sums | all four facts, `correct = right given (a * b)` | right |
+| 3 | 9 explain a word trainer | all five facts, but it says that the program stops with a mistake if somebody types `5`. It prints `No, it's house.` and goes on. The second judge saw nothing wrong, for he only gets one play | MISS |
+| 3 | 13 a new word, `drift` | all six facts, also for a circle | right |
+| 4 | 9 | all five facts, nothing wrong. Both judges | right |
+| 4 | 14 | all seven facts, and what its answer says will come out does come out | right |
+
+So task 14 was right the first time, and it was asked again only because `KIT.md` had changed. It read `CARD.md`, `KIT.md`, `RULES.md`, the pages of the library and of `chimes`, and nothing told it which of them.
+
+**Task 9, round 3.** The page of `quiz` says that `right` wants two texts, and `RULES.md` that a number and a text are never the same. But where a word wants a text, a number counts as its text. Only `KIT.md` said so, for people who make a word. Now each page of an app says it above its words if one of them wants a text
+(`kit/page.lua`): `quiz`, `chimes`, `library`, `games`, `music`. A check in `tests/vocabulary.lua` wants it there, and not where it isn't so.
+
+**Task 14, round 3: no miss, but it stumbled.** Its answer says that `knots = 8` gets a remark, since nobody uses it. No remark came. `KIT.md` said "Here is a name that nobody uses", and left out that only one that looks like another name gets a remark. Now it says so. In round 4 the host had `mast1` and `mast2`, and the remark came.
+
+**Found while the task was made.** The app `signs` in `KIT.md` forgot what a thing had hung up when its lines began anew, but not when the thing was gone from the program. The page has it now, with a program that shows it. `echoes` had the same fault: a `connect` of a thing that was no longer there went on sounding. Both were mended before round 3.
+The right answer to 13 was made anew from the words of `catch` as they are now: with the old ones `catch` failed its own checks for `replace`. Its facts are the same.
+
+## The misses of round 1, each with its cause and what was mended
 
 **Task 1.** Written: `right given (a * b)` on a line of its own. `right` prints something, but it also gives yes or no, and Tell takes no line that does
 nothing with what a word gives. The pages of the apps never said so: only `KIT.md` did, for people who bring a word. The example on the page, `right "a" "A"`,
@@ -51,7 +75,7 @@ on the screen (0.1 s); by the fact as it was fixed it is a miss. Right afterward
 
 `SKILL.md`, `RULES.md`, `CARD.md` and the 25 words are as they were. Tell itself was at fault in none of the three.
 
-## Checks of ours that were wrong
+## Checks of ours that were wrong, in rounds 1 and 2
 
 None since the first one was asked. Two things were made exact before that, while the checks were proved: after the first step a thing that drifts may have moved twice (as it begins, and
 in the step), so in fact 1 of task 13 one second is measured from there; and what "at once" and "below" mean is written in `tasks.md` behind "Looked for".
@@ -66,8 +90,8 @@ in the step), so in fact 1 of task 13 one second is measured from there; and wha
 
 ## What this doesn't show
 
-- One model, and thirteen tasks. Another round with other tasks may find other misses. The two rounds aren't a rate: the three that were asked again were chosen because they had failed.
+- One model, and fourteen tasks. Another round with other tasks may find other misses. The two rounds aren't a rate: the three that were asked again were chosen because they had failed.
 - Nobody could run anything. In real use a Claude can try its program out, and the mistake of task 1 is told at once.
-- Each answer came once. The ten that were right the first time might fail at another try.
+- Each answer came once. Those that were right the first time might fail at another try.
 - No fix was tested on a task that it wasn't made for.
 - The sound of 4, 8 and 12 was checked by what the app is told, not by ear.

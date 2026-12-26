@@ -1,0 +1,16 @@
+names
+= first
+print "first"
+wait 50ms
+anew
+print "never"
+= second
+print "second"
+anew
+= in
+step 2
+step 5
+@second
+step 4
+load
+step 3

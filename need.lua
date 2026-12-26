@@ -10,9 +10,11 @@ return function(load)
       for i, other in ipairs(open) do if other == name then
         error("These files need each other: " .. table.concat(open, " -> ", i) .. " -> " .. name, 0) end end
       open[#open + 1] = name
-      local file = load(name)
-      loaded[name] = type(file) == "function" and file(need) or file
-      open[#open] = nil
+      local ok, file = pcall(load, name)
+      if ok and type(file) == "function" then ok, file = pcall(file, need) end
+      open[#open] = nil                                              -- also of one that throws: it may be asked again
+      if not ok then error(file, 0) end
+      loaded[name] = file
       names[#names + 1] = name
     end
     return loaded[name]

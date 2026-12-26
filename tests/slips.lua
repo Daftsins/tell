@@ -1,4 +1,5 @@
--- one spelling slip (two letters swapped, or one dropped) at every name; is it caught before the program runs?
+-- one spelling slip (two letters swapped, or one dropped) at every name; is it caught before the program runs? It is if the program is refused,
+-- or gets a remark that it didn't have without the slip.
 -- by hand: <lua> tests/host.lua slips some.tell some.lua     lists the ones that got through. For any app: its tests.lua calls this.
 local function names(src) local r, i = {}, 1
   while i <= #src do
@@ -17,14 +18,27 @@ return function(H, group)
     local src, tell = H.source(path), path:match("%.tell$")
     local app = tell and H.vocabulary(H.app_of(path))
     local function compile(s) return H.compiler.compile(s, app) end
-    if tell then local ok, _, text = compile(src); if not ok then H.check(path, false, "it doesn't compile: " .. text) return end end
+    local before = {}
+    if tell then
+      local ok, facts, text = compile(src); if not ok then H.check(path, false, "it doesn't compile: " .. text) return end
+      for _, r in ipairs(facts.remarks) do before[r.line .. r.text] = true end
+    end
+    local function new_ones(facts)                                   -- all in one text, or nothing
+      local r = {}
+      for _, m in ipairs(facts.remarks) do if not before[m.line .. m.text] then r[#r + 1] = m.text end end
+      return r[1] and table.concat(r, " ")
+    end
     for _, n in ipairs(names(src)) do for k = 1, 2 do
       local bad = slip(n[2], k)
       if bad ~= n[2] then
         local m = src:sub(1, n[1]-1) .. bad .. src:sub(n[1]+#n[2])
         sum.total = sum.total + 1
         local good, e
-        if tell then local fine, lua, _, text = pcall(compile, m); good, e = fine and lua ~= nil, fine and { text = text } or lua else good, e = H.load(m) end
+        if tell then
+          local fine, lua, facts, text = pcall(compile, m)
+          text = fine and lua and new_ones(facts) or text
+          good, e = fine and text == nil, fine and { text = text } or lua
+        else good, e = H.load(m) end
         if good then sum.missed[#sum.missed+1] = path:match("[^/]*$") .. ": " .. n[2] .. " -> " .. bad
         else
           sum.caught = sum.caught + 1

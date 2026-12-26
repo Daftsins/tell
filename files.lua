@@ -2,6 +2,7 @@
 -- a program may give others:
 --   read(name)                                         the text, or nil if there is no such file, or nil and why
 --   write(name, text, more), delete(name), rename(name, new)   yes, or nil and why. more: behind what is there
+-- Any of them may be missing there: a program that needs it is told that this can't be done here
 
 -- also if it may not be read: only "no such file" (2, ENOENT) means that it isn't there
 local function there(path)

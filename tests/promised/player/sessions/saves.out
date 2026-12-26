@@ -1,0 +1,88 @@
+> load
+> step 10
+print first
+print cat
+print score 1
+size 5
+seen nothing
+end
+> load
+> step 10
+loaded
+print first
+print cat
+print score 1
+size 5
+seen nothing
+end
+> @second
+> load
+> step 10
+loaded
+print second
+print cat
+print score 1
+size 5
+seen nothing
+end
+> @wrong
+> load
+> step 10
+mistake 2 There is no word `prnt`. Did you mean `print`?
+print score 2
+print score 3
+size 5
+seen nothing
+end
+> load
+> step 5
+mistake 2 There is no word `prnt`. Did you mean `print`?
+print score 4
+size 5
+seen nothing
+end
+> @breaks
+> load
+> step 10
+mistake 2 Nothing can be divided by 0.
+print score 5
+size 5
+seen nothing
+end
+> @none
+> load
+> step 3
+mistake 0 There is no file DIR/p.tell
+print score 6
+size 5
+seen nothing
+end
+> @late
+> load
+> over
+> step 5
+loaded
+print late
+problem 3 Nothing can be divided by 0.
+size 5
+seen over  
+end
+> @first
+> step 2
+size 5
+seen over  
+end
+> load
+> load
+> step 13
+loaded
+print first
+loaded
+print first
+print cat
+print score 1
+print score 2
+size 5
+seen nothing
+end
+ended with 0

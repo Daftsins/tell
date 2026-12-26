@@ -54,6 +54,7 @@ local function main(H)
     local run, T, hears = H.fresh(7, "tests/differences", { patience = H.ticking(tick) })
     local problems = {}
     hears.problem = function(line, text) problems[#problems + 1] = ("line %s: %s"):format(tostring(line or "?"), text) end
+    hears.remark = function(line, text) problems[#problems + 1] = ("remark line %d: %s"):format(line, text) end
     local ok, line, text = run:start(P[name])
     if not ok then return "", ("line %d: %s"):format(line, text) end
     for _ = 1, steps do run:step() end
@@ -101,8 +102,8 @@ local function main(H)
   expect("values named with Lua's words", "values", 1, nil, "2 3 4 5")
   expect("all of Lua's words as values", "every_value", 1, nil, "10")
   expect("a thing named with Lua's word", "thing", 1, nil, "4 1")
-  expect("the first of two slips in values", "two_values", 1, nil, "", "line 2: `scroe` gets a value, but nothing ever uses it. Did you mean `score`?")
-  expect("the first of a slip in a word and one in a value", "value_and_word", 1, nil, "", "line 3: Nothing ever does or tells `shwo`, so these lines would never run. Did you mean `show`?")
+  expect("two slips in values", "two_values", 1, nil, "0 3", "remark line 2: `scroe` gets a value, but nothing ever uses it. Did you mean `score`? | remark line 5: `livse` gets a value, but nothing ever uses it. Did you mean `lives`?")
+  expect("a slip in a word and one in a value", "value_and_word", 1, nil, "0 3", "remark line 3: Nothing ever does or tells `shwo`, so these lines would never run. Did you mean `show`? | remark line 5: `livse` gets a value, but nothing ever uses it. Did you mean `lives`?")
   expect("the first of two things with a mistake", "two_things", 1, nil, "", "line 4: `teach purr` is here twice.")
 end
 return { long = "longest", app = app, small = { ["tests/differences"] = P }, main = main }

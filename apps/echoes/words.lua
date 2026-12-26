@@ -151,7 +151,7 @@ local function unheard(app, way, all)
   return ("%s isn't connected, so nobody hears it."):format(table.concat(left, ", "))
 end
 
-return { name = "echoes", kit = 1, uses = { "library" }, setup = function(app)
+return { name = "echoes", kit = 3, goes_on = true, uses = { "library" }, setup = function(app)
   for names, says in pairs(HINTS) do app.hint { names = names, says = says } end
   for names, says in pairs(GIVEN) do app.hint { names = names, says = says, given = true } end
   for name in pairs(HAS) do app.value { name = name, sort = "part" } end
@@ -165,15 +165,26 @@ return { name = "echoes", kit = 1, uses = { "library" }, setup = function(app)
   app.tells { name = "done" }
   app.tells { name = "note", takes = { { "text", "text" } } }
 
-  local way, now = ways(app), { all = {} } -- now: all `connect`s of the last moment that had one
+  -- now: all `connect`s of the last moment that had one, each with `by`, whose line it is. open: lines began anew, so
+  -- what they say now comes to what others said before. last, noted: what was told
+  local way, kept = ways(app), app.memory()
+  kept.now = { all = {} }
+  local function forget(thing)
+    local left = {}
+    for _, list in ipairs(kept.now.all) do if list.by ~= thing then left[#left + 1] = list end end
+    if #left < #kept.now.all then kept.now = { all = left, open = true } end
+  end
+  app.on("anew", forget)
+  app.on("gone", forget)
   app.word { name = "connect", help = "Leads the sound through these parts, in this order, and then to your ear. "
       .. "Several of these lines sound together. Said again later, it counts from then on.",
     example = "connect strings wah tail", takes = { { "parts", "source thing", many = true } },
-    run = function(_, ...)
-      local at = app.seconds(app.moment())
-      if now.at ~= at then now = { at = at, all = {}, before = now.all } end
+    run = function(me, ...)
+      local at, now = app.seconds(app.moment()), kept.now
+      if now.open then now.at, now.open, now.before = at, nil, { (table.unpack or unpack)(now.all) }
+      elseif now.at ~= at then now = { at = at, all = {}, before = now.all }; kept.now = now end
       if now.wrong then return end                                     -- all of a moment or nothing
-      local list, wrong = {}, nil
+      local list, wrong = { by = me }, nil
       for i, p in ipairs { ... } do
         local all = way.is_source(p) and { p } or app.items(p)
         if #all ~= 1 then
@@ -188,11 +199,11 @@ return { name = "echoes", kit = 1, uses = { "library" }, setup = function(app)
       now.all, now.wrong = now.before, true
       app.fail(wrong)
     end }
-  local last, noted
   app.on("after step", function()
-    local sound, wrong = describe(app, way, now.all)
-    local note = wrong or unheard(app, way, now.all)
-    if sound then tell(app, sound, last); last = sound end
-    if note ~= noted then app.tell("note", note); noted = note end
+    kept.now.open = nil
+    local sound, wrong = describe(app, way, kept.now.all)
+    local note = wrong or unheard(app, way, kept.now.all)
+    if sound then tell(app, sound, kept.last); kept.last = sound end
+    if note ~= kept.noted then app.tell("note", note); kept.noted = note end
   end)
 end }

@@ -67,15 +67,16 @@ end
 local function on_line(L, form, line) return function()              -- form: %s is the line
   return form:format(where(L, line)), place.typed_line(L.W.P, line)
 end end
-local function of_setting(s) return function() return s.says.help, 
-  s.name .. " = " .. (s.start == nil and "nothing" or typed.shown(s.start, s.kind)) end end
+local function of_setting(s) return function()
+  return s.says.help, s.name .. " = " .. typed.first_value(s)
+end end
 -- `color = red`, or `move left` if no setting has that sort
 local function of_value(L, x) return function()
   local app, best = L.W.P.app, nil
   for _, v in ipairs(sorted(app.settings)) do
     local s = app.settings[v]
-    if s.kind == x.sort and (not best or v == x.sort or best.whole and not s.whole and best.name ~= x.sort) then
-      best = s end
+    local fits = set_of(s.kinds or {})[x.sort]
+    if fits and (not best or v == x.sort or best.whole and not s.whole and best.name ~= x.sort) then best = s end
   end
   if best then return a_kind(x.sort), best.name .. " = " .. x.name end
   for _, v in ipairs(sorted(app.words)) do
@@ -241,7 +242,7 @@ local function begins(W, v)                                          -- may a li
   return l.line ~= "rule" or W.top or v == "while" or v == "every" and here.on
 end
 local function command_there(W, w)                                   -- a word of the app that does something here
-  if w.value and not w.by_name or W.lines and not (w.opens or w.makes) then return false end
+  if not (program.does(w) or w.by_name) or W.lines and not (w.opens or w.makes) then return false end
   return not w.under or W.here.on or W.here.word ~= nil
 end
 local LIST = {}
@@ -261,6 +262,8 @@ function LIST.line(L)
       if has then add_thing(L, k, k == W.scope and BY_PART or THING) end
     end
     if W.here.it then add(L, "it", TELL, "tell", of_tell(L, "it")) end
+    -- in a thing its values need no `me`, but in a word at the left edge nothing else says whose they are
+    if W.scope == P.main and tell_there(W, "me") then add(L, "me", TELL, "tell", of_tell(L, "me")) end
   end
   for _, v in ipairs(sorted(P.app.settings)) do
     if setting_there(W, v) and not W.lines then add(L, v, SETTING, "app", of_setting(P.app.settings[v])) end end
@@ -317,7 +320,8 @@ local function app_values(L)
   end end
   for _, v in ipairs(sorted(app.words)) do
     local w = app.words[v]
-    local how = w.value and word_in_sound(W, w) and word_fits(L, w)
+    -- a test is asked again and again, so nobody brings a thing in one
+    local how = w.value and not (w.gives_new and W.test) and word_in_sound(W, w) and word_fits(L, w)
     local only = W.slots[1] and W.slots[1].turn                       -- nothing else can stand there
     if how then add(L, v, only and ASKED or by_app(L, w) + how, "app", of_app(w, L)) end
   end
@@ -337,6 +341,14 @@ local function typed_rows(L)
       add(L, r.name, TYPED, "typed", function() return r.help, r.example end) end
   end end
 end
+-- Would the name mean something else here? What the person made goes first, and a word whose value fits stays the word
+local function else_meant(W, x, v)
+  if x.at == 1 and x.word.names then return false end                -- only its own names can stand there
+  local P = W.P
+  local own = W.scope.words[v] or P.main.words[v]
+  if P.kinds[v] or meaning.is_value(P, v, W.scope, W.here) or own and own.value then return true end
+  return P.app.words[v] ~= nil and not meaning.name_first(P, W.scope, x.word, x.at, v)
+end
 function LIST.value(L)
   local W, P = L.W, L.W.P
   typed_rows(L)
@@ -348,7 +360,8 @@ function LIST.value(L)
     return
   end
   for _, x in ipairs(W.slots) do
-    for i, c in ipairs(x.names or {}) do add(L, c, ASKED + i / 1000, "app", of_choice(c, x)) end end
+    for i, c in ipairs(x.names or {}) do if not else_meant(W, x, c) then
+      add(L, c, ASKED + i / 1000, "app", of_choice(c, x)) end end end
   for _, v in ipairs(W.also or {}) do add(L, v, ALSO, "tell", of_tell(L, v)) end
   for _, x in ipairs(own_values(L)) do
     local role = W.sound and role_of(W, x.v)
@@ -418,7 +431,7 @@ function LIST.word(L)
   add_taught(L, P.main.words, TAUGHT)
   for _, v in ipairs(sorted(P.app.words)) do
     local w = P.app.words[v]
-    if not w.value and not w.under then add(L, v, by_app(L, w), "app", of_app(w)) end
+    if program.does(w) and not w.under then add(L, v, by_app(L, w), "app", of_app(w)) end
   end
 end
 

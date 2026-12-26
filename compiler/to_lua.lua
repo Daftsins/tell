@@ -3,8 +3,10 @@
 -- about or the one at the left, `b` the one at the right, `v` a name, a sign or a number, always as typed:
 --   number: v, unit ("%", or the name of a unit of time). text: its pieces from 1 on, texts and the nodes in { }
 --   yes or no: v. fixed: v, another word of Tell that is always the same (language.lua). it. me: on
---   name: v, who (whose it is, see meaning.owner), maybe (not every way through may have given it)
---   word: v, w (what is known of it: `w.taught`, or it is of an app), on, and its values from 1 on
+--   name: v, who (whose it is, see meaning.owner), maybe (not every way through may have given it), off
+--     (the number in P.places of the line that gives it, if that is turned off and no other does)
+--   word: v, w (what is known of it: `w.taught`, or it is of an app), on, and its values from 1 on. place: the number
+--     of this call in P.places, if it has one
 --   thing: v, kin (the one of its own family), all (how many of these there are is asked)
 --   value: v, one of an app. own name: v, one that the word before it has. choice: v, one it takes further on
 --   math: v (+ - * / ^), a, b. minus: a, typed (a number stands right behind it). bracket: a. list: its items from 1 on
@@ -13,7 +15,7 @@
 --   part: v, a, all (of all there are). item: v (which one), a. at: a, b (what tells which one)
 -- on: whoever does it is under a line that these change (here.on)
 return function(need)
-local language, letters = need("language"), need("letters")
+local language, letters, write = need("language"), need("letters"), need("compiler/write")
 
 -- Lua's own words, from the Lua 5.1 and 5.5 manuals together (`goto` came in 5.2, `global` in 5.5)
 local LUA = letters.set [[and break do else elseif end false for function global goto if in local nil not or repeat
@@ -42,6 +44,20 @@ local function between(front, list, joint, back)
 end
 local function always(n) return { language[n.v].value[1] } end
 local function who(n) return n.on and "on" or "me" end
+-- What the person calls the value of this node, for when it is nothing: `my_lamp`, `door.my_lamp`. Nothing for one that
+-- has no name, like `bag.1`
+local function called(n)
+  if n.k == "me" or n.k == "it" then return n.k
+  elseif n.k == "name" or n.k == "thing" then return (n.v:gsub(letters.PART .. ".*", ""))
+  elseif n.k ~= "part" then return nil end
+  local whose = called(n.a)
+  return (whose and whose .. "." or "") .. n.v
+end
+local NEVER_NOTHING = { ["me"] = true, ["thing"] = true }
+local function its_name(n)                                           -- the same as the last value of a call
+  local name = not NEVER_NOTHING[n.k] and called(n)
+  return name and (",%q"):format(name) or ""
+end
 local function joined(n) return { "(T.test(", n.a, ") " .. n.k .. " T.test(", n.b, "))" } end
 local SAME = { yes = "T.same_yes(", number = "T.same_number(" }
 local PARTS = {
@@ -56,15 +72,20 @@ local PARTS = {
     local r = {}
     for i, x in ipairs(n) do
       if i > 1 then r[#r + 1] = ".." end
-      if type(x) == "string" then r[#r + 1] = ("%q"):format(x)
+      if type(x) == "string" then r[#r + 1] = letters.quoted(x)
       else r[#r + 1] = "T.text("; r[#r + 1] = x; r[#r + 1] = ")" end
     end
     return #n == 1 and r or between("(", r, "", ")")
   end,
   ["name"] = function(n)
-    return { n.maybe and ("T.own(%s,%q)"):format(lua_name(n.v), n.v) or place(n.v, n.who) } end,
+    if not n.maybe then return { place(n.v, n.who) } end
+    return { ("T.own(%s,%q%s)"):format(lua_name(n.v), n.v, n.off and "," .. write.place(n.off) or "") }
+  end,
   ["word"] = function(n)
-    return between(("T.call(%s,%q%s"):format(who(n), n.v, #n > 0 and "," or ""), n, ",", ")") end,
+    local front = n.place and ("T.call_at(%s,%q,%s,"):format(who(n), n.v, write.place(n.place))
+      or ("T.call(%s,%q%s"):format(who(n), n.v, #n > 0 and "," or "")
+    return between(front, n, ",", ")")
+  end,
   ["thing"] = function(n)
     return { n.kin and ("T.kin(me, %q%s)"):format(n.v, n.all and ", true" or "") or at("T.kinds", n.v) } end,
   ["value"] = function(n) return { at("T.names", n.v) } end,
@@ -79,7 +100,7 @@ local PARTS = {
     return { (n.no and "(not " or "") .. (SAME[n.how] or "T.same("), n.a, ",", n.b, n.no and "))" or ")" } end,
   ["has"] = function(n) return { "T.has(", n.a, ",", n.b, ")" } end,
   ["not"] = function(n) return { "(not T.test(", n.a, "))" } end,
-  ["part"] = function(n) return { n.all and "T.all_of(" or "T.part(", n.a, (",%q)"):format(n.v) } end,
+  ["part"] = function(n) return { n.all and "T.all_of(" or "T.part(", n.a, (",%q%s)"):format(n.v, its_name(n.a)) } end,
   ["item"] = function(n) return { "T.part(", n.a, "," .. n.v .. ")" } end,
   ["at"] = function(n) return { "T.at(", n.a, ",", n.b, ")" } end,
 }
@@ -101,5 +122,6 @@ local function test(n) return "T.test(" .. lua(n) .. ")" end
 -- it was on
 local function live(n) return "function() return (" .. lua(n) .. ") end" end
 
-return { lua = lua, test = test, live = live, sum = sum, lua_name = lua_name, place = place }
+return { lua = lua, test = test, live = live, sum = sum, lua_name = lua_name, place = place,
+  called = called, its_name = its_name }
 end

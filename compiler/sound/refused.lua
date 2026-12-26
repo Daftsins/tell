@@ -115,12 +115,16 @@ local function fill(P, form, given, must)
   list[#list + 1] = form:sub(from)
   return messages.join(list)
 end
--- Tells that this line can't be in a sound. It isn't a slip: nobody guesses what else may have been meant (`late`)
-local function refuse(P, line, row, given)
-  given = given or {}
+local function text_of(P, row, given)
   local text = fill(P, ROWS[row][1], given, true)
   for _, more in ipairs { ROWS[row][2] } do text = messages.join(text, fill(P, more, given) or "") end
-  error({ line = line, text = text, late = true, row = row }, 0)
+  return text
 end
-return { ROWS = ROWS, refuse = refuse, with_role = with_role, example = example }
+-- Tells that this line can't be in a sound. It isn't a slip: nobody guesses what else may have been meant (`late`)
+local function refuse(P, line, row, given)
+  error({ line = line, text = text_of(P, row, given or {}), late = true, row = row }, 0)
+end
+-- The same for what can be done, but may not be meant. t: the piece it is about
+local function remark(P, line, t, row, given) messages.remark(P, line, t.from, t.to, text_of(P, row, given)) end
+return { ROWS = ROWS, refuse = refuse, remark = remark, with_role = with_role, example = example }
 end

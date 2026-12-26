@@ -1,0 +1,17 @@
+skill yes
+Glob folder .
+Read skill pages/CARD.md
+Read skill pages/KIT.md
+Grep folder tell.lua
+Read folder tell.lua
+Read folder apps/library/words.lua
+Read folder apps/library/vocabulary.txt
+Read folder apps/library/words/time.lua
+Glob skill plugin
+Grep skill pages/RULES.md
+Read skill pages/RULES.md
+Read skill pages/apps/chimes.md
+Grep folder apps
+Read folder apps/library/words/asking.lua
+Write folder apps/flags/words.lua
+Write folder apps/flags/host.lua

@@ -4,6 +4,7 @@
 -- The page: ``Save this as `PATH`:``, then code. `Type:`, then a command. Behind that `It prints:` and `It says:`, each with code: all that comes
 -- out, and all that is told, without the traces Lua adds. What the page doesn't say must not come.
 -- `## NAME: ...` with rows ``- `a`, `b`: ...`` is a list of all there is of that name. KNOWN asks Tell the same.
+-- tests/promised/KIT.md is the page of 1.1. What stands in a list there is promised, so it has to stand in the same list now.
 local folder, how = arg[1], arg[2]
 local PAGE = folder .. "/KIT.md"
 local checks, bad = 0, 0
@@ -68,6 +69,146 @@ end
 local function differs(got, want)
   if got ~= want then return ("gives `%s` and should give `%s`"):format(got, want or "") end
 end
+-- What the makers of editors copy, in ordinary use: a program that is refused, a thing whose lines come later, a line that gets another name. The app of
+-- "Many objects" as the page has it, and what comes out worked out by hand.
+local ORDINARY = [[
+local tell = dofile("tell.lua")
+local P = 'bell\n  tone = "c"\n  times = 1\n  teach strike\n    repeat times\n      print tone\n  teach where\n    print x\nrope\n  my_bell = nothing\n  teach pull\n    tell my_bell strike\n'
+local function but(from, to) local r, n = P:gsub(from, to); assert(n > 0, from); return r end
+local function open(program)
+  local level = { { name = "rope", x = 0, card = { my_bell = { object = 3 } } }, { name = "bell", x = 10, card = {} }, { name = "bell", x = 20, card = { tone = "e" } } }
+  local run = tell.open { apps = { "level" }, hears = { print = print, problem = function(_, text) print("! " .. text) end, bug = function(text) print("BUG " .. text) end } }
+  run:send("level", level)
+  assert(run:start(program))
+  return function(...) run:send(...); run:step(); run:step() end, function(how, source) print(how, (run[how](run, source))); run:step(); run:step() end, level
+end
+print("-- refused")
+local send, take, level = open(P)
+for _, how in ipairs { "reload", "replace" } do
+  take(how, but("tone = ", "x = 99\n  print 1 / 0\n  tone = "))
+  send("let", 1, "pull"); send("edit", 3, "tone", "f"); send("let", 1, "pull"); send("edit", 3, "tone", "e"); send("let", 3, "where")
+end
+print(level[3].x, level[3].card.tone)
+take("reload", but("print tone", 'print "new" tone')); send("let", 1, "pull")
+print("-- missing")
+send, take = open(but("bell\n", "bel\n"))
+send("edit", 3, "tone", "g"); send("let", 3, "strike"); send("show", 3)
+take("replace", P); send("let", 1, "pull"); send("let", 3, "where")
+take("replace", but("  tone", "  x = 40\n  tone")); send("let", 3, "where"); take("replace", P); send("let", 3, "where")
+take("replace", but("bell\n", "bel\n")); send("let", 3, "strike"); take("replace", P); send("let", 1, "pull")
+print("-- another name")
+send, take = open(P)
+take("replace", but("tone", "sound"))
+send("edit", 3, "times", 2); send("let", 1, "pull"); send("edit", 3, "tone", "f")
+take("replace", P); send("let", 1, "pull")
+send("edit", 3, "weight", 99); send("let", 1, "pull")
+]]
+local ORDINARY_PRINTS = [[
+-- refused
+reload	nil
+e
+f
+20
+replace	nil
+e
+f
+20
+20	e
+reload	true
+new e
+-- missing
+The program has no lines for this object.
+The program has no lines for this object.
+The program has no lines for this object.
+replace	true
+e
+20
+replace	true
+40
+replace	true
+20
+replace	true
+This `bell` isn't there any more.
+replace	true
+e
+-- another name
+No line straight in `bell` gives `tone` a value.
+replace	true
+No line straight in `bell` gives `tone` a value.
+c
+c
+No line straight in `bell` gives `tone` a value.
+replace	true
+f
+f
+`weight` is always a number from 1 to 50, and this is the number 99.
+f
+f
+]]
+-- The host of "Inside your program", as an editor has it: remarks stand beside their lines, one that is refused leaves them there, and the next program
+-- that is taken takes them away. `every` goes on, so what is taken is told as `replaced`, and all of it as `begins`.
+local EDITOR = [[
+local tell = dofile("tell.lua")
+local beside, run = {}, nil
+local function told(...) print(...) end
+local function forget(what) return function() beside = {}; print(what) end end
+run = tell.open { apps = { "bells" }, hears = { print = print, problem = told, begins = forget("begins"), replaced = forget("replaced"),
+  remark = function(line, text, from, to) beside[#beside + 1] = ("%d %d-%d %s"):format(line, from, to, text:match("^`%a+`")) end } }
+local REST = "\ntower\n  n = 0\n  every 1s\n    n += 1\n    print n\n"
+local function take(how, source)
+  local ok, line, text = run[how](run, source .. REST)
+  print(how, ok, line or "-", text and text:match("^[^.]*") or "-")
+  run:go_to(run:reached() + tell.SECOND)
+  print("beside: " .. table.concat(beside, ", "))
+end
+take("start", "loudnes = 8\nring")
+take("replace", "loudnes = 8\nrign")
+take("replace", "loudnes = 8\nring\nprint 1 / 0")
+take("replace", "ring\nloudnes = 3")
+take("replace", "loudness = 8\nring")
+take("reload", "loudnes = 8\nring")
+take("reload", "ring")
+]]
+local EDITOR_PRINTS = [[
+begins
+ding 5
+start	true	-	-
+beside: 1 1-7 `loudnes`
+replace	nil	2	There is no word `rign`
+1
+beside: 1 1-7 `loudnes`
+replace	nil	3	Nothing can be divided by 0
+2
+beside: 1 1-7 `loudnes`
+replaced
+ding 5
+replace	true	-	-
+3
+beside: 2 1-7 `loudnes`
+replaced
+ding 8
+replace	true	-	-
+4
+beside: 
+begins
+ding 5
+reload	true	-	-
+beside: 1 1-7 `loudnes`
+begins
+ding 5
+reload	true	-	-
+beside: 
+]]
+-- behind which command of the page each is tried, for the app has to stand there by then
+local USES = { ["lua apps/level/host.lua\n"] = { "the app of \"Many objects\"", ORDINARY, ORDINARY_PRINTS },
+  ["lua apps/bells/tower.lua\n"] = { "remarks in an editor", EDITOR, EDITOR_PRINTS } }
+local function ordinary(use)
+  use.tried = true
+  write(folder .. "/ordinary.lua", use[2])
+  os.execute(("cd %s && lua ordinary.lua > printed 2>&1 < /dev/null"):format(quoted(folder)))
+  check(use[1] .. " in ordinary use", differs(read(folder .. "/printed"), use[3]))
+end
+
 local function follow(steps)                                         -- gives the programs that ran without a mistake: path -> what is in it
   local files, ran = {}, {}
   for _, s in ipairs(steps) do
@@ -85,6 +226,7 @@ local function follow(steps)                                         -- gives th
       check(at .. ", what is printed", differs(printed, s.prints or ""))
       check(at .. ", what is told", differs(said, s.says or ""))
       os.remove(out); os.remove(err)
+      if USES[s.type] then ordinary(USES[s.type]) end
       for path in s.type:gmatch("[%w_/]+%.tell") do if files[path] and said == "" then ran[path] = files[path] end end
     end
   end
@@ -123,6 +265,9 @@ local function known()                                               -- name of 
   r.kind, r.own, r.role = describe.KINDS, describe.OWN, {}
   for _, roles in pairs(describe.ROLES) do for name in pairs(roles) do r.role[name] = true end end
   r.inside, r.host, r.moment, r.run = inside_app()
+  r.tell = {}
+  for name in pairs(dofile(folder .. "/tell.lua")) do r.tell[name] = true end
+  r.tell.load, r.tell.look = nil, nil                                -- for the inside of Tell
   return r
 end
 local function compare(lists)
@@ -135,6 +280,17 @@ local function compare(lists)
     check("the list " .. name, not all[name] and "Tell has no such list" or nil)
     for x, at in pairs(list) do check(("line %d, %s"):format(at, x), all[name] and not all[name][x] and "Tell has no such thing" or nil) end
   end
+end
+
+-- What was promised once, and isn't on the page any more: also if Tell itself doesn't know it any longer
+local function promised(lists)
+  local _, old = page_of(read(folder .. "/tests/promised/KIT.md"))
+  local rows = 0
+  for name, list in pairs(old) do for x in pairs(list) do
+    rows = rows + 1
+    check(("promised in 1.1, %s %s"):format(name, x), not (lists[name] and lists[name][x]) and "it isn't on the page any more" or nil)
+  end end
+  check("the page of 1.1", rows == 0 and "it has no lists" or nil)
 end
 
 -- The app of the page brings a word, a setting and a unit, and one program that ran well uses all three.
@@ -154,6 +310,18 @@ local function used_together(steps, ran)
   check("its word, value and unit in one program", not found and "no program that ran well has all three" or nil)
 end
 
+-- `[A unit](#a-unit)`: is there such a heading? As GitHub makes the names: small letters, `-` for a space, no other signs
+local function links(all)
+  local there = {}
+  for _, l in ipairs(all) do
+    local heading = l:match("^#+ (.*)$")
+    if heading then there[heading:lower():gsub("[^%w%- ]", ""):gsub(" ", "-")] = true end
+  end
+  for i, l in ipairs(all) do for to in l:gmatch("%]%(#([^)]*)%)") do
+    check(("line %d, the link to %s"):format(i, to), not there[to] and "no heading is called so" or nil)
+  end end
+end
+
 -- ---------------------------------------------------------------- does this test notice it?
 -- Each changes the lines of the page
 local BREAKS = {}
@@ -168,6 +336,7 @@ BREAKS["a changed result"] = function(steps, _, lines)
 end
 BREAKS["a missing file"] = function(steps, _, lines) lines[steps[1].at] = "Here is a file:" end
 BREAKS["a removed field"] = function(_, lists, lines) local _, at = next(lists.word); table.remove(lines, at) end
+BREAKS["a row of 1.1 is gone"] = function(_, lists, lines) table.remove(lines, lists.run.reload) end
 BREAKS["a field there is not"] = function(_, lists, lines) local _, at = next(lists.word); table.insert(lines, at, "- `" .. NOBODY .. "`: no.") end
 
 local steps, lists, lines = page_of(read(PAGE))
@@ -177,6 +346,9 @@ if how then
 end
 local ran = follow(steps)
 compare(lists)
+promised(lists)
 used_together(steps, ran)
+for _, use in pairs(USES) do check(use[1], not use.tried and "nobody tried it" or nil) end
+links(lines)
 print(("guide: %d checks, %d failed"):format(checks, bad))
 os.exit(bad == 0 and 0 or 1)

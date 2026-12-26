@@ -1,5 +1,6 @@
 -- damages programs in one or two places and looks at what Tell does then: it may say no, but never throw, hang or talk Lua.
--- As a suite it only compiles 300 of them, always the same. By hand it also runs them: bash tests/shake.sh [seconds], or one again:
+-- As a suite it only compiles 300 of them, always the same, and gives some to a program that runs, in its place (`replace`). By hand it also runs
+-- them: bash tests/shake.sh [seconds], or one again:
 --   lua tests/shake.lua one 123456
 local ANY = { "0", '"a"', "nothing", "yes", "2s", "-1", "it", "everyone" }
 local LUAS = { "attempt", "nil", "overflow", "upvalue", "local", "global", "field", "metatable", "function", "coroutine", "argument" }
@@ -45,7 +46,7 @@ local function make(H, list, seed)
   local random = H.seeded(seed)
   for _ = 1, 5 do random() end                                       -- seeds side by side begin alike
   local p = list[random(#list)]
-  return p[1], damage(p[2], random)
+  return p[1], damage(p[2], random), p[2]
 end
 local function foul(text)                                            -- Lua's words, outside what the person typed
   local s = " " .. text:gsub('"[^"]*"', ""):gsub("`[^`]*`", ""):lower() .. " "
@@ -73,6 +74,18 @@ local function look(H, app, source, runs)
     told[key] = true
     local w = foul(t); if w then wrong = wrong or ("it says `%s`: %s"):format(w, t) end
   end
+  local typed, remarked = {}, {}
+  for l in (source .. "\n"):gmatch("(.-)\r?\n") do typed[#typed + 1] = l end
+  hears.remark = function(l, t, a, b)                                -- once for a line, in Tell's words, and its letters are there
+    local key = tostring(l) .. " " .. tostring(a) .. " " .. t
+    if type(l) ~= "number" or not typed[l] then wrong = wrong or "a remark without a line: " .. t return end
+    if remarked[key] then wrong = wrong or "the same is remarked twice: " .. t end
+    remarked[key] = true
+    if a and not (a >= 1 and a <= b and b <= #typed[l] and typed[l]:sub(a, a):find("%S") and typed[l]:sub(b, b):find("%S")) then
+      wrong = wrong or ("letters %d to %d aren't in line %d: %s"):format(a, b, l, t) end
+    if t == "" or t:find(", write%.") or t:find(", like%.") then wrong = wrong or "half a sentence: " .. t end
+    local w = foul(t); if w then wrong = wrong or ("it remarks `%s`: %s"):format(w, t) end
+  end
   local from = os.clock()
   local fine, err = pcall(function()
     local fine, _, why = run:start(source)
@@ -85,20 +98,57 @@ local function look(H, app, source, runs)
   if problems > 20 then return "more than 20 problems from one program" end
   if os.clock() - from > 2 then return "it takes more than 2 s" end
 end
+-- The program as it was runs, and the damaged one is to take its place: nothing is thrown, and no fault of Tell. If it is turned down, the old one
+-- goes on like a twin that nobody asked. Gives what is wrong, or nil, and how it went
+local function in_its_place(H, app, whole, damaged)
+  if app == "print" then app = "library" end                         -- that one knows of no replacing
+  local function open()
+    local chance, told, asked = H.seeded(3), {}, { 0 }
+    local run, _, hears = H.open(app, { patience = H.module("patience").by_rounds(1000, 20000), chance = function(...) asked[1] = asked[1] + 1; return chance(...) end })
+    for name in pairs(run.tells) do hears[name] = function(...)
+      local r = { name }
+      for i = 1, select("#", ...) do r[i + 1] = tostring((select(i, ...))) end
+      told[#told + 1] = table.concat(r, " ")
+    end end
+    hears.bug = function(detail) error("a fault of Tell: " .. tostring(detail):gsub("\n.*", ""), 0) end
+    hears.problem = function(line, text) told[#told + 1] = tostring(line) .. " " .. text end
+    hears.remark = function(line, text) told[#told + 1] = "remark " .. tostring(line) .. " " .. text end
+    return run, told, asked
+  end
+  local function go(run, steps) for _ = 1, steps do run:step(); if run.offers.shows then run:look("shows") end end end
+  local how
+  local fine, wrong = pcall(function()
+    local a, told_a = open()
+    if not a:start(whole) then how = "none" return end
+    local b, told_b, asked = open()
+    b:start(whole); go(a, 20); go(b, 20)
+    local before = asked[1]
+    local ok, _, text = b:replace(damaged)
+    how = ok and "taken" or "turned down"
+    local chance_is_used = asked[1] ~= before
+    go(b, 30)
+    if ok then return end
+    if type(text) ~= "string" or foul(text) then return "a mistake without a text, or in Lua's words: " .. tostring(text) end
+    if chance_is_used then return end                                -- then it may go on in another way (KIT.md)
+    go(a, 30)
+    if table.concat(told_a, "\n") ~= table.concat(told_b, "\n") then return "the old one doesn't go on as it would have" end
+  end)
+  return (not fine or wrong) and tostring(wrong) or nil, how
+end
 if arg and arg[0] and arg[0]:find("shake%.lua$") then
   local H = dofile("tests/host.lua"); dofile("tests/harness.lua")(H)
   local list = programs(H)
   if arg[1] == "one" then
-    local app, source = make(H, list, tonumber(arg[2]))
-    print("-- " .. app); print(source); print("-- " .. tostring(look(H, app, source, true))); os.exit(0)
+    local app, source, whole = make(H, list, tonumber(arg[2]))
+    print("-- " .. app); print(source); print("-- " .. tostring(look(H, app, source, true) or in_its_place(H, app, whole, source))); os.exit(0)
   end
   local seconds, seed, now = tonumber(arg[1]), tonumber(arg[2]), assert(io.open(arg[3], "w"))
   local kinds, n, stop = {}, 0, os.time() + seconds
   while os.time() < stop do
     seed = seed + 1; n = n + 1
     now:seek("set"); now:write(("%-12d\n"):format(seed)); now:flush()      -- the one that is on, should this process die
-    local app, source = make(H, list, seed)
-    local wrong = look(H, app, source, true)
+    local app, source, whole = make(H, list, seed)
+    local wrong = look(H, app, source, true) or in_its_place(H, app, whole, source)
     if wrong then
       local kind = wrong:gsub('"[^"]*"', '""'):gsub("`[^`]*`", "``"):gsub("%d+", "0")
       if not kinds[kind] or #source < #kinds[kind].source then kinds[kind] = { source = source, seed = seed, wrong = wrong, app = app } end
@@ -109,7 +159,17 @@ if arg and arg[0] and arg[0]:find("shake%.lua$") then
   for _, k in pairs(kinds) do bad = true; print(("FAULT %s\n  seed %d, app %s\n    %s"):format(k.wrong, k.seed, k.app, (k.source:gsub("\n", "\n    ")))) end
   os.exit(bad and 1 or 0)
 end
-return { main = function(H)
+local PLACED = 150                                                   -- of these 300 are given to one that runs
+return { long = "longest", small = function(H)
+  local list, r = programs(H), {}
+  for i = 1, PLACED do
+    local app, source, whole = make(H, list, 1000 + i)
+    if app == "print" then app = "library" end
+    r[app] = r[app] or {}
+    r[app]["damaged " .. i], r[app]["whole " .. i] = source, whole
+  end
+  return r
+end, main = function(H)
   local list, wrong = programs(H), nil
   for i = 1, 300 do
     local app, source = make(H, list, 1000 + i)
@@ -117,4 +177,12 @@ return { main = function(H)
     if w and not wrong then wrong = ("seed %d: %s"):format(1000 + i, w) end
   end
   H.check("300 damaged programs, only compiled", #list > 250 and not wrong, wrong or "there are only " .. #list .. " programs to damage")
+  local count, first = { none = 0, taken = 0, ["turned down"] = 0 }, nil
+  for i = 1, PLACED do
+    local app, source, whole = make(H, list, 1000 + i)
+    local w, how = in_its_place(H, app, whole, source)
+    if how then count[how] = count[how] + 1 end
+    if w and not first then first = ("seed %d: %s"):format(1000 + i, w) end
+  end
+  H.check("damaged programs in the place of one that runs", not first and count.taken > 20 and count["turned down"] > 50, first or ("%d taken, %d turned down"):format(count.taken, count["turned down"]))
 end }

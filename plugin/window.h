@@ -51,6 +51,8 @@ constexpr float BAR = 7.0f, PAD = 10.0f, ROW = 24.0f, FOOT = 22.0f, AROUND = 5.0
 // The list of words has the sizes of Tell's own window: apps/window/mac/Suggest.swift. LONG: the lines of the longest help beside its first one
 constexpr float LIST_WIDTH = 380.0f, HELP_FROM = 80.0f, LIST_PAD = 12.0f, UNDER_ROW = 4.0f, MARK = 3.0f;
 constexpr int SEEN = 5, LONG = 3;
+constexpr float UNDER_LETTER = 2.0f;             // the line under a wrong letter: twice that under letters that are composed. Set by eye, 2026-12-25
+constexpr float UNDER_REMARK = 1.0f;             // the one under letters that a remark is about: half as thick, for nothing is wrong. Set by eye, 2026-12-26
 
 // The colors are those of Tell's own window: apps/window/mac/Style.swift. tests/window.sh compares them
 struct Look : gfx::LookAndFeel {
@@ -320,10 +322,14 @@ private:
   bool under = true;
 };
 
+// The letters that a mistake or a remark is about: bytes from 1 in a line, as Tell counts them. of: that line as Tell has read it. Where it
+// reads otherwise now, nobody knows which letters they are
+struct Letters { std::string of; int from = 0, to = 0; };
+
 // What is told about a line, in room made for it below that line. It is no part of the text
 class Message : public gfx::Widget {
 public:
-  Message(int l, std::string t, bool m, std::function<void()> takes) : line(l), text(std::move(t)), mistake(m), take("take it") {
+  Message(int l, std::string t, bool m, std::function<void()> takes, Letters w = {}) : line(l), text(std::move(t)), mistake(m), wrong(std::move(w)), take("take it") {
     setAccessibleName(text);
     if (!takes) return;
     addChild(&take);
@@ -347,6 +353,7 @@ public:
   int line;                                      // in the text as it is now, from 0 on
   const std::string text;
   const bool mistake;
+  const Letters wrong;
   bool has_button = false;
 
 private:
@@ -434,6 +441,26 @@ public:
     for (std::size_t i = 0; i < all.size(); ++i) if (all[i]->line == line) r += taken(i);
     return r;
   }
+  // Where the wrong letters of a message stand, whole ones in their columns. false: there are none, or their line is another one now
+  bool wrong_letters(const Message &m, gfx::Rect *out) const {
+    const Letters &w = m.wrong;
+    if (w.from < 1 || w.to < w.from || w.to > static_cast<int>(w.of.size()) || m.line < 0 || m.line >= doc.getNumLines()) return false;
+    const std::u32string &now = doc.getLineCodePoints(m.line);
+    std::string bytes;
+    int first = 0, end = 0, i = 0;               // letters: the first one, and the one behind the last
+    for (char32_t c : now) {
+      if (static_cast<int>(bytes.size()) < w.from) first = i;
+      if (static_cast<int>(bytes.size()) < w.to) end = i + 1;
+      gfx::detail::code::appendUtf8(bytes, c);
+      ++i;
+    }
+    if (bytes != w.of) return false;
+    while (!gfx::detail::code::isStop(now, static_cast<std::size_t>(first))) --first;  // an accent of its own belongs to the letter before it
+    while (!gfx::detail::code::isStop(now, static_cast<std::size_t>(end))) ++end;
+    const gfx::Rect a = getCharacterBounds(gfx::CodeDocument::Position(doc, m.line, first)), b = getCharacterBounds(gfx::CodeDocument::Position(doc, m.line, end));
+    *out = {a.x, a.y + below(m.line), b.x - a.x, a.h};
+    return true;
+  }
   bool caretBounds(gfx::Rect *out) const override {
     if (!CodeEditorComponent::caretBounds(out)) return false;
     out->y += below(getCaretPos().getLineNumber());
@@ -457,9 +484,15 @@ public:
       from = std::max(0.0f, to + taken(i));
     }
     until(localBounds().h);
-    for (const auto &m : all) if (m->mistake) {  // the line itself is marked
-      g.setColour(Look::rec());
-      g.fillRect({0.0f, place(m->line) + below(m->line), 3.0f, getLineHeight()});
+    for (const auto &m : all) {
+      g.setColour(m->mistake ? Look::rec() : Look::dim());
+      if (m->mistake) g.fillRect({0.0f, place(m->line) + below(m->line), 3.0f, getLineHeight()});  // the line itself is marked
+      gfx::Rect r;
+      if (!wrong_letters(*m, &r)) continue;
+      gfx::Graphics::ScopedState keep(g);
+      g.clipTo(gfx::Rect{gutter(), 0.0f, localBounds().w - gutter(), high_of_text()});
+      const float thick = m->mistake ? UNDER_LETTER : UNDER_REMARK;
+      g.fillRect({r.x, r.y + r.h - thick, r.w, thick});
     }
     if (composition().isActive()) {              // over what is there, and underlined, until it is a letter
       const gfx::Rect r = inputCharacterBounds(inputSelectionStart());
@@ -895,12 +928,14 @@ private:
   }
 
   // ------------------------------ what stands below the lines
-  struct Told { int line; std::string text; bool mistake; int knob; double start; };
+  struct Told { int line; std::string text; bool mistake; int knob; double start; Letters wrong = {}; bool remark = false; };
   std::vector<Told> what_to_say() {
     std::vector<Told> r;
-    if (!news->wrong.empty()) { if (news->line > 0) r.push_back({news->line, news->wrong, true, -1, 0.0}); return r; }
+    if (!news->wrong.empty()) { if (news->line > 0) r.push_back({news->line, news->wrong, true, -1, 0.0, letters_of(news->line, news->from, news->to)}); return r; }
     if (news->sound->plays != tune::Plays::FILE) return r;
     for (const auto &t : sound.troubles()) if (t.line > 0) r.push_back({t.line, t.text, true, -1, 0.0});
+    for (const auto &m : news->remarks)          // one for each line, and none where something is wrong
+      if (std::none_of(r.begin(), r.end(), [&](const Told &t) { return t.line == m.line; })) r.push_back({m.line, m.text, false, -1, 0.0, letters_of(m.line, m.from, m.to), true});
     for (const auto &k : news->sound->knobs) {
       const int i = built(k);
       if (i < 0) { r.push_back({k.line, "`" + k.name + "` is new. Your DAW can turn it once the plugin is built again.", false, -1, 0.0}); continue; }
@@ -909,6 +944,24 @@ private:
       std::string text = "This is for new copies. Here `" + k.name + "` stands at " + as_typed(place_of(i), stands(i)) + ".";
       if (!reaches(i, k.start)) text += " Your DAW can turn it that far once the plugin is built again.";
       r.push_back({k.line, text, false, reaches(i, k.start) ? i : -1, k.start});
+    }
+    return r;
+  }
+  // With their line out of the text that the news are about: what is here may be newer
+  Letters letters_of(int line, int from, int to) const {
+    if (from < 1) return {};
+    const std::string &text = news->text;
+    std::size_t at = 0;
+    for (int i = 1; i < line; ++i) {
+      at = text.find('\n', at);
+      if (at == std::string::npos) return {};
+      ++at;
+    }
+    Letters r{text.substr(at, text.find('\n', at) - at), from, to};
+    if (!r.of.empty() && r.of.back() == '\r') r.of.pop_back();
+    if (line == 1 && r.of.compare(0, 3, "\xEF\xBB\xBF") == 0) {  // some editors put that at the very beginning, and the document keeps it apart
+      r.of.erase(0, 3);
+      r.from -= 3; r.to -= 3;
     }
     return r;
   }
@@ -939,8 +992,9 @@ private:
       if (line < 0) continue;
       std::function<void()> takes;
       if (t.knob >= 0) takes = [this, t] { wanted = t; };  // done in the next tick: the button goes with its message
-      all.push_back(std::make_unique<Message>(line, t.text, t.mistake, std::move(takes)));
+      all.push_back(std::make_unique<Message>(line, t.text, t.mistake, std::move(takes), t.wrong));
       all.back()->setFont(font());
+      if (t.remark) all.back()->setAccessibleName("remark: " + t.text);
       if (t.mistake && first < 0) first = line;
     }
     code.say(std::move(all));

@@ -14,7 +14,7 @@ local HINTS = {
 -- what no program ever gets to: there is no sound whose words are done one by one
 local function nobody() end
 
-return { name = "sound", kit = 2, uses = { "library" }, setup = function(app)
+return { name = "sound", kit = 3, goes_on = true, uses = { "library" }, setup = function(app)
   for names, says in pairs(HINTS) do app.hint { names = names, says = says } end
   app.sort { name = "memory" }
   app.setting { name = "sound", kind = "number", start = 0, whole = true, sound = "each side",

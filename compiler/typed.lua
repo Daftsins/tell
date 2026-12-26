@@ -10,6 +10,7 @@ local is, first, name_at, word_at = reader.is, program.first, program.name_at, p
 local TYPED = { ["number"] = "number", ["time"] = "time", ["text"] = "text", ["live"] = "text",
   ["taught word"] = "text" }
 local PLAIN = { number = "5", time = "2s", text = '"hello"' }        -- nothing special about them
+local EACH = { "number", "time", "text" }                            -- those of a setting, whatever order its app has
 local function typed_kind(slot, k)                                   -- a file's name is one too, see `takes` there
   return TYPED[k] or slot.kinds and slot.kinds.text and k ~= "name" and #slot.take.kinds == 1 and "text" or nil
 end
@@ -24,6 +25,14 @@ end
 local function kind_of(v)
   if type(v) == "number" then return "number" elseif type(v) == "string" then return v ~= "" and "text" or nil end
   return type(v) == "table" and not v.name and tostring(v):find("^%-?[%d.]+%a+$") and "time" or nil
+end
+-- What is shown as the first value of a setting. A table without a name that is no time is a list
+local function first_value(s)
+  if s.start == nil then return "nothing" end
+  local kind, list = kind_of(s.start) or type(s.start) == "string" and "text", false
+  for _, k in ipairs(s.kinds or {}) do list = list or k == "list" end
+  if not kind and list and type(s.start) == "table" and not s.start.name then kind = "list" end
+  return shown(s.start, kind)
 end
 local function plain(kind, t)                                        -- one within the limits of `t`
   local from, above, to = t.from, t.above, t.to
@@ -138,13 +147,15 @@ local function of_word(slot, units)
   return r
 end
 local function of_setting(s)
-  for _, k in ipairs(s.kinds) do if TYPED[k] then
-    local kind = s.start ~= nil and kind_of(s.start) or k
-    local name = s.start ~= nil and shown(s.start, kind) or plain(k, s.says)
-    local what = s.phrase or "a " .. k
-    return { { name = name, help = s.says.help .. " It is " .. what .. ".", example = s.name .. " = " .. name } }
-  end end
-  return {}
+  local r, there, starts = {}, {}, kind_of(s.start)
+  for _, k in ipairs(s.kinds or {}) do there[k] = true end
+  local function add(kind, name)
+    r[#r + 1] = { name = name, help = s.says.help .. " It is " .. (s.phrase or "a " .. kind) .. ".",
+      example = s.name .. " = " .. name }
+  end
+  if there[starts] then add(starts, shown(s.start, starts)) else starts = nil end      -- the first value goes first
+  for _, k in ipairs(EACH) do if there[k] and k ~= starts then add(k, plain(k, s.says)) end end
+  return r
 end
 local function of_tell(l, units)                                     -- `wait`, `every`, `repeat`: from their example
   local e = l.example or l.like
@@ -163,5 +174,5 @@ local function yes_or_no(slot, v, units)
   end
   return slot.word.name .. " " .. v
 end
-return { rows = rows, shown = shown, yes_or_no = yes_or_no }
+return { rows = rows, first_value = first_value, yes_or_no = yes_or_no }
 end

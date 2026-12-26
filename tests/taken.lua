@@ -45,7 +45,8 @@ local function known(source, V, language)
     if x and x.sound == "store" then r.sorts[x.result[1]] = name end
   end
   for v, x in source:gmatch("%f[^\n%z]([%a_][%w_]*)\n  ([%a_][%w_]*) =") do r.has[v] = x end
-  for v, x in pairs(V.settings) do if x.kind == "number" and not x.whole and (not r.number or v < r.number) then r.number = v end end
+  local function counts(x) for _, k in ipairs(x.kinds) do if k == "number" then return true end end end
+  for v, x in pairs(V.settings) do if counts(x) and not x.whole and (not r.number or v < r.number) then r.number = v end end
   r.things = {}
   for v in source:gmatch("%f[^\n%z]([%a_][%w_]*)\n  ") do if not language[v] then r.things[#r.things + 1] = v end end
   r.thing = r.things[1]
@@ -64,7 +65,7 @@ end
 local function line_forms(H, V, row, own, setting)
   local v, l = row.name, H.compiler.language[row.name]
   if row.kind == "tell" then
-    if v == "it" then return { "it.zz_far = 1" } end
+    if v == "it" or v == "me" then return { v .. ".zz_far = 1" } end
     local wants = l.wants
     if v == "use" or wants == "thing" and v ~= "each" and not own.thing then return nil end      -- tell.lua does it, or nobody is there to tell
     if v == "each" then return { "each (1, 2)" }, true end
@@ -157,7 +158,11 @@ local function rows_of(H, compiler, app, V, name, source, pick, fn)
         local line = head .. form .. e .. (")"):rep(math.max(open, 0)) .. CLOSED[k]
         local fine, why, more = look(line, false)
         tries = tries + 1
-        if not fine and form:find("zz_none", 1, true) then return fn(row, false, line, why or more) end
+        if not fine and form:find("zz_none", 1, true) then
+          if not (why or more):find("zz_none", 1, true) then         -- it may be a name from below that is missing
+            local _, other, rest = look(line, true); why = other or rest or why end
+          return fn(row, false, line, why or more)
+        end
         if not fine and tries > (pick.tries or math.huge) then return fn(row, nil, head .. "[" .. row.name .. "]", "tried often enough") end
         if not fine and row.name ~= "try" then                       -- it may need a name from below
           local below, other, rest = look(line, true)

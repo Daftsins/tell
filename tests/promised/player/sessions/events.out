@@ -1,0 +1,131 @@
+> over early
+> step 1
+print begin
+size 5
+seen nothing
+end
+> step 1
+size 5
+seen nothing
+end
+> over
+> step 2
+print over  
+over a\sb c d
+size 5
+seen over  
+end
+> over a b
+> step 1
+size 5
+seen over a b
+end
+> remark a\sb c d
+> step 1
+size 5
+seen remark a b c d
+end
+> marks 1 2
+> step 1
+size 5
+seen marks 1 2
+end
+> changed x
+> step 1
+size 5
+seen changed x 
+end
+> replaced
+> step 1
+size 5
+seen replaced  
+end
+> replace y
+> step 1
+size 5
+seen replace y 
+end
+> reload z
+> step 1
+size 5
+seen reload z 
+end
+> loaded
+> step 1
+size 5
+seen loaded  
+end
+> mistake 2 no
+> step 1
+size 5
+seen mistake 2 no
+end
+> lost 5
+> step 1
+size 5
+seen lost 5 
+end
+> go
+> step 1
+size 5
+seen go  
+end
+> go_on
+> step 1
+size 5
+seen go_on  
+end
+> start
+> step 1
+size 5
+seen start  
+end
+> start_over
+> step 1
+size 5
+seen start_over  
+end
+> stop
+> step 1
+size 5
+seen start_over  
+end
+> send a
+> step 1
+size 5
+seen send a 
+end
+> again
+> step 1
+size 5
+seen again  
+end
+> problem 1 x
+> step 1
+size 5
+seen problem 1 x
+end
+> begins
+> step 1
+size 5
+seen begins  
+end
+> bug 7
+> step 1
+size 5
+seen bug 7 
+end
+> nobody knows
+> step 0
+size 5
+seen bug 7 
+end
+> step 60
+print 1
+size 5
+seen bug 7 
+end
+ended with 0
+! There is no program yet, so `send` can't be done. First comes `start`.
+! player.lua doesn't know: stop
+! player.lua doesn't know: nobody knows

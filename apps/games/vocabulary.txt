@@ -22,6 +22,8 @@ word make takes 1 what new thing
 word make takes 2 where spot
 word make takes 2 maybe
 word make any_order
+word make gives thing
+word make alone
 word mouse
 word mouse gives spot
 word mouse part down yes or no

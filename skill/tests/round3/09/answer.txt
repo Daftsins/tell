@@ -1,0 +1,29 @@
+It's a small French vocabulary trainer: it shows a French word, you type the English one, and it repeats the ones you got wrong until you've had each right once. I worked this out from the program and Tell's documentation, and haven't run it.
+
+**What happens when you run it**
+
+1. It starts with three cards: "la maison" (house), "le chien" (dog) and "la pomme" (apple).
+2. A round begins. It shows each French word in that order and waits for you to type an answer.
+3. After each answer it prints `Right!`, or for a mistake something like `No, it's dog.` Capitals and extra spaces don't matter.
+4. Each card you got wrong goes on a separate pile called `missed`.
+5. After the round, the missed cards become the new set of cards, and there's a short pause.
+6. If any cards are left, another round begins with only those. If none are left, it prints how many rounds you needed and ends.
+
+**If you type "cat" for the dog the first time**
+
+| Question | You see | You type | It prints |
+|---|---|---|---|
+| Round 1 | la maison | house | `Right!` |
+| | le chien | cat | `No, it's dog.` |
+| | la pomme | apple | `Right!` |
+| Round 2 | le chien | dog | `Right!` |
+
+So you get **4 questions**: three in the first round and one in the second. The last line, after a short pause, is:
+
+    Done in 2 rounds
+
+**Two small things to know**
+
+- **Answer with words, not digits.** If you type something like `5`, Tell treats it as a number, but the checking step needs text. The program would then stop with an error message instead of just marking it wrong.
+- **If you get everything right the first time**, the last line says `Done in 1 rounds`. The wording is fixed, so that's only a grammar slip.
+

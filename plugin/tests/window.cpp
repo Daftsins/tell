@@ -469,7 +469,254 @@ static void words(const std::string &FILE, const std::string &START, int last, c
   check("and nothing has failed or was stopped unasked", ::access(reason.c_str(), F_OK) != 0 && unasked == 0, std::to_string(unasked) + " " + get(reason));
 }
 
+// ---------------------------------------------------------------- just the wrong letter is marked
+// The word that looks at its text is this test's own. A sound has no texts, so the programs here are no sounds
+static void letters(const std::string &FILE, const std::string &START) {
+  const std::string parts = folder + "/../parts/words.lua", PARTS = get(parts);
+  put(parts, with(with(PARTS, "kit = 2", "kit = 3"), "\nend }", R"LUA(
+  app.word { name = "chime", help = "Rings.", example = 'chime "c e g"', run = function() end, takes = { { "bells", "text", check = function(text)
+    for at, bell in text:gmatch("()(%S+)") do
+      if not bell:find("^[a-g]$") and bell ~= "\195\169" and bell ~= "\230\151\165" then return "There is no bell `" .. bell .. "`. They go from a to g.", at, at + #bell - 1 end
+    end
+  end } } }
+end })LUA"));
+  Daw one;
+  one.open();
+  auto &pane = one.code();
+  auto &code = pane.editor();
+  const auto marked = [&](gfx::Rect *r) {                            // how many messages have a mark, and the last one's place
+    int n = 0;
+    for (const auto &m : code.messages()) if (code.wrong_letters(*m, r)) ++n;
+    return n;
+  };
+  // The red dots in the row of that place, but for the bar at the left: as left, right, top and bottom in points
+  const auto red = [&](const gfx::Rect &row, gfx::Rect *r) {
+    gfx::Bitmap all(static_cast<int>(one.editor->bounds().w) * 2, static_cast<int>(one.editor->bounds().h) * 2);
+    gfx::Graphics g(all);
+    g.addTransform(gfx::Transform::scaling(2.0f, 2.0f));
+    one.editor->paintTree(g);
+    const gfx::Point at = code.localToRoot({0.0f, row.y});
+    int left = 1 << 20, right = -1, top = 1 << 20, bottom = -1;
+    for (int y = std::max(0, static_cast<int>(at.y * 2.0f)); y < std::min(all.height(), static_cast<int>((at.y + row.h) * 2.0f)); ++y)
+      for (int x = static_cast<int>(at.x * 2.0f) + 8; x < all.width(); ++x) {
+        const uint8_t *p = all.data() + (static_cast<std::size_t>(y) * static_cast<std::size_t>(all.width()) + static_cast<std::size_t>(x)) * 4;
+        if (p[0] != 0xFF || p[1] != 0x45 || p[2] != 0x3A) continue;
+        left = std::min(left, x); right = std::max(right, x + 1); top = std::min(top, y); bottom = std::max(bottom, y + 1);
+      }
+    if (right < 0) return false;
+    *r = {static_cast<float>(left) / 2.0f - at.x, static_cast<float>(top) / 2.0f - at.y + row.y, static_cast<float>(right - left) / 2.0f, static_cast<float>(bottom - top) / 2.0f};
+    return true;
+  };
+  const auto show = [](const gfx::Rect &r) { return std::to_string(r.x) + " " + std::to_string(r.y) + " " + std::to_string(r.w) + " " + std::to_string(r.h); };
+  // The mark goes from the caret before letter `from` to the one before letter `to`, and so does what is drawn: a dot is half a point
+  const auto stands = [&](const std::string &name, int line, int from, int to) {
+    gfx::Rect r, a, b, dots;
+    one.caret(line, to);
+    code.caretBounds(&b);
+    const float left_of_b = code.getScrollX();
+    one.caret(line, from);
+    code.caretBounds(&a);
+    b.x += left_of_b - code.getScrollX();
+    const bool one_mark = marked(&r) == 1;
+    check("the mark is that of the letter: " + name, one_mark && std::fabs(r.x - a.x) < 0.01f && std::fabs(r.y - a.y) < 0.01f && r.h == a.h && std::fabs(r.x + r.w - b.x) < 0.01f && r.w > 1.0f, one.messages() + show(r) + " and the caret " + show(a) + " to " + show(b));
+    check("and so is what is drawn", one_mark && red(r, &dots) && std::fabs(dots.x - r.x) <= 0.5f && std::fabs(dots.x + dots.w - r.x - r.w) <= 0.5f && dots.y > r.y + r.h / 2.0f && dots.y + dots.h <= r.y + r.h + 0.01f, show(dots) + " in " + show(r));
+  };
+  const auto wrong = [&](const std::string &text) {                  // saved elsewhere, and told
+    put(FILE, text);
+    one.until([&] { return one.dsp.sound.tuned().news()->text == text && one.text() == text; });
+    one.tick();
+  };
+  const auto none = [&](const std::string &name) { gfx::Rect r; check("no mark: " + name, marked(&r) == 0, one.messages() + show(r)); };
+
+  wrong("chime \"c x e\"\n");
+  stands("at the left edge", 0, 9, 10);
+  one.caret(0, 0);
+  one.draw("letter");
+  one.editor->setBounds({0.0f, 0.0f, 1500.0f, 900.0f});
+  one.draw("letter large");
+  one.editor->setBounds({0.0f, 0.0f, static_cast<float>(GSDF_UI_WIDTH), static_cast<float>(GSDF_UI_HEIGHT)});
+  one.caret(0, 9);
+  code.setComposition({{0x00B4}, 1, 0, 0});
+  one.draw("letter composing");
+  code.clearComposition();
+  wrong("n = 1\nevery 1s\n  chime \"c xyz e\"\n");
+  stands("several of them, under a line", 2, 11, 14);
+  wrong("chime \"\xC3\xA9 x\"\n");
+  stands("behind an e with an accent", 0, 9, 10);
+  wrong("chime \"c \xC3\xBC\"\n");
+  stands("a letter of two bytes", 0, 9, 10);
+  wrong("chime \"\xE6\x97\xA5 x\"\n");
+  stands("behind a letter of two columns", 0, 9, 10);
+  wrong("every 1s\n\tchime \"c\tx\"\n");
+  stands("behind tabs", 1, 10, 11);
+  wrong("\xEF\xBB\xBF" "chime \"c x\"\n");
+  stands("behind the mark at the very beginning", 0, 9, 10);
+  wrong("n = 1\r\nchime \"c x\"\r\n");
+  stands("with Windows line ends", 1, 9, 10);
+  wrong("chime \"c ex\xCC\x81\"\n");
+  stands("with an accent of its own behind it", 0, 9, 12);
+
+  // to the side
+  std::string wide = "chime \"";
+  for (int i = 0; i < 60; ++i) wide += "c ";
+  const int at = static_cast<int>(wide.size());
+  wrong(wide + "x " + wide.substr(7) + "\"\n");
+  stands("scrolled to the side", 0, at, at + 1);
+  check("(it is scrolled)", code.getScrollX() > 0.0f, std::to_string(code.getScrollX()));
+  one.draw("letter to the side");
+  gfx::Rect r, dots;
+  code.scrollToColumn(at + 2);                                       // one more than its own: a letter shows a little of itself in the room before the first column
+  check("scrolled away at the left, nothing is drawn over the numbers", marked(&r) == 1 && !red(r, &dots), show(dots));
+  code.scrollToColumn(0);
+  check("nor at the right", marked(&r) == 1 && !red(r, &dots), show(dots));
+
+  // down, with a message above
+  std::string much;
+  for (int i = 0; i < 60; ++i) much += "n" + std::to_string(i) + " = 1\n";
+  wrong(much + "chime \"c x\"\n" + much);
+  stands("scrolled down", 60, 9, 10);
+  check("(it is scrolled down)", code.getFirstLineOnScreen() > 0);
+  {
+    std::vector<std::unique_ptr<Message>> say;
+    say.push_back(std::make_unique<Message>(58, "a message above the line", false, nullptr));
+    say.push_back(std::make_unique<Message>(60, one.message("no bell")->text, true, nullptr, one.message("no bell")->wrong));
+    for (auto &m : say) m->setFont(pane.font());
+    code.say(std::move(say));
+    stands("below a message", 60, 9, 10);
+    check("(and that one has room)", code.messages_below(58) > 0.0f);
+    one.draw("letter below a message");
+    code.show(60, code.messages_below(60));
+    stands("and all of its own message seen", 60, 9, 10);
+  }
+
+  // while somebody types
+  const std::string LETTER = "n = 1\nchime \"c x\"\nm = 2\n";
+  wrong(LETTER);
+  one.end_of(2); one.type("5"); one.tick();
+  stands("after an edit below", 1, 9, 10);
+  code.loadContent(LETTER); one.tick();
+  one.caret(0, 0);
+  one.type("-- up here\n");
+  one.tick();
+  stands("after an edit above", 2, 9, 10);
+  const std::string before = one.text();
+  one.end_of(2); one.type(" ");
+  none("its line was changed, before anybody has looked");
+  one.tick();
+  none("and after it");
+  is("nor a message", one.messages(), "");
+  one.key("z", true); one.tick();
+  check("undone, it is there again, and the text is as it was", marked(&r) == 1 && one.text() == before, one.text());
+  one.caret(2, 10); one.erase(); one.type("e");
+  one.key("s", true); one.tick();
+  none("right, and just saved");
+  const std::string mended = one.text();
+  one.until([&] { return one.dsp.sound.tuned().news()->text == mended; });
+  one.tick();
+  none("mended");
+
+  put(folder + "/rings.tell", "chime \"c x\"\n");
+  wrong("n = 1\nuse \"rings\"\n");
+  check("a wrong letter in a file of `use` is told", one.message("In `rings`, line 1: There is no bell `x`") != nullptr, one.messages());
+  none("in a file of `use`");
+  wrong("chime \"c\"\nx = darkre\n");
+  check("a mistake of Tell's own is told", one.message("darkre") != nullptr, one.messages());
+  none("a mistake of Tell's own");
+  // the watcher still has the old text, and the window the new one
+  wrong(LETTER);
+  { std::unique_ptr<Message> old = std::make_unique<Message>(1, "old", true, nullptr, one.message("no bell")->wrong); code.loadContent("n = 1\nchime \"ex\"\n"); check("no mark: the line reads otherwise by now", !code.wrong_letters(*old, &r)); }
+  ::unlink((folder + "/rings.tell").c_str());
+  put(parts, PARTS);
+  code.loadContent(LETTER); one.tick();
+  wrong(START);
+  none("a right sound");
+  is("and nothing is told", one.messages(), "");
+}
+
 // How long the DAW waits for the words. In a build of its own: the one that looks at the memory is half as fast
+// ---------------------------------------------------------------- a line that can be done, but maybe wasn't meant so
+static void remarks(const std::string &FILE, const std::string &START) {
+  const std::string SAYS = "`agian` gets a value, but nothing ever uses it. Did you mean `again`?";
+  const std::string ODD = with(START, "tapeloop = ", "agian = 2\ntapeloop = ");
+  const std::string at = std::to_string(line_of(ODD, "agian")) + ": ";
+  put(FILE, START);
+  Daw one;
+  one.open();
+  auto &pane = one.code();
+  auto &code = pane.editor();
+  one.until([&] { return one.dsp.sound.tuned().news()->text == START; });
+  // How many dots of that color there are in that place, but for the numbers at the left
+  const auto dots = [&](const gfx::Rect &r, uint32_t color) {
+    gfx::Bitmap all(static_cast<int>(one.editor->bounds().w) * 2, static_cast<int>(one.editor->bounds().h) * 2);
+    gfx::Graphics g(all);
+    g.addTransform(gfx::Transform::scaling(2.0f, 2.0f));
+    one.editor->paintTree(g);
+    const gfx::Point p = code.localToRoot({r.x, r.y});
+    int n = 0;
+    for (int y = std::max(0, static_cast<int>(p.y * 2.0f)); y < std::min(all.height(), static_cast<int>((p.y + r.h) * 2.0f)); ++y)
+      for (int x = std::max(0, static_cast<int>(p.x * 2.0f)); x < std::min(all.width(), static_cast<int>((p.x + r.w) * 2.0f)); ++x) {
+        const uint8_t *d = all.data() + (static_cast<std::size_t>(y) * static_cast<std::size_t>(all.width()) + static_cast<std::size_t>(x)) * 4;
+        if ((static_cast<uint32_t>(d[0]) << 16 | static_cast<uint32_t>(d[1]) << 8 | d[2]) == color) ++n;
+      }
+    return n;
+  };
+  constexpr uint32_t RED = 0xFF453A, DIM = 0x8B8983;
+  const gfx::Rect everything{0.0f, 0.0f, code.bounds().w, code.bounds().h};
+  put(FILE, ODD);
+  check("a remark is told", one.until([&] { return one.message("agian") != nullptr; }), one.messages());
+  is("on its line", one.messages(), at + SAYS + "\n");
+  if (Message *m = one.message("agian")) {
+    check("it is no mistake, has no button, and is read as a remark", !m->mistake && !m->has_button && m->accessibleInfo().name == "remark: " + SAYS, m->accessibleInfo().name);
+    gfx::Rect r;
+    const bool known = code.wrong_letters(*m, &r);
+    const gfx::Rect under{r.x, r.y + r.h - 1.0f, r.w, 1.0f};
+    check("with a thin gray line under its letters, two dots high, and half a dot may be missing at each end", known && std::abs(dots(under, DIM) - static_cast<int>(r.w * 4.0f)) <= 4, std::to_string(dots(under, DIM)) + " dots in " + std::to_string(r.w) + " points");
+  }
+  is("and nothing red", std::to_string(dots(everything, RED)), "0");
+  one.pass(0.2);
+  check("the new sound is played, and the status says what it takes", one.dsp.sound.tuned().news()->sound->plays == tune::Plays::FILE && one.side[0][255] != 0.0f && pane.below().find("It takes ") == 0, pane.below());
+  one.draw("remark");
+  one.caret(0, 0);
+  one.type("-- up here\n");
+  one.tick();
+  is("it goes along with its line", one.messages(), std::to_string(line_of(ODD, "agian") + 1) + ": " + SAYS + "\n");
+  code.loadContent(ODD); one.tick();
+
+  // a mistake goes before it, and what goes wrong while it plays too
+  put(FILE, with(ODD, "darker * amount", "darkre * amount"));
+  check("(a mistake)", one.until([&] { return one.message("darkre") != nullptr; }), one.messages());
+  check("beside a mistake there is none: the lines aren't played", one.message("agian") == nullptr, one.messages());
+  put(FILE, ODD);
+  check("mended, it is there again", one.until([&] { return one.message("agian") != nullptr && one.message("darkre") == nullptr; }), one.messages());
+  check("a red one is seen as red", [&] { std::vector<std::unique_ptr<Message>> say; say.push_back(std::make_unique<Message>(0, "wrong", true, nullptr)); say.back()->setFont(pane.font()); code.say(std::move(say)); return dots(everything, RED) > 0; }());
+
+  // a word about a knob on the same line: both stand there
+  const std::string KNOB = with(START, "tapeloop = ", "agian = knob 5 0 10\ntapeloop = ");
+  put(FILE, KNOB);
+  one.until([&] { return one.message("is new") != nullptr; });
+  is("with a word about its knob", one.messages(), at + SAYS + "\n" + at + "`agian` is new. Your DAW can turn it once the plugin is built again.\n");
+  const auto &all = code.messages();
+  check("one below the other", all.size() == 2 && all[1]->bounds().y >= all[0]->bounds().y + all[0]->bounds().h, one.messages());
+  one.draw("remark and knob");
+
+  // it scrolls nothing, also for who has just saved here
+  std::string much = ODD;
+  for (int i = 0; i < 60; ++i) much += "  sound *= 1\n";
+  put(FILE, much);
+  one.until([&] { return one.text() == much; });
+  one.end_of(line_of(much, "sound *= 1") + 55);
+  one.type("  --");
+  one.tick();
+  const int top = code.getFirstLineOnScreen();
+  one.key("s", true);
+  const std::string saved = one.text();
+  one.until([&] { return one.dsp.sound.tuned().news()->text == saved; });
+  one.pass(0.1);
+  check("it doesn't move what one reads", top > 0 && code.getFirstLineOnScreen() == top && one.message("agian") != nullptr, std::to_string(top) + " and " + std::to_string(code.getFirstLineOnScreen()));
+  put(FILE, START);
+  check("gone with its line", one.until([&] { return one.text() == START && one.messages().empty(); }), one.messages());
+}
+
 static void clock_words(const std::string &FILE, const std::string &START, int last) {
   constexpr double PICTURE = 16.0;                                   // ms: 60 in a second
   Daw one;
@@ -839,6 +1086,8 @@ int main(int count, char **arg) {
     is("and the window is as large as it says", std::to_string(static_cast<int>(one.editor->bounds().h)), std::to_string(tell_plugin::height_with_code(700, 180)));
     one.draw("wide");
   }
+  letters(FILE, START);
+  remarks(FILE, START);
   words(FILE, START, last, arg[2]);
   {
     struct Wide : gfx::AudioProcessorEditor { Wide() { setSize(700.0f, 180.0f); } void paint(gfx::Graphics &g) override { g.fillAll(gfx::Colour::fromRGB(0x203040)); } };

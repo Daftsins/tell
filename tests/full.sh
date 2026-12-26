@@ -3,10 +3,10 @@
 cd "$(dirname "$0")/.." || exit 1
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; bad=0
 said() { [ "$2" -eq 0 ] && echo "ok   $1" || { bad=1; echo "FAIL $1"; grep -a 'FAIL\|FAULT\|never did\|died' "$D/$1" | head -8; }; }
-bash tests/all.sh > "$D/all" 2>&1 & a=$!
+bash tests/all.sh > "$D/all" 2>&1; said all $?                        # alone: it keeps every core busy, and its parts have time limits
 lua5.5 tests/untold.lua > "$D/untold" 2>&1 & u=$!
 bash tests/break.sh > "$D/break" 2>&1 & b=$!
-wait $a; said all $?; wait $u; said untold $?; wait $b; said break $?
+wait $u; said untold $?; wait $b; said break $?
 bash apps/window/tests/player.sh > "$D/player" 2>&1; said player $?
 bash tests/shake.sh 15 > "$D/shake" 2>&1; said shake $?              # these two alone: they have time limits
 bash apps/window/tests/window.sh > "$D/window" 2>&1; said window $?

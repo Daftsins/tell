@@ -130,6 +130,29 @@ check("a wrong line in what it uses", (make()):match("^sound.tell:1: In `more`, 
 put("sound.tell", "x = 1\n")
 check("no sound", (make()), "sound.tell:1: This is no sound: it has no line `every sample` with lines under it.")
 
+-- ---------------------------------------------------------------- remarks
+local GIAN = "`gian` gets a value, but nothing ever uses it. Did you mean `gain`?"
+put("sound.tell", "gain = 1\ngian = 2\nevery sample\n  sound *= gain\n"); os.remove(D .. "/out/sound.h")
+check("a remark stops nothing", table.concat({ make() }, " "), "sound.tell:2: remark: " .. GIAN .. " 0")
+check("and the sound is made", get("out/sound.h"):find("struct Sound {", 1, true) ~= nil, true)
+do
+  local take = dofile("plugin/take.lua")(".", {})
+  local function told(source)
+    local r = {}
+    for i, x in ipairs(take.tuned(D .. "/sound.tell", source).remarks or { { text = "none" } }) do
+      r[i] = table.concat({ tostring(x.line), tostring(x.from), tostring(x.to), x.text }, " ") end
+    return table.concat(r, " | ")
+  end
+  check("while tuning, with its letters", told(get("sound.tell")), "2 1 4 " .. GIAN)
+  check("behind the mark at the very beginning",
+    told("\239\187\191gian = 2\ngain = 1\nevery sample\n  sound *= gain\n"), "1 4 7 " .. GIAN)
+  put("tools.tell", "-- one\nteach half with x\n  give x * 0.5\n")
+  check("in a file of `use`", told('n = 1\nuse "tools"\nevery sample\n  sound = (half 1 sound) * n\n'),
+    "2 nil nil In `tools`, line 2: `with` is a value here, and nothing uses it.")
+  check("a right one has none", told("gain = 1\nevery sample\n  sound *= gain\n"), "")
+  check("nor has a wrong one", told("gain = 1\ngian = 2\nevery sample\n  sound *= gani\n"), "nil nil nil none")
+end
+
 -- ---------------------------------------------------------------- parts
 local WORD = [[return { name = "%s", kit = 2, uses = { "%s" }, setup = function(app)
   app.word { name = "%s", help = "Does it.", example = "sound = %s sound", takes = { { "number", "number" } },
@@ -148,6 +171,43 @@ sound("", "  sound = rough (gentle sound)")
 check("a header that isn't there", table.concat({ make(ONE .. " " .. TWO) }, " "),
   ("There is no b.h in %s/one or %s/two. 1"):format(D, D))
 put("one/b.h", ""); check("it may be in the other folder", table.concat({ make(ONE .. " " .. TWO) }, " "), " 0")
+
+-- ---------------------------------------------------------------- which letter is wrong, for the window while tuning
+-- A word that looks at its text. A sound has no texts, so what uses one is told before it is found to be no sound
+os.execute(('mkdir -p "%s/bells"'):format(D))
+put("bells/words.lua", [[return { name = "bells", kit = 3, uses = { "sound" }, setup = function(app)
+  app.word { name = "chime", help = "Rings.", example = 'chime "c e g"', run = function() end,
+    takes = { { "bells", "text", check = function(text)
+    for at, bell in text:gmatch("()(%S+)") do
+      if not bell:find("^[a-g]$") and bell ~= "\195\169" then
+        return "There is no bell `" .. bell .. "`.", at, at + #bell - 1
+      end
+    end
+  end } } }
+end }
+]])
+local take = dofile("plugin/take.lua")(".", { D .. "/bells" })
+local function letters(source)                                       -- line, first and last, of both
+  local program, line, _, from, to = take.sound(D .. "/sound.tell", source)
+  local t = take.tuned(D .. "/sound.tell", source)
+  local a = program and "right" or table.concat({ tostring(line), tostring(from), tostring(to) }, " ")
+  local b = t.lua and "right" or table.concat({ tostring(t.line), tostring(t.from), tostring(t.to) }, " ")
+  return a == b and a or a .. " but tuned " .. b
+end
+local RIGHT = "every sample\n  sound *= 1\n"
+check("a wrong letter at the left edge", letters('chime "c x e"\n'), "1 10 10")
+check("under a line", letters('n = 1\nevery 1s\n  chime "c xyz e"\n'), "3 12 14")
+check("behind a letter of two bytes", letters('chime "\195\169 x"\n'), "1 11 11")
+check("behind a tab", letters('every 1s\n\tchime "c x"\n'), "2 11 11")
+check("behind the mark at the very beginning", letters('\239\187\191chime "c x"\n'), "1 13 13")
+put("rings.tell", 'chime "c x"\n')
+check("in a file of `use` there are none", letters('n = 1\nuse "rings"\n'), "2 nil nil")
+check("(it is told)", select(3, take.sound(D .. "/sound.tell", 'n = 1\nuse "rings"\n')),
+  "In `rings`, line 1: There is no bell `x`.")
+check("nor for a mistake of Tell's own", letters('chime "c"\nx = darkre\n'), "2 nil nil")
+check("nor in a sound, where no text is possible", letters('every sample\n  sound = chime "c x"\n'):match(" nil nil$"),
+  " nil nil")
+check("and a right one has none", letters(RIGHT), "right")
 
 -- ---------------------------------------------------------------- only what has changed
 local before = get("out/sound.h")

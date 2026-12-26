@@ -4,10 +4,16 @@
 --   button N on|off TEXT     off: it is gray, and pressing it does nothing. N stays the same as long as the button
 --                            lives
 -- and sends the event `press N`.
-return { name = "takes", kit = 1, uses = { "library" }, without = { "print", "ask" }, setup = function(app)
-  local shows, pressed = {}, {}                                      -- pressed: thing -> yes, since the last step
-  local numbers, last = setmetatable({}, { __mode = "k" }), 0        -- thing -> its N
-  app.on("new", function(new) if new ~= app.program() then last = last + 1; numbers[new] = last end end)
+return { name = "takes", kit = 3, goes_on = true, uses = { "library" }, without = { "print", "ask" },
+  setup = function(app)
+  local kept, pressed = app.memory(), {}                             -- pressed: thing -> yes, since the last step
+  kept.shows, kept.last, kept.numbers = {}, 0, setmetatable({}, { __mode = "k" })      -- numbers: thing -> its N
+  app.on("new", function(new)
+    if new ~= app.program() then kept.last = kept.last + 1; kept.numbers[new] = kept.last end
+  end)
+  app.on("anew", function(thing)                                     -- its lines say what they show again
+    for i = #kept.shows, 1, -1 do if kept.shows[i].who == thing then table.remove(kept.shows, i) end end
+  end)
   app.on("after step", function() pressed = {} end)
 
   app.setting { name = "label", kind = "text", start = "",
@@ -16,7 +22,7 @@ return { name = "takes", kit = 1, uses = { "library" }, without = { "print", "as
     help = "With `yes` it is gray, and pressing it does nothing." }
 
   app.event { name = "press", takes = { { "button", "number", from = 1, whole = true } }, run = function(n)
-    for _, t in ipairs(app.things()) do if numbers[t] == n and not t.off then pressed[t] = true end end
+    for _, t in ipairs(app.things()) do if kept.numbers[t] == n and not t.off then pressed[t] = true end end
   end }
   app.word { name = "pressed", help = "Was this button pressed? At the left edge: was any?", example = "when pressed",
     gives = "yes or no", changes = "always",
@@ -27,7 +33,7 @@ return { name = "takes", kit = 1, uses = { "library" }, without = { "print", "as
     end }
   app.word { name = "show", help = "Writes a line above the buttons, and stays up to date.",
     example = 'show "take {take}"', takes = { { "text", "live" } },
-    run = function(me, text) shows[#shows + 1] = { who = me, text = text } end }
+    run = function(me, text) kept.shows[#kept.shows + 1] = { who = me, text = text } end }
 
   app.hint { names = "print write_line say", says = 'Write `show`, like: `show "hello"`' }
   app.hint { names = "ask", says = "There is no box to type in here. Buttons are what can be pressed." }
@@ -37,9 +43,9 @@ return { name = "takes", kit = 1, uses = { "library" }, without = { "print", "as
 
   app.offers { name = "lines", run = function()
     local r = {}
-    for _, s in ipairs(shows) do if not app.gone(s.who) then r[#r + 1] = { "line", app.peek(s.text) or "" } end end
+    for _, s in ipairs(kept.shows) do if not app.gone(s.who) then r[#r + 1] = { "line", app.peek(s.text) or "" } end end
     for _, t in ipairs(app.things()) do
-      r[#r + 1] = { "button", numbers[t], t.off and "off" or "on", t.label ~= "" and t.label or app.text(t) }
+      r[#r + 1] = { "button", kept.numbers[t], t.off and "off" or "on", t.label ~= "" and t.label or app.text(t) }
     end
     return r
   end }

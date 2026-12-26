@@ -40,7 +40,8 @@ end)
 
 app.sort { name = "spot" }                                           -- a place on the screen that is no thing
 app.word { name = "make", help = "Makes one more of a thing, where the thing that makes it is, or somewhere else.",
-  example = "make coin", any_order = true, takes = { { "what", "new thing" }, { "where", "spot", maybe = true } },
+  example = "make coin", any_order = true, gives = "thing",
+  takes = { { "what", "new thing" }, { "where", "spot", maybe = true } },
   hints = { more = "To say where, put lines under it, moved in: `x = 100` and `y = 200`" },
   run = function(me, what, where)
     local new = app.new(what, where or me)

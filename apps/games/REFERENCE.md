@@ -8,6 +8,8 @@ It also has the words of `library` and `keys`. They stand on a page of their own
 
 A word that gives something is a value, and a value can't stand alone on a line. Write `x = ...`, `if ...` or `when ...`, or put it behind another word, in brackets.
 
+Where a word wants a text, a number will do too: it counts as its text.
+
 ## anywhere
 A place on the screen by chance. It gives a spot.
 
@@ -30,7 +32,7 @@ Goes up and comes down again. You may give it a number (without it: 120) and a t
     jump 100 1s
 
 ## make
-Makes one more of a thing, where the thing that makes it is, or somewhere else. It wants the name of a thing. You may add a spot. Their order doesn't matter. Lines moved in under it are about the new one. To say where, put lines under it, moved in: `x = 100` and `y = 200`
+Makes one more of a thing, where the thing that makes it is, or somewhere else. It wants the name of a thing. You may add a spot. Their order doesn't matter. It may stand alone, or give you the new one to keep: `mine = make coin`. Lines moved in under it are about the new one. To say where, put lines under it, moved in: `x = 100` and `y = 200`
 
     make coin
 

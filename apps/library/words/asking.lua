@@ -9,7 +9,7 @@ app.word { name = "print", help = "Writes texts and values on a line.", example 
 -- waits for it any more: its thing was taken away, or the lines it stood in were stopped.
 app.tells { name = "ask", takes = { { "question", "text" } } }
 app.tells { name = "answered" }                                      -- it doesn't wait any more, answered or not
-local asking = {}
+local asking = app.memory()                                          -- lines that began anew don't wait any more either
 local function over()                                                -- the first one is
   if table.remove(asking, 1).asked then app.tell("answered") end
 end

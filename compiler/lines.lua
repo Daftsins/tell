@@ -3,12 +3,15 @@
 -- `whole` does all lines of one scope and gives two writers, each with one text for each line of the program: its
 -- rules, and its other lines.
 -- Notes for the doubts at the end: P.changes, P.maybes, P.set_at, P.made, P.asked, and `did` of a scope. Marks on a
--- line: open_if and open_try (an `else` may still come), passes (it is turned off, and its `if` goes on).
+-- line: open_if and open_try (an `else` may still come), asks (what may have to be told of an `if` and each `else if`
+-- below it, once it is over: see `looks_once`), passes (it is turned off, and its `if` goes on), gives (it
+-- gives a value: the Lua of just that, and the scope whose line it is), card (see card.lua).
 return function(need)
 local letters, messages, meaning = need("letters"), need("compiler/messages"), need("compiler/meaning")
 local reader, program, judge = need("compiler/pieces"), need("compiler/program"), need("compiler/judge")
 local every_line, here_for = need("compiler/every_line"), need("compiler/here")
 local values, giving, begins = need("compiler/values"), need("compiler/giving"), need("compiler/begins")
+local card, limits, ends = need("compiler/card"), need("limits"), need("compiler/endless")
 local names, write, to_lua = need("compiler/names"), need("compiler/write"), need("compiler/to_lua")
 local set, near, mean = letters.set, letters.near, letters.mean
 local oops, right, is, plain, COMPARE = messages.oops, messages.right, reader.is, reader.plain, reader.COMPARE
@@ -16,15 +19,19 @@ local say = messages.say
 local raw, rewrite, cut, some, names_of = program.raw, program.rewrite, program.cut, program.some, program.names_of
 local first, name_at, sign_at, last_line = program.first, program.name_at, program.sign_at, program.last_line
 local each_name, word_at, is_rule, same_run = program.each_name, program.word_at, program.is_rule, program.same_run
+local ending, remark = program.ending, messages.remark
 local mine, known = meaning.mine, meaning.known
 local value, test, lua_name, gate = values.value, values.test, to_lua.lua_name, begins.gate
 local writer, emit, note = write.writer, write.emit, write.note
 
 -- ---------------------------------------------------------------- lines under a line
 local block
-local function under(n, what)
+local function under(P, n)
   if #n.kids > 0 then return end
-  local text = ("`%s` needs lines under it, moved in."):format(what or first(n))
+  if n.note then
+    return remark(P, n.line, n.p[1].from, n.p[#n.p].to, ("Only a note stands under this `%s`, so it does nothing.")
+      :format(first(n))) end
+  local text = ("`%s` needs lines under it, moved in."):format(first(n))
   error({ line = n.line, text = text, needs_lines = true }, 0)
 end
 local function plain_line(n)
@@ -34,11 +41,13 @@ local function plain_line(n)
 end
 local function body(P, nodes, scope, here, out, line)                -- names first given a value in here stay in here
   local main, settings = P.main, P.app.settings
+  P.begun[here.vars] = line
   local function look(list) for _, n in ipairs(list) do
     local a = first(n)
     if n.p[1].t == "name" and is(n.p[2], "=") and not (here.vars[a] or scope.vars[a] or main.vars[a] or settings[a])
       and not P.language[a] then
       here.vars[a] = "later"; emit(out, line, "local " .. lua_name(a))
+      here.off[a] = n.asleep and not program.gives_on(nodes, a) and n.line or nil
       P.set_at[#P.set_at + 1] = { name = a, line = n.line, here = here }
     end
     if same_run(n) then look(n.kids) end
@@ -46,9 +55,9 @@ local function body(P, nodes, scope, here, out, line)                -- names fi
   look(nodes)
   block(P, nodes, scope, here, out)
 end
--- lines under `tell door`, or under a word that gives a thing, are about it
-local function about(P, n, here, out, target, at_start)
-  local k = P.kinds[n.p[2].v] or oops(n.line, "Lines under this need the name of a thing.")
+-- lines under `tell door`, or under a word that gives a thing, are about it. The thing's name stands at i
+local function about(P, n, here, out, target, at_start, i)
+  local k = P.kinds[n.p[i or 2].v] or oops(n.line, "Lines under this need the name of a thing.")
   emit(out, n.line, target .. ", function(me)")
   body(P, n.kids, k, here_for("about", here, { at_start = at_start }), out, n.line)
   emit(out, last_line(n), "end)")
@@ -56,8 +65,10 @@ end
 
 -- ---------------------------------------------------------------- `if`, `else` and `try`
 -- An `if` straight in the program or a thing runs once, when that begins. One that asks something that changes by
--- itself was meant as a `when` or `while`. One that asks a value is told only when its lines can surely never run
--- (`never_runs` in doubts.lua).
+-- itself was maybe meant as a `when` or `while`, and that is only told if its answer is no. One that asks a value gets
+-- a remark only when its lines can surely never run (`never_runs` in doubts.lua). With an `else` both answers were
+-- thought of, so nothing is told then. `asks` of the line waits for that: a list of { place, line, from, text }, and of
+-- { maybe }, one for P.maybes.
 -- The parts of a simple test: NAME, not NAME, NAME is VALUE, NAME < NUMBER, with only `and` or only `or` between them.
 -- Each is { name, no, sign, sort, x }. Also that `and` or `or`. Nothing if the test is anything else.
 local function simple_test(P, p, k, here)
@@ -84,19 +95,41 @@ local function simple_test(P, p, k, here)
     joint = p[k].v; k = k + 1
   end
 end
-local function looks_once(P, n, i, here, scope, out, live)
+-- Lua that tells the remark of this line, whose test said no: the runtime finds it by the line. Its value is no
+local function said_no(P, n)
+  P.places[#P.places + 1] = { line = n.line }
+  return ("T.said_no(%s)"):format(write.place(#P.places))
+end
+local function remark_once(P, n, from, text)
+  remark(P, n.line, from, n.p[#n.p].to, text, nil, nil, true)
+end
+local function looks_once(P, n, i, here, scope, out, live)           -- gives what may have to be told
+  if out.muted then return end
   local what = first(n) == "else" and "else if" or "if"
   if live then
     local when, as_long = messages.instead_of_if(raw(P, n.line, n.p, i, #n.p))
-    oops(n.line, say("This `%s` looks only once, right at the start. To do it each time it happens: %s. "
-      .. "To do it for as long as it lasts: %s%s", what, when, as_long, here.under and "." .. messages.BOTH or ""))
+    return { n = n, from = n.p[i - 1].from, text = say("This `%s` looks only once, right at the start. "
+      .. "To do it each time it happens: %s. To do it for as long as it lasts: %s%s", what, when, as_long,
+      here.under and "." .. messages.BOTH or "") }
   end
-  if out.muted or out.did then return end                            -- a word may have changed what it asks
+  if out.did then return end                                         -- a word may have changed what it asks
   local parts, joint = simple_test(P, n.p, i, here)
   if parts then
-    P.maybes[#P.maybes + 1] = { n = n, i = i, what = what, parts = parts, joint = joint, scope = scope, here = here,
-      under = here.under }
+    return { maybe = { n = n, i = i, what = what, parts = parts, joint = joint, scope = scope, here = here,
+      under = here.under } }
   end
+end
+local function end_if(P, last, out)                                  -- no `else` came
+  local told = ""
+  for _, x in ipairs(last.asks or {}) do
+    if x.maybe then P.maybes[#P.maybes + 1] = x.maybe
+    else
+      told = told .. " " .. said_no(P, x.n)
+      remark_once(P, x.n, x.from, x.text)
+    end
+  end
+  emit(out, last_line(last), (told ~= "" and "else" .. told .. " " or "") .. "end")
+  last.open_if, last.asks = nil, nil
 end
 -- a test that is about something: `it` under it is that one
 local function finds(P, p, i, scope, here)
@@ -112,8 +145,9 @@ local function if_so(P, n, i, scope, here, out, start)               -- the test
   if found then t = "T.look_anew() and (" .. t .. ")" end
   emit(out, n.line, start .. t .. " then"
     .. (found and " local it = T.found(" .. (here.it and "it" or "") .. ")" or ""), facts)
-  under(n)
-  if here.at_start then looks_once(P, n, i, here, scope, out, facts.live) end
+  under(P, n)
+  n.asks = n.asks or {}
+  if here.at_start then n.asks[#n.asks + 1] = looks_once(P, n, i, here, scope, out, facts.live) end
   block(P, n.kids, scope, here_for("same", here, found and { it = true }), out)
 end
 local function leave(here)                                           -- how `stop` gets out of its loop from here
@@ -129,9 +163,17 @@ local function went_wrong(P, n, scope, here, out, try)               -- the `els
     after = after .. ' if tried and how == "give" then return ' .. (here.returns and '"give", ' or "") .. "what end"
   end
   emit(out, n.line, after .. " if not tried then local it = how")
-  under(n)
+  under(P, n)
   block(P, n.kids, scope, here_for("same", here, { it = true }), out)
   emit(out, last_line(n), "end")
+end
+
+-- The beginning of the Lua that does a word: its bracket is still open. how: T.call or T.send. number: of this call in
+-- P.places, if it has one
+local function doing(how, who, v, number, args)
+  local front = number and ("%s_at(%s, %q, %s"):format(how, who, v, write.place(number))
+    or ("%s(%s, %q"):format(how, who, v)
+  return front .. (#args > 0 and ", " .. table.concat(args, ", ") or "")
 end
 
 -- ---------------------------------------------------------------- Tell's own words
@@ -178,66 +220,56 @@ DO["if"] = function(P, n, scope, here, out) if_so(P, n, 2, scope, here, out, "if
 DO["try"] = function(P, n, scope, here, out)
   if n.p[2] then oops(n.line, "`try` stands alone on its line. What to try goes under it, moved in.") end
   emit(out, n.line, "do local tried, how, what = T.try(function()")
-  under(n)
+  under(P, n)
   n.open_try = {}
   block(P, n.kids, scope, here_for("same", here, { returns = n.open_try, leaves = n.open_try }), out)
 end
 DO["else"] = function(P, n, scope, here, out, last)
   if last and last.open_try then return went_wrong(P, n, scope, here, out, last.open_try) end
-  if not last or not last.open_if then 
+  if not last or not last.open_if then
     oops(n.line, ("This `else` has no `%s` right above it.")
       :format(table.concat(word_at(n.p, 1).goes_with, "` or `"))) end
-  if first(n, 2) == "if" then n.open_if = true; return if_so(P, n, 3, scope, here, out, "elseif ") end
+  if first(n, 2) == "if" then
+    n.open_if, n.asks = true, last.asks
+    return if_so(P, n, 3, scope, here, out, "elseif ")
+  end
   if n.p[2] then oops(n.line, "Write `else` alone, or `else if` with a test.") end
   emit(out, n.line, "else")
-  under(n)
+  under(P, n)
   block(P, n.kids, scope, here_for("same", here), out)
-end
--- What can end this loop: "itself", by its test, its list or how often; a "stop" or a "give" in it; or nothing. A
--- mistake can too, if a `try` is around it: T.goes_on knows.
-local function ending(n)
-  local p, i, j, w = n.p, 2, #n.p, word_at(n.p, 1)
-  if w.followed_by and name_at(p, 2, w.followed_by) then w, i = word_at(p, 2), 3 end      -- `repeat while yes`
-  while is(p[i], "(") and is(p[j], ")") do i, j = i + 1, j - 1 end
-  local for_ever = w.for_ever
-  if not for_ever or for_ever == "alone" and p[i]
-    or for_ever ~= "alone" and not (i == j and name_at(p, i, for_ever)) then
-    return "itself" end
-  local stop, give = false, false
-  local function look(list, inside)                                  -- inside: in another loop, whose `stop` it is
-    for _, k in ipairs(list) do if not k.off then
-      local x = word_at(k.p, 1)
-      if first(k) == "give" then give = true elseif first(k) == "stop" and not inside then stop = true end
-      look(k.kids, inside or x.loops and same_run(k))
-    end end
-  end
-  look(n.kids, false)
-  return stop and "stop" or give and "give" or nil
 end
 local function goes_on(P, n) return not ending(n) and begins.goes_on(P, n) or "" end
 DO["repeat"] = function(P, n, scope, here, out)
+  local ends = "end"
   emit(out, n.line, goes_on(P, n))
   if first(n, 2) == "while" then
     local t, facts = test(P, n.p, 3, n.line, scope, here)
-    emit(out, n.line, "while " .. t .. " do T.long()", facts)
-    if facts.live and here.at_start then
+    local once = facts.live and here.at_start
+    if once then
+      -- only the first look counts
+      t, ends = ("(%s or first and %s)"):format(t, said_no(P, n)), "end end"
+      emit(out, n.line, "do local first = true")
+    end
+    emit(out, n.line, "while " .. t .. " do " .. (once and "first = false " or "") .. "T.long()", facts)
+    if once then
       local _, as_long = messages.instead_of_if(raw(P, n.line, n.p, 3, #n.p))
-      oops(n.line, say("This `repeat while` can only begin right at the start. To do it whenever it's so: %s%s",
-        as_long, here.under and ". It goes straight inside a thing or at the left edge." or "")) end
+      remark_once(P, n, n.p[1].from,
+        say("This `repeat while` can only begin right at the start. To do it whenever it's so: %s%s", as_long,
+          here.under and ". It goes straight inside a thing or at the left edge." or "")) end
   elseif n.p[2] then
     local often, _, facts = value(P, n.p, 2, n.line, scope, here)
     emit(out, n.line, "for _ = 1, T.times(" .. often .. ") do T.long()", facts)
   else emit(out, n.line, "while true do local t0 = T.mark()") end
-  under(n)
+  under(P, n)
   block(P, n.kids, scope, here_for("loop", here), out)
-  emit(out, last_line(n), n.p[2] and "end" or "T.breathe(t0) end")
+  emit(out, last_line(n), n.p[2] and ends or "T.breathe(t0) end")
 end
 DO["each"] = function(P, n, scope, here, out)
   local p, name = n.p, program.item_name(n.p)
   if name then not_a_name(P, n, name); p = some(p, 1, #p - 1) end
   local all, _, facts = value(P, p, 2, n.line, scope, here)
   emit(out, n.line, "for _, it in ipairs(T.items(" .. all .. ")) do", facts)
-  under(n)
+  under(P, n)
   local h = here_for("item", here)
   if name then h.vars[name] = "set"; emit(out, n.line, "local " .. lua_name(name) .. " = it") end
   block(P, n.kids, scope, h, out)
@@ -248,9 +280,10 @@ end
 DO["while"] = function(P, n, scope, here, out, _, rule)
   local how = rule and "T.rule_while" or goes_on(P, n) .. "T.during"
   local t, facts = test(P, n.p, 2, n.line, scope, rule and here_for("test", here) or here)
+  values.brings_none(n.line, facts)
   emit(out, n.line, how .. "(me, function() return (" .. t .. ") end, function(me, it)", facts)
   if rule then note(out.asks, facts) end
-  under(n)
+  under(P, n)
   body(P, n.kids, scope, here_for(rule and "rule" or "during", here, { it = true }), out, n.line)
   emit(out, last_line(n), "end" .. (rule and gate(P, { n }, scope) or "") .. ")")
 end
@@ -259,7 +292,7 @@ DO["every"] = function(P, n, scope, here, out, _, rule)
     needs_unit(P, n, "Every %s")
     local time, _, facts = value(P, n.p, 2, n.line, scope, here)
     emit(out, n.line, "if T.every_turn(on, " .. time .. ") then", facts)
-    under(n)
+    under(P, n)
     block(P, n.kids, scope, here, out)
     emit(out, last_line(n), "end")
     return
@@ -269,7 +302,7 @@ DO["every"] = function(P, n, scope, here, out, _, rule)
   needs_unit(P, n, "Every %s")
   local time, _, facts = value(P, n.p, 2, n.line, scope, here_for("test", here))
   emit(out, n.line, "T.rule_every(me, function() return (T.pace(" .. time .. ")) end, function(me)", facts)
-  under(n)
+  under(P, n)
   body(P, n.kids, scope, here_for("rule", here), out, n.line)
   emit(out, last_line(n), "end" .. gate(P, { n }, scope) .. ")")
 end
@@ -294,32 +327,28 @@ DO["when"] = function(P, n, scope, here, out, _, rule)
       :format(v)) end
   if v and #n.p == 2 and not known(P, v, scope, here) then nothing_happens(P, n, scope, here) end
   local t, facts = test(P, n.p, 2, n.line, scope, here_for("test", here))
+  values.brings_none(n.line, facts)
   emit(out, n.line, "T.rule_when(me, function() return (" .. t .. ") end, function(me, it)", facts)
   note(out.asks, facts)
-  under(n)
+  under(P, n)
   body(P, n.kids, scope, here_for("rule", here, { it = true }), out, n.line)
   emit(out, last_line(n), "end" .. gate(P, { n }, scope) .. ")")
 end
 
 -- ---------------------------------------------------------------- `teach`
-local function gives_on(P, k)                                        -- may the word end at this line?
-  if k.off then return false end
-  local w = P.app.words[first(k)]
-  if first(k) == "give" or w and w.gives == "never" then return true end
-  for _, x in ipairs(k.kids) do if gives_on(P, x) then return true end end
-  return false
-end
-local function does_again(P, k, w)                                   -- does this line surely do `w`?
-  local a, stop, again = first(k), false, false
+local function does_again(P, k, w)                                   -- where this line surely does `w`
+  local a, stop, again = first(k), false, nil
   each_name(P, k.p, function(t, i, p, in_text)
     -- what comes after these isn't always looked at
     if not in_text and (t.v == "and" or t.v == "or") then stop = true end
     if t.v == w and not stop and not is(p[i - 1], ".")
-      and not (not in_text and (a == "tell" and i <= 3 or a == "each" and i == #p and i > 2)) then again = true end
+      and not (not in_text and (a == "tell" and i <= 3 or a == "each" and i == #p and i > 2)) then
+      again = again or t end
   end)
   return again
 end
--- `teach f` with a line straight in it that surely does `f` again
+-- `teach f` with a line straight in it that surely does `f` again, and nothing before it can end it. If time goes by
+-- before, that can be done
 local function endless(P, n, scope)
   local w = n.p[2].v
   for i = 3, #n.p do if n.p[i].v == w then return end end
@@ -328,10 +357,15 @@ local function endless(P, n, scope)
   for _, k in ipairs(n.kids) do if not k.off then
     local a = first(k)
     local by = P.app.words[a]
-    if not (by and by.live and not mine(P, a, scope)) and not word_at(k.p, 1).goes_with and does_again(P, k, w) then
-      oops(k.line, ("`%s` does itself again and again and never finishes. To go on and on, use `repeat`.")
-        :format(w)) end
-    if gives_on(P, k) or ending(k) ~= "itself" then return end
+    local again = not (by and by.live and not mine(P, a, scope)) and not word_at(k.p, 1).goes_with
+      and does_again(P, k, w)
+    if again then
+      if ends.may_end_before(P, k, again, w, scope) then return end
+      local text = ("`%s` does itself again and again and never finishes. To go on and on, use `repeat`."):format(w)
+      if not names.time_before(P, n, w, k.line) then oops(k.line, text) end
+      return remark(P, k.line, again.from, again.to, text)
+    end
+    if ends.may_end(P, k, w, scope) or ending(k) ~= "itself" then return end
   end end
 end
 -- Is there a `v.1 = 5` in these lines? What an `each` hands out of `v` may be a part of it, however it is asked for:
@@ -350,7 +384,7 @@ local function changed_in(P, nodes, v)
   end
   return false
 end
-local NOT_NEEDED = set "with takes using and"
+local NOT_NEEDED = values.NOT_NEEDED
 DO["teach"] = function(P, n, scope, here, out, _, rule)
   local line = n.line
   if not rule then oops(line, "`teach` stands on its own, not inside other lines.") end
@@ -366,7 +400,8 @@ DO["teach"] = function(P, n, scope, here, out, _, rule)
       oops(line, ("After `teach %s`, write names for the values it gets, like: `teach %s amount`"):format(w, w)) end
     if rawget(h.vars, v) then oops(line, ("`teach %s` has `%s` twice."):format(w, v)) end
     if NOT_NEEDED[v] and not program.names_in(P, n.kids, v) then
-      right(line, ("Leave out `%s`: "):format(v), rewrite(P, line, { cut(n.p, i) })) end
+      remark(P, line, t.from, t.to, ("`%s` is a value here, and nothing uses it."):format(v),
+        ("Leave out `%s`: "):format(v), rewrite(P, line, { cut(n.p, i) })).gets = w end
     local x = lua_name(v)
     params = params .. ", " .. x; h.vars[v] = "set"
     -- `p.1 = 99` changes its own list, as `p += 99` does
@@ -374,7 +409,7 @@ DO["teach"] = function(P, n, scope, here, out, _, rule)
     -- told by someone who doesn't know how many it takes
     fill = fill .. ("if %s == nil then %s = T.nothing end "):format(x, x)
   end
-  under(n)
+  under(P, n)
   emit(out, line, ("T.make_word(%s, %q, function(me%s) %s")
     :format(scope == P.main and "nil" or "kind", w, params, fill))
   body(P, n.kids, scope, h, out, line)
@@ -383,28 +418,12 @@ DO["teach"] = function(P, n, scope, here, out, _, rule)
 end
 
 -- ---------------------------------------------------------------- doing a word
--- a word that brings a thing: its first value names the thing, which now waits for this
-local function brings(P, n, i, w, by)
-  local t = n.p[i]
-  if not w.makes or not t then return end
-  local thing = t.v
-  if t.t == "number" and name_at(n.p, i + 1) then
-    oops(n.line, ("For %s of them: `repeat %s`, and under it, moved in, `%s %s`.")
-      :format(thing, thing, n.p[i - 1].v, n.p[i + 1].v)) end
-  if not P.kinds[thing] and thing ~= "it" then
-    local taught = meaning.taught_not_thing(P, thing)
-    if taught then oops(n.line, taught) end
-    local slip, others = near(thing, P.kinds)
-    oops(n.line, ("There is no thing called `%s`.%s"):format(thing, mean(slip, others)), slip) end
-  P.made[thing] = P.made[thing] or {}
-  P.made[thing][by] = true
-end
 -- the words `tell` may mean. Which one is only known while it runs
 local function could_be(P, n, k, w)
   local could, words, main_words = {}, P.app.words, P.main.words
   if k then could[1] = k.words[w] else for _, x in ipairs(P.order) do could[#could + 1] = x.words[w] end end
   if main_words[w] and not (k and could[1]) then could[#could + 1] = main_words[w] end
-  if words[w] and not words[w].value and #could == 0 then could[1] = words[w] end
+  if words[w] and program.does(words[w]) and #could == 0 then could[1] = words[w] end
   if #could > 0 then return could end
   local all = {}
   for _, x in pairs(k and { k } or P.kinds) do for v in pairs(x.words) do all[v] = true end end
@@ -416,6 +435,10 @@ end
 DO["tell"] = function(P, n, scope, here, out)
   local p, line = n.p, n.line
   if not p[2] then oops(line, ("Tell who? For example: `%s`"):format(word_at(p, 1).example)) end
+  local told = not is(p[3], ".") and P.kinds[p[2].v]
+  if told and told.node.asleep then
+    remark(P, line, p[2].from, p[2].to, ("The lines of `%s` are off, so there is no `%s` to do this.")
+      :format(told.shown, told.shown)) end
   if #n.kids > 0 and not p[3] then
     local who, _, facts = value(P, { p[2] }, 1, line, scope, here)
     note(out, facts)
@@ -430,20 +453,24 @@ DO["tell"] = function(P, n, scope, here, out)
   if w.v == "to" and p[i + 1] and not P.main.words.to then
     right(line, "No `to` needed: ", rewrite(P, line, { cut(p, i) })) end
   if w.t ~= "name" then oops(line, "After who you tell comes a word, like: `tell door open`") end
-  P.asked[w.v] = true
+  meaning.asks(P, w.v)
   local could, app_word = could_be(P, n, k, w.v), P.app.words[w.v]
   local by_app = could[1] == app_word
   if by_app and app_word.under then oops(line, app_word.goes_under) end
-  local args, facts = values.values(P, p, i + 1, line, scope, here, by_app and app_word or nil)
+  local args, facts, number = values.values(P, p, i + 1, line, scope, here, by_app and app_word or nil)
   local fits = false
   for _, x in ipairs(could) do if #args >= (x.least or 0) and #args <= (x.most or #args) then fits = true end end
   if not fits then values.counted(P, line, w.v, could[1], #args) end
   if by_app then
-    brings(P, n, i + 1, app_word, k and k.name or P.main.name)
+    values.brings(P, p, i + 1, line, app_word, k and k.name or P.main.name)
     giving.changes(P, out, k, app_word, here, n)
   end
   note(out, about_who)
-  emit(out, line, ("T.send(%s, %q%s)"):format(who, w.v, #args > 0 and ", " .. table.concat(args, ", ") or ""), facts)
+  local held = P.trees[line][p[2]]
+  -- Nobody joined a list yet: that is quiet. But this one only an app can give something, and it hasn't
+  if P.app.puts and i == 3 and held.k == "name" and not (P.given[1] or P.given[held.v] or P.app.settings[held.v]) then
+    who = ("T.picked(%s, %q, %q)"):format(who, held.v, w.v) end
+  emit(out, line, doing("T.send", who, w.v, number, args) .. ")", facts)
   out.did = true
 end
 
@@ -478,6 +505,7 @@ local function no_word(P, n, scope, here)                            -- nobody k
   local p, line, a, app, main = n.p, n.line, first(n), P.app, P.main
   local maker = P.maker
   if P.kinds[a] then                                                 -- `cat jump` was told before
+    names.not_meant(P.kinds[a].node)
     local bring = maker and #p == 1 and ("To bring one, write `%s %s`. "):format(maker, a) or ""
     oops(line, say("`%s` is a thing, so it does nothing here. %s%s", a, bring, meaning.to_teach(P, a))) end
   if a == "me" and is(p[2], ".") and name_at(p, 3) then
@@ -508,19 +536,21 @@ local function command(P, n, scope, here, out)
   local a = t.v
   local w = meaning.word_of(P, scope, a)
   if not w then no_word(P, n, scope, here) end
+  if n.of_app and not w.taught and not (program.does(w) and (w.least or 0) == 0) then
+    oops(line, ("`%s` is a word here, and it takes no lines. A thing of that name needs a value of its own under it, "
+      .. "like `size = 5`, or a `when`, `while`, `every` or `teach`."):format(a)) end
   -- `screen.size`: which parts there are comes first
   if w.parts and is(p[2], ".") then value(P, p, 1, line, scope, here) end
-  if w.value and not w.taught and not w.by_name then
+  if not (w.taught or w.by_name or program.does(w)) then
     local like = (w.example or ""):match("(%S+ = )" .. a) or "x = "
     right(line, ("`%s` is a value. Use it somewhere, like: "):format(a), like .. raw(P, line, p, 1, #p)) end
-  brings(P, n, 2, w, scope.name)
+  values.brings(P, p, 2, line, w, scope.name)
   giving.changes(P, out, scope, w, here, n)
-  local args, facts = values.values(P, p, 2, line, scope, here, w)
+  local args, facts, number = values.values(P, p, 2, line, scope, here, w)
   if program.takes_text(w) and w.most and (w.least or 0) < 2 and #args > w.most then in_one(P, n, w) end
   values.counted(P, line, a, w, #args)
   if w.under and not here.on and not here.word then oops(line, w.goes_under) end
-  local given = #args > 0 and ", " .. table.concat(args, ", ") or ""
-  local call = ("T.call(%s, %q%s"):format(here.on and "on" or "me", a, given)
+  local call = doing("T.call", here.on and "on" or "me", a, number, args)
   if not w.taught then facts.words[a] = true end
   facts.did = facts.did or w.taught or w.makes
   if #n.kids == 0 then return emit(out, line, call .. ")", facts) end
@@ -533,23 +563,54 @@ local function command(P, n, scope, here, out)
 end
 
 -- ---------------------------------------------------------------- lines one after another
-local function needs_else(n) oops(n.line, "`try` needs an `else` after it, with what to do when it goes wrong.") end
+local function needs_else(P, n)
+  local below, i = nil, last_line(n)
+  repeat i = i + 1; below = P.root.lines[i] until below or i > P.root.count
+  if below then names.not_meant(below) end                           -- `catch`
+  oops(n.line, "`try` needs an `else` after it, with what to do when it goes wrong.")
+end
 -- does the line before this one end, and does this one get its turn?
-local function after_last(n, last, out, rules)
+local function after_last(P, n, last, out, rules)
   local a = first(n)
-  if last.open_if and a ~= "else" then emit(out, last_line(last), "end"); last.open_if = nil end
+  if last.open_if and a ~= "else" then end_if(P, last, out) end
   -- turned off, while its `try` still counts
-  if last.open_try and (a ~= "else" or n.off and not last.off) then needs_else(last) end
+  if last.open_try and (a ~= "else" or n.off and not last.off) then needs_else(P, last) end
   -- a `give` in it ends the word too, so this line hasn't got a turn then either
-  local by, instead = ending(last), word_at(last.p, 1).to_end
-  if not last.off and by ~= "itself" and by ~= "stop" and not (rules and is_rule(n)) then
-    oops(n.line, say("This line never gets its turn: the `%s` on %s goes on forever.%s",
+  local instead = word_at(last.p, 1).to_end
+  if not program.goes_below(last) and not (rules and is_rule(n)) then
+    remark(P, n.line, n.p[1].from, n.p[#n.p].to, say("This line never gets its turn: the `%s` on %s goes on forever.%s",
       first(last), { line = last.line },
       instead and " " .. instead or "")) end
 end
+-- `mine = hatch cat`: only such a line may have lines under it, and they are about the new one
+local function brought(P, n)
+  local w = is(n.p[2], "=") and name_at(n.p, 3) and P.app.words[n.p[3].v]
+  if #n.kids == 0 or not (w and w.gives_new and not w.opens) then plain_line(n) return false end
+  return true
+end
+-- A line that gives a value. One on a card takes the place of this one, and then what stands here isn't done. If this
+-- one takes time, the card may have got one meanwhile
+local function gives_value(P, n, scope, here, out)
+  local line, lines_too, before = n.line, brought(P, n), #out[n.line]
+  giving.give(P, n, scope, here, out)
+  n.gives = { lua = out[line]:sub(before + 1), scope = scope }
+  local tree = P.trees[line][n.p[3]]
+  if lines_too and not (tree.k == "word" and tree.w.gives_new) then plain_line(n) end      -- more than that one word
+  local by_card = n.card and scope ~= P.main and ("T.card(me, %q)"):format(n.card)
+  local place = lines_too and to_lua.lua(P.trees[line].left)
+  if by_card then
+    out[line] = out[line]:sub(1, before) .. "if not " .. by_card .. " then " .. n.gives.lua
+    if names.takes_time(P, { p = n.p, kids = {} }) then
+      if place then emit(out, line, "local new = " .. place); place = "new" end
+      emit(out, line, by_card)
+    end
+  end
+  if place then about(P, n, here, out, "T.about(" .. place, false, 4) end
+  if by_card then emit(out, last_line(n), "end") end
+end
 local function one_line(P, n, scope, here, out, last, rules)
   local a = first(n)
-  if n.line == P.guess then judge(P, n, scope, here) end
+  if P.guess[n.line] then judge(P, n, scope, here) end
   every_line.check(P, n, scope, here)
   if name_at(n.p, 1) and DO[a] and sign_at(n.p) ~= 2 then
     if a == "if" then n.open_if = true end
@@ -559,30 +620,44 @@ local function one_line(P, n, scope, here, out, last, rules)
       if first(n, 2) ~= "if" then emit(out, last_line(n), "end") end
     end
   elseif sign_at(n.p) then
-    plain_line(n)
-    giving.give(P, n, scope, here, out)
+    gives_value(P, n, scope, here, out)
   else command(P, n, scope, here, out) end
+end
+-- One that was put right for a remark: does it work? The others are read all the same
+local function tried_line(P, n, ...)
+  local tried, off = P.tried, P.off
+  if not tried or not tried.lines[n.line] then return one_line(P, n, ...) end
+  local ok, bad = limits.through(pcall(one_line, P, n, ...))
+  P.off = off
+  if ok then tried.right[n.line] = true return end
+  if type(bad) ~= "table" or bad.line ~= n.line then error(bad, 0) end
+  tried.wrong[n.line] = bad
 end
 function block(P, nodes, scope, here, out, rules)
   for i, n in ipairs(nodes) do
     local a, last = first(n), nodes[i - 1]
     if not n.off then
-      if last then after_last(n, last, out, rules) end
-      one_line(P, n, scope, here, out, last, rules)
+      if last then after_last(P, n, last, out, rules) end
+      tried_line(P, n, scope, here, out, last, rules)
       if here.at_start and names.takes_time(P, n) then here = here_for("later", here) end
     else                                                             -- as if it weren't there, but checked
       -- the next `else` still belongs to the `if` above it
       local passes = a == "else" and last and last.open_if and (not last.off or last.passes)
-      if last then after_last(n, last, out, rules) end
-      one_line(P, n, scope, here, writer(P, true), last, rules)
+      local asks = passes and last.asks
+      if last then after_last(P, n, last, out, rules) end
+      local before = P.off
+      P.off = true
+      tried_line(P, n, scope, here, writer(true), last, rules)
+      P.off = before
       local following = nodes[i + 1]
-      if passes then n.open_if, n.passes = true, true
-      elseif not (following and following.off and first(following) == "else") then n.open_if, n.open_try = nil, nil end
+      if passes then n.open_if, n.passes, n.asks = true, true, asks
+      elseif not (following and following.off and first(following) == "else") then
+        n.open_if, n.open_try, n.asks = nil, nil, nil end
     end
   end
   local z = nodes[#nodes]
-  if z and z.open_if then emit(out, last_line(z), "end"); z.open_if = nil end
-  if z and z.open_try then needs_else(z) end
+  if z and z.open_if then end_if(P, z, out) end
+  if z and z.open_try then needs_else(P, z) end
 end
 
 -- ---------------------------------------------------------------- a whole scope
@@ -596,10 +671,12 @@ local function whole(P, nodes, scope)
     if is_rule(n) then rules[#rules + 1] = n
     elseif not n.thing then lines[#lines + 1] = n end                -- the things come after the program's own lines
   end
-  local rules_out, out = writer(P, muted), writer(P, muted)
+  card.mark(P, lines, scope)
+  local rules_out, out = writer(muted), writer(muted)
+  P.off = muted
   block(P, rules, scope, here, rules_out, true)
   block(P, lines, scope, here_for("first", here), out)
-  scope.did = out.did
+  scope.did, P.off = out.did, false
   return rules_out, out
 end
 

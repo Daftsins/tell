@@ -1,6 +1,7 @@
 -- what the tests run for lines and buttons: the program beside them with presses at set steps, and slips. Worked out by hand.
 local PROGRAM = "apps/takes/program.tell"
 local P = {
+  shown = 'show "all"\none\n  show "of one"\ntwo\n  wait 0s', shown_then = 'm = 1\nshow "all"\none\n  n = m\n  show "of one"\ntwo\n  wait 0s\nthree\n  wait 0s',
   any = 'n = 0\nshow "{n}"\nwhen pressed\n  n += 1\na\n  wait 0s\nb\n  wait 0s',
   names = 'loud\n  wait 0s\nquiet\n  label = 5\n  off = yes\n  when pressed\n    show "never"',
   goes = 'one\n  label = "one"\ntwo\n  label = "two"\n  when pressed\n    label = "2"',
@@ -16,10 +17,10 @@ local PLANTED = {
   { "takes: a slip in show", P.text, "line 1: There is no word `shw`. Did you mean `show`?", why = "the right name is in it" },
   { "takes: show without a text", P.none, 'line 1: `show` needs a value after it. For example: show "take {take}"', why = "Tell can't know which text" },
   { "takes: show without quotes", P.bare, 'line 1: There is no `take` here. If it\'s text, it needs quotes: `show "take"`', fix = { 'show "take"' } },
-  { "takes: another name for label", P.value, 'line 2: `title` changes nothing here. Write `label`, like: `label = "next take"`', fix = { 'label = "next take"' } },
-  { "takes: another name for off", P.gray, "line 2: `disabled` changes nothing here. To make it gray: `off = yes`", fix = { "off = yes" } },
+  { "takes: another name for label", P.value, 'remark line 2: `title` changes nothing here. Write `label`, like: `label = "next take"`', fix = { 'label = "next take"' } },
+  { "takes: another name for off", P.gray, "remark line 2: `disabled` changes nothing here. To make it gray: `off = yes`", fix = { "off = yes" } },
   { "takes: print, which nobody would see", P.print, 'line 1: There is no word `print`. Write `show`, like: `show "hello"`', fix = { 'show "hello"' } },
-  { "takes: if pressed", P.once, "line 2: " .. ONCE, fix = { "when pressed", "while pressed" } },
+  { "takes: if pressed", P.once, "remark line 2: " .. ONCE, fix = { "when pressed", "while pressed" } },
   { "takes: off with a number", P.number, "line 2: `off` is always yes or no, and this is the number 1.", why = "Tell can't know which" },
   { "takes: clicked", P.click, "line 2: There is no `clicked` here. Write `pressed`, like: `when pressed`", fix = { "when pressed" } },
 }
@@ -68,6 +69,11 @@ return {
     H.try("takes: places", function()
       local press, seen = open(P.goes)
       press(2); is("a new label, and it keeps its number", seen(), "button 1 on one | button 2 on 2")
+    end)
+    H.try("takes: a program in the place of another", function()
+      local got, run = H.replaced("takes", { P.shown, P.shown_then }, 0.1, 0.1)
+      for _, l in ipairs(run:look("lines")) do got = got .. " | " .. table.concat(l, " ") end
+      is("nothing is there twice, and buttons keep their numbers", got, "<taken> | line all | line of one | button 1 on one | button 2 on two | button 3 on three")
     end)
     H.planted("takes", PLANTED)
   end,

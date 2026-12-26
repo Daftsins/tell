@@ -4,7 +4,7 @@ Nine small steps to a game of your own. Type each one yourself: that is how it s
 
 ## 1 · Do something
 
-Type this line and save with cmd-S. Saving also runs the program. `say` is a word that does something, and what it says stands in quotes.
+Type this line and save with cmd-S. Saving also runs the program, and if it runs already, it goes on with what you changed. `say` is a word that does something, and what it says stands in quotes.
 
     say "hello"
 
@@ -12,7 +12,7 @@ What should happen: `hello` stands at the bottom of the screen and goes away aft
 
 ## 2 · Make a thing
 
-Take the first line away and type these three. A name at the left edge with lines under it is a thing. The lines under it begin with two spaces: that is how they belong to the cat. `color` is a value every thing has, and `orange` is one of the colors.
+Take the first line away and type these three. A name at the left edge with lines under it is a thing. The lines under it begin with two spaces: that is how they belong to the cat. `color` is a name that every thing here has, and `orange` is the value it gets. The names of colors need no quotes.
 
     cat
       color = orange
@@ -28,7 +28,7 @@ Take the `e` off `orange` and save. Everybody makes mistakes, and this one is on
       color = orang
       say "meow"
 
-What should happen: a message stands under line 2 and asks if you meant `orange`. Nothing is broken. Put the `e` back and save, and the cat is there again.
+What should happen: a message stands under line 2 and asks if you meant `orange`. Nothing is broken: the cat you had goes on. Put the `e` back and save, and the message is gone.
 
 ## 4 · As long as
 
@@ -109,7 +109,7 @@ What should happen: walk to the yellow coin. The score goes up by one and the co
       every 3s
         x = random 50 750
 
-What should happen: the coin is round, and every 3 seconds it goes to another place by itself.
+What should happen: the coin is round, and every 3 seconds it goes to another place by itself. Your score is still there: a save lets everything go on that you didn't change.
 
 ## 8 · Teach a word
 
@@ -171,8 +171,8 @@ What should happen: the coin says `here!` each time it goes to another place: wh
       every 3s
         hop
 
-What should happen: at 5 points `You win!` stands at the bottom of the screen. You made a game, and it is yours.
+What should happen: press cmd-R. That runs your program from the beginning, with a score of 0. At 5 points `You win!` stands at the bottom of the screen. You made a game, and it is yours.
 
 Three things to try: another number after `right`, another color for the coin, and a `-` in front of `every 3s`, which turns it off with the line under it.
 
-Those were the five ideas of Tell: do, remember, react, again, teach. All of Tell is on the card, and everything the window can do is under words, both at the top of this window.
+Those were the five ideas of Tell: do, remember, react, again, teach. They are what you can do, and all of it is on the card. How Tell does it, rule by rule, is under rules, and everything the window can do is under words. All three are at the top of this window.

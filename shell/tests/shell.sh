@@ -1,9 +1,9 @@
 #!/bin/bash
-# builds an example with a window and lets it try itself: the window around it (opens, saves, quits), and then what its own view checks. Ends with 1 if
+# builds an example with a window and lets it try itself: the window around it (opens, saves, starts over, quits), and then what its own view checks. Ends with 1 if
 # anything is wrong. Nothing of the owner's is touched: its program goes to a new folder.   bash shell/tests/shell.sh [NAME]     without a name: blank
 NAME=${1:-blank}; MOST=60                                            # seconds for all of it
 NAMES=("opens" "a right save takes over" "a wrong save keeps the old one, and shows the line" "a save from outside" "both changed it, and nothing is lost" "cmd-S right after somebody else's save"
-  "opened again after somebody else's save" "a wrong save after it stopped by itself" "and a right one begins" "the words that fit come, and tab takes one" "quits and keeps the text")
+  "opened again after somebody else's save" "starts over" "a save waits while it is busy" "a wrong save after it stopped by itself" "and a right one begins" "a remark beside its line" "the words that fit come, and tab takes one" "escape gives the keys to the other side" "quits and keeps the text")
 cd "$(dirname "$0")/../.." || exit 1
 bash shell/build.sh "$NAME" || exit 1
 APP="$PWD/.build/$NAME.app"; LS=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister

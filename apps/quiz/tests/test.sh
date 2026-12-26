@@ -24,7 +24,7 @@ is "the program is the person's own now" "$(cat "$MINE")" "$(cat apps/quiz/progr
 asks() { printf 'teach question text answer\n  given = ask text\n  give right given answer\nquestion "%s" %s\nresults\n' "$1" "$2"; }
 answers() { seen "Old?"; asks "New?" 2 > "$MINE"; echo 1; seen "New?"; echo 2; }
 asks "Old?" 1 > "$MINE"; : > "$D/out"; answers | quiz > "$D/out"
-is "a save while a question waits" "$(cat "$D/out")" "Old? -- saved: here is the new one
+is "a save while a question waits" "$(cat "$D/out")" "Old? -- saved. what you didn't change goes on. ctrl-C and return: from the beginning
 New? Right!
 1 of 1
 
@@ -49,4 +49,15 @@ shows() {
 }
 is "how many answers are green in a terminal" "$(shows)" 1
 is "how many are with NO_COLOR" "$(shows NO_COLOR=1)" 0
+# the question stays when something else is saved, and gets its answer. After ctrl-C while it waits, return begins again
+other() { printf 'one\n  a = ask "Who?"\n  print "it is {a}"\ntwo\n  print "%s"\n' "$1"; }
+answers() { seen "Who?"; other "new" > "$MINE"; echo Ann; seen "it is Ann"; }
+other "old" > "$MINE"; : > "$D/out"; answers | quiz > "$D/out"
+is "a save of something else while a question waits" "$(head -4 "$D/out")" "Who? old
+-- saved. what you didn't change goes on. ctrl-C and return: from the beginning
+new
+it is Ann"
+answers() { seen "Who?"; printf '\003'; seen "Press return to begin again, or close this window. "; echo; for _ in {1..200}; do [ "$(grep -o 'Who?' "$D/out" | wc -l)" -ge 2 ] && break; sleep 0.05; done; echo Bob; seen "it is Bob"; seen "$AGAIN"; }
+other "old" > "$MINE"; shows > /dev/null
+is "ctrl-C while a question waits" "$(grep -c 'interrupted' "$D/out") $(grep -o 'Who?' "$D/out" | wc -l | tr -d ' ') $(grep -c 'it is Bob' "$D/out")" "0 2 1"
 echo "quiz: $n checks"; exit $bad

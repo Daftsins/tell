@@ -35,6 +35,7 @@ local function facts(T, app)
     end
     if w.says.any_order then fact(about, "any_order") end
     if w.gives then fact(about, "gives", w.gives) end
+    if w.gives_new then fact(about, "alone") end                     -- it needn't be a value
     for _, part in ipairs(sorted(w.parts or {})) do fact(about, "part", part, w.says.parts[part]) end
     for _, f in ipairs { "finds", "takes_time" } do if w[f] then fact(about, f) end end
     for _, f in ipairs { "changes", "opens", "under", "sound", "made_of" } do if w[f] then fact(about, f, w[f]) end end

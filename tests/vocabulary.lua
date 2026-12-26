@@ -81,6 +81,16 @@ local FINE = {                                                       -- what may
   { "a setting in a sound too", "gap", with("sound", "left side") },
   { "a setting that goes further", "loudness", with("to", 11) },
 }
+-- a word that brings a thing. { what, before, after, what is told }
+local function bring(gives, kind) return { gives = gives, takes = { { "what", kind or "new thing" } } } end
+local BRINGS = {
+  { "a word that gives the thing it brings now", 3, bring(), bring "thing", "" },
+  { "and gives nothing any more", 3, bring "thing", bring(), "word `hire` gives another kind" },
+  { "in kit 2 it can't stand alone then", 2, bring(), bring "thing", "word `hire` gives another kind" },
+  { "gives something else", 3, bring(), bring "number", "word `hire` gives another kind" },
+  { "gives something else than the thing", 3, bring "thing", bring "number", "word `hire` gives another kind" },
+  { "a word that brings nothing", 3, bring(nil, "text"), bring("thing", "text"), "word `hire` gives another kind" },
+}
 local SAME = { { "other help", "ring", with("help", "Rings.") }, { "another example", "ring", with("example", 'ring "D"') }, { "other hints", "ring", with("hints", { more = "Only one bell." }) } }
 
 local function opened(H, change)                                     -- the facts about the made-up app with that change
@@ -112,6 +122,16 @@ local function rules(H)
     end)
   end
   for _, c in ipairs(SAME) do H.try("vocabulary, not in the list: " .. c[1], function() H.check("vocabulary, not in the list: " .. c[1], after(c) == before, "it is") end) end
+  local function hires(kit, d)
+    local T = H.module("runtime")()
+    H.module("kit").open(T, function() return { name = "bells", kit = kit, setup = function(app)
+      app.word { name = "hire", help = "Brings one.", example = "hire cat", takes = d.takes, gives = d.gives, run = nothing } end } end)("bells")
+    return H.module("kit/list").facts(T, "bells")
+  end
+  for _, c in ipairs(BRINGS) do H.try("vocabulary: " .. c[1], function()
+    local told = table.concat(broken(hires(c[2], c[3]), hires(c[2], c[4])), " | ")
+    H.check("vocabulary: " .. c[1], told == c[5], ("tells `%s` and should tell `%s`"):format(told, c[5]))
+  end) end
   H.check("vocabulary: a new word breaks nothing", #broken(before:gsub("word swap[^\n]*\n", ""), before) == 0, "it does")
   local less = broken("uses other\nword a\n", "uses other\nwithout a\nword a\n")
   H.check("vocabulary: a word that is left out", table.concat(less, " | ") == "word `a` is gone", table.concat(less, " | "))
@@ -131,15 +151,21 @@ local function pages(H)                                              -- does a p
   H.check("a page: a word made of C++", text:find("It is also possible in a sound. There the C++ part `warm.h Warm` works it out.", 1, true) ~= nil, "it doesn't say so")
   H.check("a page: a value can't stand alone", text:find("\n# Words\n\n" .. ALONE, 1, true) ~= nil, "it doesn't say so")
   H.check("a page without such a word", not page({ tower = true, weight = true, warm = true }):find(ALONE, 1, true), "it says so for nothing")
+  -- as it is: a number goes where only a text is wanted
+  local NUMBER = "Where a word wants a text, a number will do too: it counts as its text."
+  local function says(app) local T = H.module("runtime")(); H.module("kit").open(T, function() return app end)("small"); return H.module("kit/page")(T)("small"):find(NUMBER, 1, true) ~= nil end
+  local function takes(kind) return { name = "small", kit = 3, setup = function(app) app.word { name = "ring", help = "Rings.", example = "ring 5", takes = { { "what", kind } }, run = function() end } end } end
+  H.check("a page: a number counts as its text", says(takes "text") and says(takes "text time"), "it doesn't say so")
+  H.check("a page: and where that isn't so", not says(takes "number") and not says(takes "text number") and not says(takes "shown"), "it says so for nothing")
   local ok, _, told = H.compiler.compile("weight", V)
   H.check("a value alone on a line", not ok and told == "`weight` is a value. Use it somewhere, like: `x = weight`", told)
 end
 
 -- ---------------------------------------------------------------- every app there is
 -- the example of a word as a whole program: { around, [word] = around } from the tests.lua of its app. HERE is where the example goes
-local function program(H, around, w, example)
+local function program(H, around, w, example, as_value)
   local line, first = example, example:match("^%S+")
-  if w.value and not w.by_name and first == w.name then line = "x = " .. example end
+  if (as_value or w.value and not w.gives_new and not w.by_name) and first == w.name then line = "x = " .. example end
   if H.compiler.language[first] and H.compiler.language[first].opens then line = line .. "\n  wait 1s" end
   local text = around[w.name] or around.around or "HERE"
   local indent = text:match("([ ]*)HERE")
@@ -170,9 +196,11 @@ local function app_as_written(H, app)
     if type(examples) == "string" then examples = { examples } end
     H.check(("%s: `%s` has an example"):format(app, name), #examples > 0, "it has none")
     for _, e in ipairs(examples) do
-      local source = program(H, around, w, e)
-      local ok, line, text = H.compiler.compile(source, V)
-      H.check(("%s: the example `%s`"):format(app, e), ok, ("line %s: %s\n%s"):format(tostring(line), tostring(text), source))
+      for _, as_value in ipairs(w.gives_new and { false, true } or { false }) do
+        local source = program(H, around, w, e, as_value)
+        local ok, line, text = H.compiler.compile(source, V)
+        H.check(("%s: the example `%s`%s"):format(app, e, as_value and ", as a value" or ""), ok, ("line %s: %s\n%s"):format(tostring(line), tostring(text), source))
+      end
     end
   end
 end

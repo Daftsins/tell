@@ -13,7 +13,8 @@
 -- header is looked for.
 -- --add is for a tuning build, which plays the Lua of the sound (tune.h). OUT_FOLDER gets parts.cpp then too: where all
 -- of it is, the sound as it is now, and each word made of C++, also those that the sound doesn't use yet.
--- A mistake is told like a compiler does it, `sound.tell:LINE: text`, and it ends with 1.
+-- A mistake is told like a compiler does it, `sound.tell:LINE: text`, and it ends with 1. A remark stops nothing:
+-- `sound.tell:LINE: remark: text`.
 local here = arg[0]:match("^(.*)[/\\]") or "."
 local top = here .. "/.."
 
@@ -40,6 +41,8 @@ local tell, files = take.tell, take.files
 local program, line, text = take.sound(sound_file,
   files.read(sound_file) or stop(("There is no program %s"):format(sound_file)))
 if not program then if line then wrong_at(line, text) else stop(text) end end
+for _, r in ipairs(program.remarks) do
+  io.stderr:write(("%s:%s: remark: %s\n"):format(last(sound_file), tostring(r.line or 1), r.text)) end
 local sound = program.sound
 local function wrong_knob(k, why) wrong_at(take.place(program, k.line, why)) end
 

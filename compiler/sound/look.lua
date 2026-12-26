@@ -4,9 +4,9 @@
 -- bottom, or nothing if the program is no sound. Throws what is refused (refused.lua), the one highest up.
 return function(need)
 local reader, program, refused = need("compiler/pieces"), need("compiler/program"), need("compiler/sound/refused")
-local roles, language = need("compiler/sound/roles"), need("language")
+local roles, language = need("roles"), need("language")
 local refuse, first, name_at, sign_at = refused.refuse, program.first, program.name_at, program.sign_at
-local is, raw = reader.is, program.raw
+local is, raw, names = reader.is, program.raw, need("compiler/names")
 
 -- Tell's own words that no sound may have
 local NEVER = need("letters").set "wait when while each try tell has me nothing everyone"
@@ -106,6 +106,7 @@ end
 local lines
 local function one_line(P, n, edge)
   local a, line, sign = first(n), n.line, sign_at(n.p)
+  if n.thing then names.not_meant(n) end
   if n.thing then refuse(P, line, "thing", { name = a }) end
   local gives = sign ~= nil
   if not gives and LINE[a] then LINE[a](P, n) end

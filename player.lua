@@ -2,13 +2,27 @@
 -- that talks to it in lines. FOLDER has tell.lua and apps/ in it; without APP it has Tell's library. It only does
 -- something when asked, so nothing is read without waiting, and closing its input ends it. In:
 --   step N                  goes on by N steps of 1/60 s. The first one starts the program
---   load                    the file was saved: the new program takes over, if nothing is wrong with it
---   NAME VALUES             an event of the app, like `answer Bob`. It counts from the next step on
+--   go-on                   the file was saved: the new program takes over, if nothing is wrong with it. What nobody
+--                           changed goes on, in the middle of a wait too, and what somebody reached stays
+--   start-over              all of it from the beginning, with the file as it is now, if nothing is wrong with it, also
+--                           in its first moment
+--   load                    the same, and `loaded` comes back: so a save was before Tell 1.2
+--   NAME VALUES             an event of the app, like `answer Bob`. It counts from the next step on. No event has a `-`
+--                           in its name, so new lines of Tell's own have one
+-- A program that calculates answers when it is done, and what was sent meanwhile is read then. So does a save, and
+-- nobody has to end it for one.
 -- Out, after each step, in the order it happened:
---   mistake LINE TEXT       the program can't start. After `load`: the new one can't, and the old one goes on
+--   mistake LINE TEXT       the program can't start. After `go-on`, `start-over` and `load`: this one can't, and the
+--                           old one goes on
 --   problem LINE TEXT       while it runs. It goes on
---   again                   the program began again, as it wished: all of it is new
---   loaded                  after `load`: from here on it is the new program that speaks
+--   remark LINE TEXT        this line can be done, but maybe it wasn't meant so. Right behind `loaded` or `again`, or
+--                           later while it runs. Each new program tells all of its own anew: the old ones are over then
+--   marks FROM TO           right behind one of these three, if it is known which letters of that line are wrong: the
+--                           first and the last, as bytes from 1. Not if the app tells something called `marks`
+--   again                   the program began again, as it wished or after `start-over`: all of it is new
+--   loaded                  after `go-on` and `load`: from here on it is the new program that speaks
+--   changed                 the app changed a card, so what was told as `problem` before says nothing any more. It is
+--                           told again only if its lines run again and go wrong again
 --   NAME VALUES             what the app tells, like `print hello`. Not if it tells a thing, or what only Lua can hold
 --   lost N                  this many lines of the same name as the next one came before it, and aren't sent
 -- then the lines that the app's offer `lines` gives, if it has one: a list of lists, { "size", 5 } is `size 5`
@@ -65,11 +79,18 @@ end
 local lines, count, places = {}, 0, {}
 local function add(name, ...)
   count = count + 1; lines[count] = { name, ... }
+  local line = lines[count]
   local own = places[name] or {}
   places[name] = own
   own[#own + 1] = count
   local old = own[#own - MOST]
   if old then lines[old] = false end
+  return line
+end
+-- `marks` stays with its line, also if some are lost
+local run
+local function add_wrong(name, line, text, from, to)
+  add(name, line or 0, text).marks = from and not run.tells.marks and { "marks", from, to }
 end
 local function send_lines()
   local lost = {}
@@ -79,6 +100,7 @@ local function send_lines()
     if l then
       if lost[l[1]] then stdout:write("lost ", lost[l[1]], "\n"); lost[l[1]] = nil end
       stdout:write(line_of(l), "\n")
+      if l.marks then stdout:write(line_of(l.marks), "\n") end
     end
   end
   lines, count, places = {}, 0, {}
@@ -86,33 +108,39 @@ end
 
 -- ---------------------------------------------------------------- the program
 local again, how = false, nil                                        -- how: the line that says why a new one begins
-local hears = { problem = function(line, text) add("problem", line or 0, text) end,
+local hears = { problem = function(...) add_wrong("problem", ...) end,
+  remark = function(...) add_wrong("remark", ...) end,
   bug = function(detail) stderr:write(detail, "\n") end,
-  again = function() again = true end,
-  begins = function() if how then add(how) end end }
+  again = function() again = true end }
+-- before the first word of the new program, whether the rest goes on or all of it begins anew
+function hears.begins() if how then add(how) end end
+hears.replaced = hears.begins
+function hears.changed() add("changed") end
 local where, name = tell.split(path)
-local run = tell.open { apps = { app }, folder = where, name = name, hears = hears }
-for told, t in pairs(run.tells) do
-  if fits(t.takes) then hears[told] = function(...) add(told, ...) end end
-end
+run = tell.open { apps = { app }, folder = where, name = name, hears = hears }
+-- What an app tells goes under its own name, also where Tell has something of that name by now
+for told, t in pairs(run.tells) do hears[told] = fits(t.takes) and function(...) add(told, ...) end or nil end
 
 local source, running, begun
-local function begin(new, reason)                                 -- by `start` or `reload`; nothing if there is no file
+-- new: nothing if there is no file. way: what `run` does with it. reason: the line that says why, if there is one
+local function begin(new, way, reason)
   how = reason
-  local ok, line, text
-  if not new then line, text = 0, "There is no file " .. path
-  elseif reason == "loaded" then ok, line, text = run:reload(new) else ok, line, text = run:start(new) end
-  if ok then source = new else add("mistake", line or 0, text) end
+  local ok, line, text, from, to
+  if new then ok, line, text, from, to = run[way](run, new) else line, text = 0, "There is no file " .. path end
+  if ok then source = new else add_wrong("mistake", line, text, from, to) end
   return ok == true
 end
 local function step()
   run:step()
-  if again then again = false; running = begin(source, "again") end
+  if again then again = false; running = begin(source, "start", "again") end
 end
-local DO = {}
-function DO.load() if begun then running = begin(read(path), "loaded") or running end end
+local function saved(way, reason) return function()
+  if begun then running = begin(read(path), way, reason) or running end
+end end
+local DO = { load = saved("reload", "loaded"), ["go-on"] = saved("replace", "loaded"),
+  ["start-over"] = saved("reload", "again") }
 function DO.step(n)
-  if not begun then begun = true; running = begin(read(path)) end
+  if not begun then begun = true; running = begin(read(path), "start") end
   for _ = 1, tonumber(n) do if running then step() end end
   local full = collectgarbage("count") > MEMORY
   -- what nobody needs any more doesn't count

@@ -5,19 +5,23 @@
 cd "$(dirname "$0")/.." || exit 1
 . tests/luas.sh
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
-NAMES=("Lua 5.1" "Lua 5.4" "Lua 5.5" "LuaJIT" "Luau" "Web browser"); LUAS=("$LUA51" "$LUA54" "$LUA55" "$LUAJIT"); PARTS=(main long longest slips)
+NAMES=("Lua 5.1" "Lua 5.4" "Lua 5.5" "LuaJIT" "Luau" "Web browser"); LUAS=("$LUA51" "$LUA54" "$LUA55" "$LUAJIT"); PARTS=(main long longest chance hosted slips)
 bad=0; fail() { echo "FAIL $*"; bad=1; }
 
-jobs=(); uses=()                                                     # 60 s is far more than it needs (about a second): only a hang gets there
+# As many at once as there are cores. More, and each waits for the others most of its time: then a limit says nothing about a hang
+CORES=$(getconf _NPROCESSORS_ONLN)
+turn() { while [ "$(jobs -rp | wc -l)" -ge "$CORES" ]; do sleep 0.05; done; }
+# 60 s for each: the slowest, `main` on Luau, takes 35 s with all the others beside it (M4 Pro, 2026-12-26). One that comes near 60 s goes into two parts
+jobs=(); uses=()
 for i in "${!LUAS[@]}"; do for p in "${PARTS[@]}"; do
-  perl -e 'alarm 60; exec @ARGV' "${LUAS[$i]}" tests/host.lua $p "$@" > "$D/$i.$p" 2>&1 & jobs+=($!)
+  turn; perl -e 'alarm 60; exec @ARGV' "${LUAS[$i]}" tests/host.lua $p "$@" > "$D/$i.$p" 2>&1 & jobs+=($!)
 done; done
-for i in "${!LUAS[@]}"; do perl -e 'alarm 60; exec @ARGV' "${LUAS[$i]}" apps/library/tests/use.lua > "$D/$i.use" 2>&1 & uses+=($!); done
+for i in "${!LUAS[@]}"; do turn; perl -e 'alarm 60; exec @ARGV' "${LUAS[$i]}" apps/library/tests/use.lua > "$D/$i.use" 2>&1 & uses+=($!); done
 perl -e 'alarm 60; exec @ARGV' "$LUA55" tests/bundle.lua "$D/bundle" > "$D/built" 2>&1 || { fail "not every program could be built:"; tail -20 "$D/built"; }
 i=${#LUAS[@]}                                                        # Luau can't read files or load text: it gets everything built ahead
-for p in "${PARTS[@]}"; do ( cd "$D/bundle" && exec perl -e 'alarm 60; exec @ARGV' "$LUAU" luau.lua -a $p "$@" ) > "$D/$i.$p" 2>&1 & jobs+=($!); done
+for p in "${PARTS[@]}"; do turn; ( cd "$D/bundle" && exec perl -e 'alarm 60; exec @ARGV' "$LUAU" luau.lua -a $p "$@" ) > "$D/$i.$p" 2>&1 & jobs+=($!); done
 i=$((i + 1))                                                         # the browser gets the same files. It has a time limit of its own
-for p in "${PARTS[@]}"; do bash tests/web.sh "$D/bundle" $p "$@" > "$D/$i.$p" 2>&1 & jobs+=($!); done
+for p in "${PARTS[@]}"; do turn; bash tests/web.sh "$D/bundle" $p "$@" > "$D/$i.$p" 2>&1 & jobs+=($!); done
 n=0; first=
 for i in "${!NAMES[@]}"; do
   sum=0
@@ -37,8 +41,10 @@ if [ $# = 0 ]; then "$LUA54" tests/work.lua > "$D/work" 2>&1 || { fail "a big ga
 bash tests/guide.sh > "$D/guide" 2>&1 & guide=$!
 skill=; if [ $# = 0 ]; then bash skill/make.sh check > "$D/skill" 2>&1 & skill=$!; fi
 bash tests/typing.sh > "$D/typing" 2>&1 & typing=$!
+bash tests/inside.sh > "$D/inside" 2>&1 & inside=$!
 bash tests/command.sh > "$D/command" || { bad=1; cat "$D/command"; }
 wait $typing || { bad=1; cat "$D/typing"; }
+wait $inside || { bad=1; cat "$D/inside"; }
 wait $guide || { bad=1; cat "$D/guide"; }
 [ -z "$skill" ] || wait $skill || { bad=1; cat "$D/skill"; }
 grep -h ' now: take it off' "$D"/*.{main,slips} | LC_ALL=C sort -u

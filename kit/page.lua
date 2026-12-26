@@ -32,7 +32,7 @@ local function wants(w)
   if #must > 1 and equal then
     r = ("It wants %s %s"):format(COUNT[#must], phrase(w.takes[1], asked(w.takes[1].kinds), true))
   elseif #must > 0 then r = "It wants " .. one_after_another(must, "and then") end
-  local gives = w.result and " gives " .. phrase({}, w.result, false) or ""
+  local gives = w.result and not w.gives_new and " gives " .. phrase({}, w.result, false) or ""
   if #must > 0 and #may == 0 then return r .. (gives ~= "" and ", and" .. gives or "") .. "." end
   if #must > 0 then r = r .. ". " end
   if #may > 0 then
@@ -65,7 +65,13 @@ local function gives(w)
 end
 local function lines_under(w)
   local r, there = {}, {}
-  if w.makes then r[1] = "Lines moved in under it are about the new one." end
+  if w.gives_new then
+    local e = w.says.example
+    e = type(e) == "table" and e[1] or e
+    if not e:find("=", 1, true) then e = "mine = " .. e end
+    r[1] = ("It may stand alone, or give you the new one to keep: %s."):format(code(e))
+  end
+  if w.makes then r[#r + 1] = "Lines moved in under it are about the new one." end
   for _, name in ipairs(sorted(T.vocabulary.words)) do
     if w.opens and T.vocabulary.words[name].under == w.opens then there[#there + 1] = code(name) end end
   if #there > 0 then r[#r + 1] = ("Moved in under it may stand %s."):format(one_after_another(there, "and")) end
@@ -89,12 +95,24 @@ end
 -- What can't be seen in the examples, for they are only a piece of a line
 local ALONE = "A word that gives something is a value, and a value can't stand alone on a line. "
   .. "Write `x = ...`, `if ...` or `when ...`, or put it behind another word, in brackets."
+-- As `ways` in kit/check.lua has it
+local NUMBER_TOO = "Where a word wants a text, a number will do too: it counts as its text."
+local function wants_text(w)
+  for _, t in ipairs(w.takes) do
+    local kinds = {}
+    for _, k in ipairs(t.kinds) do kinds[k] = true end
+    if kinds.text and not kinds.number then return true end
+  end
+  return false
+end
 local function words_page(names)
-  local r, any = {}, false
+  local r, any, texts = {}, false, false
   for i, name in ipairs(names) do
     local w = T.vocabulary.words[name]
-    r[i], any = word_page(w), any or w.value and not w.by_name
+    r[i], any = word_page(w), any or w.value and not w.gives_new and not w.by_name
+    texts = texts or wants_text(w)
   end
+  if texts then table.insert(r, 1, NUMBER_TOO) end
   if any then table.insert(r, 1, ALONE) end
   return r
 end

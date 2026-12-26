@@ -137,7 +137,7 @@ final class Sounds: Flipped, Pane {
     func lines(_ lines: [String]) {
         var text: String?, knobs: [Knob] = []
         for l in lines {
-            if l == "again" { fresh = true } else if l.hasPrefix("mistake ") { fresh = false }
+            if l.hasPrefix("mistake ") { fresh = false }
             else if l.hasPrefix("sound ") { text = Run.plain(l.dropFirst(6)) } else if let k = Knob(l) { knobs.append(k) }
         }
         guard text != nil || fresh else { return }
@@ -146,6 +146,7 @@ final class Sounds: Flipped, Pane {
         needsDisplay = true
     }
     func loaded() { fresh = true }
+    func again() { fresh = true }
     /// false: it wasn't taken, which is a mistake of who made Tell and not of the program. What there was stays, and the window says so
     @discardableResult private func load(_ next: (text: String, knobs: [Knob])?) -> Bool {
         let names = (next?.knobs ?? []).map { strdup($0.name) }; defer { names.forEach { free($0) } }

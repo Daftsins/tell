@@ -52,6 +52,8 @@ final class Files {
         }
         throw Told(text: "a new program can't be made in \(programs.path).")
     }
+    /// as they lie on the disk, for what counts in bytes
+    func bytes(_ url: URL) -> Data { (try? Data(contentsOf: url)) ?? Data() }
     /// nil: there is no such file
     func read(_ url: URL) throws -> String? {
         guard exists(url) else { return nil }

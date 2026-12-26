@@ -34,20 +34,27 @@ app.word { name = "move",
     app.during(long, function(k) me.x, me.y = me.x + x * (k - done), me.y + y * (k - done); done = k end)
   end }
 
-local jumps = setmetatable({}, { __mode = "k" })                     -- thing -> does its jump still go on?
+local kept = app.memory()
+-- thing -> its last jump: `goes_on`, and how far `up` it is
+kept.jumps = setmetatable({}, { __mode = "k" })
+app.on("anew", function(thing)                                       -- nobody ends it now, so it lands where it began
+  local jump = kept.jumps[thing]
+  if jump and jump.goes_on() then thing.y = thing.y + jump.up end
+  kept.jumps[thing] = nil
+end)
 app.word { name = "jump", help = "Goes up and comes down again.", example = { "jump 100", "jump 100 1s" },
   any_order = true, takes_time = true, sets = { "x", "y" },
   takes = { { "high", "number", start = 120 }, { "long", "time", start = app.time(0.6, "s") } },
   run = function(me, high, long)
     -- one that was stopped halfway isn't going on any more
-    if jumps[me] and jumps[me]() then return end
-    jumps[me] = app.waiting()
-    local last = 0
+    if kept.jumps[me] and kept.jumps[me].goes_on() then return end
+    local jump = { goes_on = app.waiting(), up = 0 }
+    kept.jumps[me] = jump
     app.during(long, function(k)
       local now = 4 * high * k * (1 - k)                             -- 0 at both ends, and `high` in the middle
-      me.y = me.y - (now - last)
-      last = now
+      me.y = me.y - (now - jump.up)
+      jump.up = now
     end)
-    jumps[me] = nil
+    kept.jumps[me] = nil
   end }
 end

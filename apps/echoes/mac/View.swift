@@ -181,6 +181,7 @@ final class Echoes: Flipped, Pane {
         if changed { row.sound = sound }
     }
     func loaded() {}                                                     // the new program tells all of its sound: what differs is changed while it plays
+    func again() { note = ""; needsDisplay = true }                      // the same, and the notes come anew
     func stop() { output.end(); set(false) }
 
     override var acceptsFirstResponder: Bool { true }
@@ -253,7 +254,7 @@ final class Echoes: Flipped, Pane {
         put("and the number goes along", abs(core_number(output.core, "wah", "cutoff") - 300) < 0.01, "\(core_number(output.core, "wah", "cutoff"))")
 
         let before = row.sound.lines, done = record!.filter { $0.1 != "tidy" }.count
-        save(fixed.replacingOccurrences(of: "gap", with: "gpa").replacingOccurrences(of: "300ms", with: "500ms"))
+        save(fixed.replacingOccurrences(of: "connect", with: "conect").replacingOccurrences(of: "300ms", with: "500ms"))
         put("a wrong save shows its line", until(3) { !shell.editor.messages.isEmpty }, "nothing is told")
         sound += hear(0.5)
         put("and changes nothing", row.sound.lines == before && record!.filter { $0.1 != "tidy" }.count == done, "\(record!.suffix(5))")

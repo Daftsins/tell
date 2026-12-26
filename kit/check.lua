@@ -4,12 +4,12 @@
 -- their line. The app is wrong: `T.broken`, and who wrote the app gets the rest.
 -- Takes the runtime. Gives `word` and `setting`, which take what describe.lua gave back.
 return function(need)
-local letters, describe = need("letters"), need("kit/describe")
+local letters, describe, through = need("letters"), need("kit/describe"), need("limits").through
 local lower, near, mean, KINDS, has = letters.lower, letters.near, letters.mean, describe.KINDS, describe.has
 local unpack, slack = table.unpack or unpack, need("maths").slack
 
 return function(T)
-local what, text, kind_of, meant = T.what, T.text, T.kind_of, T.meant
+local what, text, kind_of, meant, floor = T.what, T.text, T.kind_of, T.meant, math.floor
 
 -- ---------------------------------------------------------------- is it of that kind?
 -- What `T.kind_of` calls a value that may stand for one of these. All others are called as they are here
@@ -125,7 +125,7 @@ local function inside(t)
   if not (t.from or t.above or t.to or t.whole) then return nil end
   local function size(v) return type(v) == "table" and T.seconds(v) or v end
   local from, to = t.from and size(t.from) or -math.huge, t.to and size(t.to) or math.huge
-  local above, whole, floor = t.above and size(t.above), t.whole, math.floor
+  local above, whole = t.above and size(t.above), t.whole
   -- further from `above` than this, nothing is level with it. Twice: the slack of the number itself is a bit more
   local near_it = above and above + 2 * slack(math.abs(above))
   return function(v)
@@ -166,8 +166,41 @@ local function refuse(w, t, v)
     T.fail(("There is no %s called `%s`.%s"):format(w.name, v, mean(near(lower(v), all)))) end
   T.fail(with_example(w, ("`%s` needs %s, and this is %s."):format(w.name, wants(t), what(v))))
 end
+-- `check` of a value `t` looks at a text. Gives what is wrong, for the person, and the first and last wrong letter in
+-- the text if there are any; or nothing. Asked before the program begins (typed_texts.lua), and again while it runs.
+-- It gives nothing, or a text and maybe these letters. Anything else is a mistake of the app.
+local function looked(w, t, s)
+  local ok, said, from, to = through(pcall(t.check, s))
+  if ok and said == nil then return nil end
+  local why
+  if not ok then why = tostring(said)
+  elseif type(said) ~= "string" or said == "" then
+    why = ("it gives nothing or a text that says what is wrong, and it gave %s."):format(what(said))
+  elseif from == nil and to == nil then
+    if s == "" then return said end                                  -- there is no letter
+    return said, 1, #s
+  else
+    to = to == nil and from or to
+    local function letter(n) return type(n) == "number" and n >= 1 and n <= #s and n == floor(n) end
+    if letter(from) and letter(to) and from <= to then return said, floor(from), floor(to) end
+    why = ("the first and last wrong letter are whole numbers from 1 to %d, and it gave %s and %s.")
+      :format(#s, tostring(from), tostring(to))
+  end
+  return T.broken(w.name, ("%s, word `%s`, value `%s`, `check` of \"%s\": %s"):format(w.app, w.name, t.name, s, why))
+end
+-- the same while the program runs. i: which value of the word it is
+local function look(w, t, s, i)
+  local said, from, to = looked(w, t, s)
+  if not said then return end
+  local typed = T.typed() or {}
+  local first = from and typed[i] and typed[i][1]                    -- where the text begins, if it was typed there
+  T.fail_at(said, typed.line, first and first + from - 1, first and first + to - 1)
+end
 -- what `run` gets for it, where that isn't the value itself
-local function turns(w, kind)
+local function turns(w, t, kind)
+  if kind == "text" and t.check then
+    return function(v, _, i) local s = text(v); look(w, t, s, i); return s end
+  end
   if kind == "shown" or kind == "text" then return text end
   if kind == "list" then return function(v) return v == T.nothing and T.list {} or v end end
   if kind == "name" then return name_of end
@@ -180,7 +213,8 @@ local function turns(w, kind)
   end
   if kind == "taught word" then
     return function(v, me)
-      if not T.knows(me, v) then T.fail(("There is no word `%s` that was taught here."):format(v)) end
+      if not T.knows(me, v) then
+        T.no_word(me, lower(v), ("There is no word `%s` that was taught here."):format(v)) end
       return function(...) return T.call(me, lower(v), ...) end
     end
   end
@@ -188,22 +222,40 @@ end
 -- a way for each kind it may be, in the order in which they are looked at
 local function ways(w, t)
   local r, limit, odd = {}, not t.of and inside(t) or nil, t.of and odd_one(t)
-  for i, k in ipairs(t.kinds) do
+  local kinds = t.kinds
+  -- a text written like one of its names is still a text, and gets its `check`, whichever kind the app has first
+  if t.check then
+    kinds = { "text" }
+    for _, k in ipairs(t.kinds) do if k ~= "text" then kinds[#kinds + 1] = k end end
+  end
+  for i, k in ipairs(kinds) do
     local way = way_of(k, t)
     if k == "number" or k == "time" then way.right = limit end
     if k == "list" or k == "named" then way.odd = odd end
-    way.turn = turns(w, k)
+    way.turn = turns(w, t, k)
+    way.looks = k == "text" and t.check ~= nil
     r[i] = way
   end
   -- a number counts as its text, where it can't be a number
   for _, k in ipairs(TEXTS) do if has(t.kinds, k) and not has(t.kinds, "number") then
-    r[#r + 1] = { as = { number = true }, turn = turns(w, k) } end end
+    r[#r + 1] = { as = { number = true }, turn = turns(w, t, k) } end end
   return r
 end
--- gives what `run` gets for the value, or tells the person. w.exact: a number goes through to the last digit
-local function one(w, t)
+-- For a value with a `check`, before the program runs: gives what `looked` says of a text that was typed for it
+local function before(w, t)
+  local there = by_kind(ways(w, t)).text
+  return function(s)
+    for _, way in ipairs(there) do if goes(way, s) then
+      if way.looks then return looked(w, t, s) end
+      return nil
+    end end
+  end
+end
+-- Gives what `run` gets for the value, or tells the person. w.exact: a number goes through to the last digit. at: which
+-- value of the word it is, if nobody says so with `which`
+local function one(w, t, at)
   local start, all, meant = t.start, by_kind(ways(w, t)), w.exact and function(v) return v end or meant
-  return function(v, me)
+  return function(v, me, which)
     if v == nil then return start end
     local called = kind_of(v)
     if called == "number" then v = meant(v) end
@@ -214,7 +266,7 @@ local function one(w, t)
       if bad ~= nil then
         T.fail(with_example(w, ("`%s` needs %s, and this list has %s in it.")
           :format(w.name, phrase(t, t.of, true), what(bad)))) end
-      if way.turn then return way.turn(r, me) end
+      if way.turn then return way.turn(r, me, which or at) end
       return r
     end end
     return refuse(w, t, v)
@@ -256,22 +308,35 @@ local function any_order(w, checks)
       T.fail(said:format(w.name, text(other), text(v)) .. (more and " " .. more or "")) end
     T.fail(("`%s` can't use %s. It takes: %s."):format(w.name, what(v), table.concat(kinds, ", ")))
   end
-  local function put(v)
+  local function put(v, place)
     local called = kind_of(v)
     if called == "number" then v = meant(v) end
     local there = all[called]
     for i = 1, #there do
       local way = there[i]
-      if got[way.at] == nil and (not way.is or way.is(v)) then got[way.at] = v return end
+      if got[way.at] == nil and (not way.is or way.is(v)) then
+        got[way.at] = v
+        if place then place.sorted[way.at] = place.typed[place.k] end
+        return
+      end
     end
     no_place(v, there)
   end
   local function ask_for(t)
     T.fail(("%s %s? %s"):format(w.name:gsub("^%l", string.upper), ASKS[t.name] and t.name or "what", example_of(w)))
   end
+  -- typed: where the texts stand, by the order in which they were typed. From here on by that of `takes`
+  local function sort(typed, ...)
+    local place = typed and { typed = typed, sorted = { line = typed.line } } or nil
+    for k = 1, select("#", ...) do
+      if place then place.k = k end
+      put((select(k, ...)), place)
+    end
+    if place then T.sorted(place.sorted) end
+  end
   return function(me, ...)
     for i = 1, n do got[i] = nil end
-    for k = 1, select("#", ...) do put((select(k, ...))) end
+    sort(T.typed(), ...)
     for i = 1, n do
       local v, t = got[i], w.takes[i]
       if v == nil then
@@ -296,7 +361,10 @@ end
 -- `run` with the checks of its values before it. given: looks at what comes back, if there is something to look at
 local function checked(w, given)
   local run, n, c = w.run, #w.takes, {}
-  for i, t in ipairs(w.takes) do c[i] = one(w, t) end
+  for i, t in ipairs(w.takes) do
+    c[i] = one(w, t, i)
+    if t.check then t.looked = before(w, t) end
+  end
   local many, opens = n > 0 and w.takes[n].many, w.described.opens
   if n == 0 and not opens then return given and function(me) return given(run(me)) end or run end
   if w.described.any_order then
@@ -315,7 +383,7 @@ local function checked(w, given)
     local function each(me, i, left, lines, v, ...)
       if left == 0 then if opens then return lines end return end
       if v == lines then v = nil end
-      return c[math.min(i, n)](v, me), each(me, i + 1, left - 1, lines, ...)
+      return c[math.min(i, n)](v, me, i), each(me, i + 1, left - 1, lines, ...)
     end
     return function(me, ...)
       local count = select("#", ...)

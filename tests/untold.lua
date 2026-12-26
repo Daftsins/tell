@@ -9,8 +9,9 @@ local function marked(path)
   for raw in (io.open(path, "rb"):read("a") .. "\n"):gmatch("(.-)\n") do
     local l = raw; n = n + 1
     local k = 0
-    if not l:find("^%s*%-%-") and not l:find("function [%w.]*oops%(") and not l:find("function [%w.]*fail%(") and not l:find("local function right%(") then
-      for _, name in ipairs { "oops", "right", "fail", "problem", "error" } do
+    if not l:find("^%s*%-%-") and not l:find("function [%w.]*oops%(") and not l:find("function [%w.]*fail%(") and not l:find("local function right%(")
+      and not l:find("function [%w.]*remark%(") and not l:find("local function on_piece%(") then
+      for _, name in ipairs { "oops", "right", "remark", "on_piece", "fail", "problem", "error" } do
         l = l:gsub("(%f[%w]" .. name .. "%()([^)])", function(call, after)
           if name == "problem" and after ~= '"' or name == "error" and after ~= "{" then return nil end
           k = k + 1
@@ -37,7 +38,7 @@ H.out = function(l) if l:find("^FAIL") then failed[#failed + 1] = l end end
 local tests = plain("tests/harness.lua")(H)
 local suites = tests.suites
 H.suites = function(only) local r = {} for _, s in ipairs(suites(only)) do if s.path ~= "tests/shake" then r[#r + 1] = s end end return r end
-H.run("main"); H.run("long"); H.run("longest")
+H.run("main"); H.run("long"); H.run("longest"); H.run("chance"); H.run("hosted")
 for _, l in ipairs(failed) do print(l) end
 local n = 0
 for _, id in ipairs(places) do if not seen[id] then n = n + 1; print(id .. "  " .. text_of[id]:sub(1, 230)) end end

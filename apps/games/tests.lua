@@ -32,6 +32,9 @@ local MORE = {
   ["e/7_timer"] = { 3, clicks = "300,400@0.5" },
 }
 local small = {
+  -- the first `y` is taken as it is by then: it was reached
+  anew = 'score = 1\nshow "score {score}"\ncat\n  y = 300\n  show "cat"\n  say "hello"\n  jump 100 1s',
+  anew_then = 'score = 1\nm = 2\nshow "score {score}"\ncat\n  y = 300\n  z = m\n  show "cat"\n  say "hello"\n  jump 100 1s',
   sums = "cat\n  size = 2\nx = distance cat", by_chance = "cat\n  size = 2\nmake cat anywhere",
   leftover = 'big = 123456789 * 987654321\nshow "{remainder big 97} {remainder -7 3} {remainder 7 -3} {remainder 5.5 2}"',
   by_zero = 'x = 7\ny = remainder x 0',
@@ -74,6 +77,8 @@ local small = {
   hidden_all = 'found = nothing\ncoin\n  x = 300\n  y = 280\n  hidden = yes\n  when touches player\n    found += "touch"\n  when sees player\n    found += "sees"\nplayer\n  x = 300\n  y = 280\nshow "{found} {nearest coin}"',
   nearest_gone = 'cat\n  move (nearest coin) 20\n  text = "ok"\ncoin\n  remove\nshow cat.text',
   one_wheel = 'car\n  wheel\n    size = 5\n  many = wheel.count\ncart\n  repeat 3\n    make wheel\n  many = wheel.count\n  wheel\n    size = 5\nshow "{car.many} {cart.many}"',
+  jumps = 'cat\n  x = 100\n  y = 300\n  color = orange\n  when key space\n    jump\n  while key right\n    x += 1\n',
+  jump_stops = 'cat\n  x = 100\n  y = 300\n  color = orange\n  while key space\n    jump\n',
   jump_again = 'player\n  while key space\n    jump\n  when key a\n    jump\n    text = "done"',
   number_key = 'n = 1\ncat\n  when key (n)\n    text = "one"',
   fast_tell = 'door\n  open = no\n  knocks = 0\n  teach knock\n    knocks += 1\n  wait 100ms\n  open = yes\nrepeat while door.open is no\n  tell door knock\ndoor.text = "open"',
@@ -112,6 +117,10 @@ local WRONG = {
   { 'x = sees 5', "line 1: Sees what? For example: while sees player" },
   { 'cat\n  make dog\ndog\n  make cat\nmake cat', "line 2: Each new `dog` brought another, more than 150 deep, so no more of them come. For many of them, use `repeat` or `every`." },
 }
+for _, color in ipairs { "blue", "red", "pink" } do                   -- what `in_the_air` saves
+  for _, name in ipairs { "jumps", "jump_stops" } do small[name .. " " .. color] = small[name]:gsub("orange", color) end
+end
+small.jumps_wrong = small.jumps .. "print 1 / 0\n"
 for i, c in ipairs(WRONG) do small["wrong" .. i] = c[1] end
 -- told before it starts: { name, program, message, fix }, as in tests/planted.lua
 local ONCE = "This `if` looks only once, right at the start. To do it each time it happens: `when %s`. To do it for as long as it lasts: `while %s`"
@@ -130,8 +139,8 @@ local PLANTED = {
   { "games: two for x", 'tube\n  x = 3, 5', "line 2: `x` is one number, and this line gives it 2.", why = "it can't know which" },
   { "games: three for size", 'tube\n  size = 3, 5, 7', "line 2: `size` is one number, and this line gives it 3.", why = "it can't know which" },
   { "games: two colors", 'tube\n  color = red, blue', "line 2: `color` is one color, and this line gives it 2.", why = "it can't know which" },
-  { "games: teach where a thing is meant", 'teach tube\n  color = green\n  x = 700\n  while yes\n    x -= 5\nevery 3s\n  tube', "line 1: The program itself does `tube`, and the program isn't a thing, so `color` changes nothing. To bring a thing: write `tube` here, without `teach`, and `make tube` on line 7.", why = "it takes two lines" },
-  { "games: a word in a word that nobody's thing does", 'teach paint\n  color = green\nteach both\n  paint\nboth', "line 1: The program itself does `paint`, and the program isn't a thing, so `color` changes nothing. To bring a thing: write `paint` here, without `teach`, and `make paint` on line 4.", why = "it takes two lines" },
+  { "games: teach where a thing is meant", 'teach tube\n  color = green\n  x = 700\n  while yes\n    x -= 5\nevery 3s\n  tube', "remark line 1: The program itself does `tube`, and the program isn't a thing, so `color` changes nothing. To bring a thing: write `tube` here, without `teach`, and `make tube` on line 7.", why = "it takes two lines" },
+  { "games: a word in a word that nobody's thing does", 'teach paint\n  color = green\nteach both\n  paint\nboth', "remark line 1: The program itself does `paint`, and the program isn't a thing, so `color` changes nothing. To bring a thing: write `paint` here, without `teach`, and `make paint` on line 4.", why = "it takes two lines" },
   { "games: a thing that isn't made", 'every 3s\n  tube\ntube\n  color = green', "line 2: `tube` is a thing, so it does nothing here. To bring one, write `make tube`. If it's something to do, write `teach tube` on line 3.", why = "it may be either" },
   { "games: make a taught word", 'teach tube\n  color = green\nevery 3s\n  make tube', "line 4: `tube` is taught on line 1, so it's something to do. If it's a thing, leave out `teach` there.", why = "the line to change is another one" },
   { "games: touches a taught word", 'teach tube\n  color = green\ncat\n  when touches tube\n    remove', "line 4: `tube` is taught on line 1, so it's something to do. If it's a thing, leave out `teach` there.", why = "the line to change is another one" },
@@ -141,7 +150,7 @@ local PLANTED = {
   { "games: a value of the thing around it", 'tube\n  speed = 5\n  top\n    while yes\n      x -= speed', "line 5: `speed` belongs to `tube`: `x -= tube.speed`", fix = { "x -= tube.speed" } },
   { "games: two parts with one name", 'tube\n  top\n    y = 0\ndoor\n  top\n    y = 0\nprint top.y', "line 7: There are 2 things called `top`. Say whose: `tube.top` or `door.top`", why = "Tell can't know which" },
   { "games: the same part twice", 'tube\n  top\n    y = 0\n  top\n    y = 0', "line 4: There are two `top`. Put their lines together.", why = "it takes many lines" },
-  { "games: a slip of repeat in a thing", 'cat\n  repaet\n    y = 5', "line 2: There is no `repaet`. Did you mean `repeat`?", why = "the right name is in it" },
+  { "games: a slip of repeat in a thing", 'cat\n  repaet\n    y = 5', "remark line 2: `repaet` is a thing here. Did you mean `repeat`?", why = "the right name is in it" },
   { 'games: when space', 'cat\n  when space\n    jump', 'line 2: First `key`, then which one: `when key space`', fix = { 'when key space' } },
   { 'games: hits', 'cat\n  when hits dog\n    remove\ndog\n  x = 5', 'line 2: There is no `hits` here. Write `touches`, like: `when touches coin`', why = 'Tell can\'t know which' },
   { 'games: click', 'cat\n  when click\n    remove', 'line 2: There is no `click` here. Write `clicked`, like: `when clicked`', why = 'Tell can\'t know which' },
@@ -151,7 +160,7 @@ local PLANTED = {
   { 'games: a speed without a value', 'cat\n  y -= speed', 'line 2: There is no `speed` here. `y` is always a number, so give `speed` one first, like: `speed = 5`', why = 'Tell can\'t know which' },
   { 'games: speed 5', 'cat\n  speed 5\n  x += speed', 'line 2: There is no word `speed`. To give a value, write `speed = 5`', fix = { 'speed = 5' } },
   { 'games: a new name and a number', 'cat\n  lives 5', 'line 2: There is no word `lives`. To give a value, write `lives = 5`', fix = { 'lives = 5' } },
-  { 'games: visible', 'cat\n  visible = no', 'line 2: `visible` changes nothing here. To hide it: `hidden = yes`', why = 'Tell can\'t know which' },
+  { 'games: visible', 'cat\n  visible = no', 'remark line 2: `visible` changes nothing here. To hide it: `hidden = yes`', why = 'Tell can\'t know which' },
   { 'games: hidden alone', 'cat\n  hidden', 'line 2: `hidden` is a value. To change it: `hidden = yes`', why = 'Tell can\'t know which' },
   { 'games: destroy', 'cat\n  destroy', 'line 2: There is no word `destroy`. Write `remove`.', why = 'Tell can\'t know which' },
   { 'games: make 5 cat', 'make 5 cat\ncat\n  x = 5', 'line 1: For 5 of them: `repeat 5`, and under it, moved in, `make cat`.', why = 'Tell can\'t know which' },
@@ -161,7 +170,7 @@ local PLANTED = {
   { 'games: the screen has a size', 'print screen.width\nscreen.width = 500', 'line 2: `screen` can\'t be changed, only read.', why = 'Tell can\'t know which' },
   { 'games: screen alone', 'cat\n  when x > screen\n    x = 0', 'line 2: Which part of `screen`? There is `screen.height`, `screen.width`.', why = 'Tell can\'t know which' },
   { 'games: clicked cat', 'cat\n  when clicked cat\n    remove', 'line 2: Tell can\'t tell what `cat` belongs to here. `when clicked` stands with the lines of the thing that is clicked.', why = 'Tell can\'t know which' },
-  { 'games: random with a comma', 'x = random 1, 6\nprint x', 'line 1: No commas needed: `x = random 1 6`', fix = { 'x = random 1 6' } },
+  { 'games: random with a comma', 'x = random 1, 6\nprint x', 'remark line 1: No commas needed: `x = random 1 6`', fix = { 'x = random 1 6' } },
   { 'games: wait alone', 'wait', 'line 1: Something is missing after `wait`. For example: `wait 2s`', why = 'Tell can\'t know which' },
   { 'games: if a not 5', 'a = 5\nif a not 5\n  print 1', 'line 2: To compare, write `is not`: `if a is not 5`', fix = { 'if a is not 5' } },
   { 'games: a print of hello', 'print hello', 'line 1: There is no `hello` here. If it\'s text, it needs quotes: `print "hello"`', fix = { 'print "hello"' } },
@@ -169,19 +178,19 @@ local PLANTED = {
   { 'games: input', 'name = input "Name?"\nprint name', 'line 1: There is no `input` here. Write `ask`, like: `name = ask "Who are you?"`', why = 'Tell can\'t know which' },
   { 'games: move to a place', 'cat\n  move to 100 200', 'line 2: To put it somewhere: `x = 100` and `y = 200`. To move there bit by bit, make a thing there and `move` to it.', why = 'Tell can\'t know which' },
   { 'games: write to', 'write "hello" to "a.txt"', 'line 1: The name of the file comes first: `write "a.txt" "hello"`', fix = { 'write "a.txt" "hello"' } },
-  { 'games: random 1-6', 'x = random 1-6\nprint x', 'line 1: Write both numbers with a space: `x = random 1 6`', fix = { 'x = random 1 6' } },
-  { 'games: counting what was kept', 'n = load "visits"\nn += 1\nprint n', 'line 1: There may be nothing there the first time. To count, say what it starts with: `n = load "visits" 0`. For a list: `n = load "visits" nothing`', why = 'Tell can\'t know which' },
+  { 'games: random 1-6', 'x = random 1-6\nprint x', 'remark line 1: Write both numbers with a space: `x = random 1 6`', fix = { 'x = random 1 6' } },
+  { 'games: counting what was kept', 'n = load "visits"\nn += 1\nprint n', 'remark line 1: There may be nothing there the first time. To count, say what it starts with: `n = load "visits" 0`. For a list: `n = load "visits" nothing`', why = 'Tell can\'t know which' },
   { 'games: a name for a price without a start', 'price."apple" = 5\nprint price', 'line 1: There is no `price` here. It starts empty: `price = nothing`', why = 'Tell can\'t know which' },
   { 'games: a word of another language after print', 'print sqrt 9', 'line 1: There is no `sqrt` here. Write `root`, like: `root 9`', why = 'Tell can\'t know which' },
   { 'games: a number that is not there, compared', 'when score > 5\n  print 1', 'line 1: There is no `score` here. Give it a value first, like: `score = 5`', why = 'Tell can\'t know which' },
-  { 'games: a guessing game that ends at once', 'secret = 5\nguess = 0\ntries = 0\nwhile guess is not secret\n  guess = ask "Guess?"\n  tries += 1\nprint "Right, after {tries}"', 'line 4: The lines after this `while` don\'t wait for it, so line 7 comes first. To finish it before they go on, write `repeat while guess is not secret`', fix = { 'repeat while guess is not secret' } },
+  { 'games: a guessing game that ends at once', 'secret = 5\nguess = 0\ntries = 0\nwhile guess is not secret\n  guess = ask "Guess?"\n  tries += 1\nprint "Right, after {tries}"', 'remark line 4: The lines after this `while` don\'t wait for it, so line 7 comes first. To finish it before they go on, write `repeat while guess is not secret`', fix = { 'repeat while guess is not secret' } },
   { "games: a slip after mouse", 'cat\n  while mouse.dwn\n    x = mouse.x', "line 2: `mouse` has no `dwn`. Did you mean `down`?", why = "the right name is in it" },
   { "games: a slip after screen", 'cat\n  x = screen.widht', "line 2: `screen` has no `widht`. Did you mean `width`?", why = "the right name is in it" },
   { "games: a direction as a color", 'cat\n  color = left', "line 2: `color` is always a color, like `white`, and `left` is something else.", why = "Tell can't know which" },
   { "games: a color as a shape", 'cat\n  shape = red', "line 2: `shape` is always a shape, like `square`, and `red` is something else.", why = "Tell can't know which" },
-  { "games: if key right in a player", 'player\n  if key right\n    move right 5', "line 2: " .. ONCE:format("key right", "key right"), fix = { "when key right", "while key right" } },
-  { "games: if touches in a player", 'player\n  if touches coin\n    say "mine"\ncoin\n  size = 10', "line 2: " .. ONCE:format("touches coin", "touches coin"), fix = { "when touches coin", "while touches coin" } },
-  { "games: if x > 700 in a player that moves", 'player\n  if x > 700\n    say "there"\n  while key right\n    move right 5', "line 2: This `if` looks only once, right at the start, when `x` is still 380, so the lines under it never run. To do it the moment that changes: `when x > 700`. To do it for as long as it's so: `while x > 700`", fix = { "when x > 700", "while x > 700" } },
+  { "games: if key right in a player", 'player\n  if key right\n    move right 5', "remark line 2: " .. ONCE:format("key right", "key right"), fix = { "when key right", "while key right" } },
+  { "games: if touches in a player", 'player\n  if touches coin\n    say "mine"\ncoin\n  size = 10', "remark line 2: " .. ONCE:format("touches coin", "touches coin"), fix = { "when touches coin", "while touches coin" } },
+  { "games: if x > 700 in a player that moves", 'player\n  if x > 700\n    say "there"\n  while key right\n    move right 5', "remark line 2: This `if` looks only once, right at the start, when `x` is still 380, so the lines under it never run. To do it the moment that changes: `when x > 700`. To do it for as long as it's so: `while x > 700`", fix = { "when x > 700", "while x > 700" } },
   { "games: make a cat", 'make a cat\ncat\n  size = 10', "line 1: Leave out `a`: `make cat`", fix = { "make cat" } },
   { "games: jump()", 'player\n  when key space\n    jump()', "line 3: No brackets needed: `jump`", fix = { "jump" } },
   { "games: move(left, 5)", 'player\n  move(left, 5)', "line 2: No brackets needed: `move left 5`", fix = { "move left 5" } },
@@ -190,6 +199,93 @@ local PLANTED = {
   { "games: a color in quotes", 'player\n  color = "red"', "line 2: Leave out the quotes: `color = red`", fix = { "color = red" } },
   { "games: a thing called key", 'key\n  size = 10\nplayer\n  when key space\n    jump', "line 4: Here `key` is your own thing, so the word `key` can't be used. Give your thing another name.", why = "the name is the person's to pick" },
 }
+-- `mine = make lamp`: a word that brings a thing also gives it. { what, the program, what is printed and told in a second, a key that is pressed then }
+local LAMP = "lamp\n  light = 5\n"
+local MADE = {
+  { "a name holds the one just made", "mine = make lamp\nmake lamp\nmine.light = 9\neach lamp l\n  print l.light\n" .. LAMP, "9 | 5" },
+  { "in the lines of a thing", "door\n  mine = make lamp\n  mine.light = 9\n  print mine.light lamp.count\n" .. LAMP, "9 1" },
+  { "alone it does what it did", "make lamp\n  light = 6\nprint lamp.count lamp.light\n" .. LAMP, "1 6" },
+  { "lines under it are about the new one", "mine = make lamp\n  light += 2\n  x = 30\nmake lamp\nprint mine.light mine.x lamp.count\n" .. LAMP, "7 30 2" },
+  { "the value is given before them", "mine = nothing\nmine = make lamp\n  print (mine is me) me\n" .. LAMP, "yes lamp" },
+  { "with lines, in a thing", "door\n  mine = make lamp\n    light = 7\n    x = 30\n  print mine.light mine.x lamp.count\n" .. LAMP, "7 30 1" },
+  { "with lines that wait", "mine = make lamp\n  wait 0.2s\n  light = 8\nprint mine.light\n" .. LAMP, "8" },
+  { "two of a kind, and one goes", "a = make lamp\n  light = 7\nb = make lamp\n  light = 8\nprint a.light b.light lamp.count (a is b)\nremove a\nprint (a is nothing) (b is nothing) b.light lamp.count\n" .. LAMP, "7 8 2 no | yes no 8 1" },
+  { "in a list", "all = nothing\nrepeat 3\n  all += make lamp\nall.2.light = 9\neach all l\n  print l.light\n" .. LAMP, "5 | 9 | 5" },
+  { "two in one list", "all = (make lamp), make lamp\nprint all.count lamp.count\n" .. LAMP, "2 2" },
+  { "in `each`", "each (make lamp)\n  it.light = 3\nprint lamp.count lamp.light\n" .. LAMP, "1 3" },
+  { "a part of the new one", "print (make lamp).light lamp.count\n" .. LAMP, "5 1" },
+  { "with a second value", "mine = make lamp mouse\nyours = make lamp anywhere\n  light = 2\nprint mine.light yours.light lamp.count\n" .. LAMP, "5 2 2" },
+  { "under an `if`", "door\n  n = 1\n  if n is 1\n    mine = make lamp\n      light = 7\n    print mine.light\n" .. LAMP, "7" },
+  { "under an `if` that isn't so", "mine = nothing\nn = 1\nif n is 2\n  mine = make lamp\n    light = 7\nprint (mine is nothing) lamp.count\n" .. LAMP, "yes 0" },
+  { "in a `repeat`, the last one", "n = 0\nrepeat 3\n  n += 1\n  mine = make lamp\n    light = n\nprint mine.light lamp.count\n" .. LAMP, "3 3" },
+  { "in a `try`", "try\n  mine = make lamp\n    light = 1 / 0\nelse\n  print it lamp.count\n" .. LAMP, "Nothing can be divided by 0. 1" },
+  { "one of a `when`'s own", "n = 1\nwhen n is 1\n  l = make lamp\n    light = 8\n  l.light += 1\n  print l.light\n" .. LAMP, "9" },
+  { "a taught word that gives it", "teach new_lamp much\n  l = make lamp\n  l.light = much\n  give l\na = new_lamp 4\nb = new_lamp 6\nprint a.light b.light lamp.count\n" .. LAMP, "4 6 2" },
+  { "given at once", "teach new_lamp\n  give make lamp\na = new_lamp\na.light = 2\nprint lamp.light\n" .. LAMP, "2" },
+  { "told to do it", "tell door make lamp\nprint lamp.count\ndoor\n  n = 1\n" .. LAMP, "1" },
+  { "its lines wait", "mine = make lamp\nprint mine.light\nprint mine.late\nlamp\n  light = 5\n  wait 0.2s\n  late = 1\n  print \"later\"\n", "5 | later | 1" },
+  { "it needs a value that comes later", "wait 0.1s\npower = 3\ndoor\n  mine = make lamp\n  print mine.light\nlamp\n  light = power\n", "3" },
+  { "made later, there are none before", "print lamp.count\nwait 0.1s\nmine = make lamp\nprint lamp.count\n" .. LAMP, "0 | 1" },
+  { "each has its own", "door\n  mine = make lamp\n    light = 7\nmake door\nmake door\neach door d\n  d.mine.light += d.x\n  d.x += 1\neach lamp l\n  print (l.light - 387)\n" .. LAMP, "0 | 0" },
+  { "a line that is turned off", "- mine = make lamp\n-   light = 7\nmake lamp\nprint lamp.light\n" .. LAMP, "5" },
+  { "an `if` that asks what the new one changed", "score = 0\nmine = make lamp\nif score is 1\n  print \"yes\"\nlamp\n  score += 1\n", "yes" },
+  -- what is told
+  { "in a `when`", "when (make lamp).light > 5\n  print 1\n" .. LAMP, "line 1: `make lamp` brings a new one each time, so it can't stand in a test that is asked again and again, or in a line that stays up to date. Do it first and give the new one a name: `mine = make lamp`" },
+  { "in a `when`, alone", "when make lamp\n  print 1\n" .. LAMP, "line 1: `make lamp` brings a new one each time, so it can't stand in a test that is asked again and again, or in a line that stays up to date. Do it first and give the new one a name: `mine = make lamp`" },
+  { "in a text of a `when`", "when \"{make lamp}\" is \"a\"\n  print 1\n" .. LAMP, "line 1: `make lamp` brings a new one each time, so it can't stand in a test that is asked again and again, or in a line that stays up to date. Do it first and give the new one a name: `mine = make lamp`" },
+  { "in a `while`", "while (make lamp).light > 5\n  print 1\n" .. LAMP, "line 1: `make lamp` brings a new one each time, so it can't stand in a test that is asked again and again, or in a line that stays up to date. Do it first and give the new one a name: `mine = make lamp`" },
+  { "in a `while` inside other lines", "when key space\n  while (make lamp).light > 5\n    wait 1s\n" .. LAMP, "line 2: `make lamp` brings a new one each time, so it can't stand in a test that is asked again and again, or in a line that stays up to date. Do it first and give the new one a name: `mine = make lamp`" },
+  { "in a line that stays up to date", "show \"{(make lamp).light}\"\n" .. LAMP, "line 1: `make lamp` brings a new one each time, so it can't stand in a test that is asked again and again, or in a line that stays up to date. Do it first and give the new one a name: `mine = make lamp`" },
+  { "on a line that is off", "- when make lamp\n-   print 1\n" .. LAMP, "line 1: `make lamp` brings a new one each time, so it can't stand in a test that is asked again and again, or in a line that stays up to date. Do it first and give the new one a name: `mine = make lamp`" },
+  { "in an `if`, that is asked once", "if (make lamp).light > 4\n  print lamp.count\n" .. LAMP, "1" },
+  { "a test about the one that was made first", "mine = make lamp\nwhen mine.light is 5\n  print lamp.count\n" .. LAMP, "1" },
+  { "a slip in the name", "mine = make lanp\n" .. LAMP, "line 1: There is no thing called `lanp`. Did you mean `lamp`?" },
+  { "a slip in the word", "mine = mkae lamp\n" .. LAMP, "line 1: There is no `mkae` here. Did you mean `make`?" },
+  { "a text without quotes is no slip of it", "print wake\n", 'line 1: There is no `wake` here. If it\'s text, it needs quotes: `print "wake"`' },
+  { "none for a `when`", "when wake\n  print 1\n", "line 1: There is no `wake` to wait for. For a new word: `teach wake`" },
+  { "several at once", "mine = make 3 lamp\n" .. LAMP, "line 1: For 3 of them: `repeat 3`, and under it, moved in, `make lamp`." },
+  { "with an article", "mine = make a lamp\n" .. LAMP, "line 1: Leave out `a`: `mine = make lamp`" },
+  { "only itself brings one", "lamp\n  mine = make lamp\n  print 1\n", "remark line 1: Only `lamp` itself brings a `lamp`, so there is never a first one." },
+  { "lines under `+=`", "all = nothing\nall += make lamp\n  light = 7\n" .. LAMP, "line 3: These lines are moved in, but `all` doesn't take lines under it." },
+  { "lines under a list", "all = make lamp, make lamp\n  light = 7\n" .. LAMP, "line 2: These lines are moved in, but `all` doesn't take lines under it." },
+  { "lines under one in brackets", "mine = (make lamp)\n  light = 7\n" .. LAMP, "line 2: These lines are moved in, but `mine` doesn't take lines under it." },
+  { "lines under a value of a thing", "door\n  mine = nothing\ndoor.mine = make lamp\n  light = 7\n" .. LAMP, "line 4: These lines are moved in, but `door` doesn't take lines under it." },
+  { "lines under another value", "mine = 5\n  light = 7\n" .. LAMP, "line 2: These lines are moved in, but `mine` doesn't take lines under it." },
+  { "a slip in the lines under it", "mine = make lamp\n  ligth += 7\n" .. LAMP, "line 2: `ligth` has no value to change yet. Did you mean `light`? Give it one first: `ligth = 0`" },
+}
+for i, c in ipairs(MADE) do small["made " .. i] = c[2] end
+-- Saved while one is held: { what, the program, one change in it, what is printed. The key `a` is pressed before and after }
+local HELD = 'mine = make lamp\n  light = 7\nwhen key a\n  print (mine is nothing) mine.light lamp.count\nlamp\n  light = 5\n'
+local SAVED = {
+  { "other lines for all lamps", HELD, "light = 5", "light = 5\n  size = 3", "no 7 1 | <taken> | no 7 1" },
+  { "the line that makes it: the new one is held", HELD, "light = 7", "light = 8", "no 7 1 | <taken> | no 8 1" },
+  { "no lines under it any more", HELD, "\n  light = 7", "", "no 7 1 | <taken> | no 5 1" },
+  { "in a thing", 'door\n  mine = make lamp\n  when key a\n    print mine.light lamp.count\nlamp\n  light = 5\n', "make lamp", "make lamp\n    light = 2", "5 1 | <taken> | 2 1" },
+  { "in a list with another", 'one = make cat\nall = one, make lamp\nwhen key a\n  print all.count (all.1 is one) all.2 lamp.count\ncat\n  n = 1\nlamp\n  light = 5\n', "all = one, make lamp", "all = one, make lamp\nmake cat", "2 yes lamp 1 | <taken> | 2 yes lamp 1" },
+}
+for i, c in ipairs(SAVED) do
+  local from, to = c[2]:find(c[3], 1, true)
+  small["saved " .. i], small["saved " .. i .. ", then"] = c[2], c[2]:sub(1, from - 1) .. c[4] .. c[2]:sub(to + 1)
+end
+local function made(H)
+  for _, c in ipairs(MADE) do H.try("games: made and held: " .. c[1], function()
+    local run, _, hears = H.fresh(7, "games")
+    local got = {}
+    function hears.print(text) got[#got + 1] = text end
+    function hears.problem(line, text) got[#got + 1] = ("line %s: %s"):format(tostring(line), text) end
+    function hears.remark(line, text) got[#got + 1] = ("remark line %s: %s"):format(tostring(line), text) end
+    local ok, line, text = run:start(c[2])
+    if not ok then got[1] = ("line %d: %s"):format(line, text) end
+    for _ = 1, ok and 60 or 0 do run:step() end
+    got = table.concat(got, " | ")
+    H.check("games: made and held: " .. c[1], got == c[3], ("gives `%s` and should give `%s`"):format(got, c[3]))
+  end) end
+  local function press(run) run:send("down", "a"); run:step(); run:send("up", "a"); run:step() end
+  for i, c in ipairs(SAVED) do H.try("games: saved while one is held: " .. c[1], function()
+    local got = H.replaced("games", { small["saved " .. i], small["saved " .. i .. ", then"] }, 0.5, 0.5, press, press):gsub("print ", "")
+    H.check("games: saved while one is held: " .. c[1], got == c[5], ("gives `%s` and should give `%s`"):format(got, c[5]))
+  end) end
+end
 return {
   small = { games = small },
   examples = { around = 'score = 0\nplayer\n  HERE\n  when touches coin\n    score += 1\ncoin\n  size = 10', remove = 'player\n  when touches coin\n    HERE\ncoin\n  size = 10',
@@ -197,6 +293,7 @@ return {
   main = function(H)
     H.module("tests/programs")(H, { "apps/games/tests/written/d", "apps/games/tests/written/e", "apps/games/examples", "apps/games/tests/hard" }, MORE)
     H.module("tests/check")(H, { "apps/games/tests/written/a", "apps/games/tests/written/b", "apps/games/tests/written/c" }, tests, prepare)
+    made(H)
     local function expect(name, source, screen, problem)
       H.try(name, function()
         local T, told = H.small("games", source, 1)
@@ -342,6 +439,41 @@ return {
     expect("a minus with and without a space is one value", small.minus, "6 6 5", "")
     expect("words that a thing does, and words that only count", small.painted, "green green 20 6", "")
     expect("remainder of a text", small.by_text, "", 'line 2: This needs a number, and it is the text "a". For example: remainder 7 3')
+    H.try("games: its lines begin anew", function()
+      local _, run, T = H.replaced("games", { small.anew, small.anew_then }, 0.75, 0.15)
+      local says = run:look("picture").says
+      H.check("games: nothing is there twice", T.shown() == "score 1 | cat" and #says == 1 and says[1].text == "hello", T.shown() .. " " .. #says)
+      -- the last step was at 0.8833 s, 0.1333 s into a jump of 1 s: 4 * 100 * 0.1333 * 0.8667 = 46.2 up from 300, where the first jump began
+      local y = T.kinds.cat.all[1].y
+      H.check("games: and the jump begins anew, from the ground", math.abs(y - (300 - 46.2)) < 0.1, y)
+    end)
+    -- act does the saving, and 3 s later the cat has to be there
+    local function in_the_air(name, source, act, want)
+      H.try("games: " .. name, function()
+        local run, T = H.fresh(7, "games")
+        local function on(seconds) run:go_to(run:reached() + seconds * run.SECOND) end
+        assert(run:start(source)); on(0.5)
+        act(run, on, function(color) assert(run:replace((source:gsub("orange", color)))) end)
+        on(3)
+        local cat = T.kinds.cat.all[1]
+        local got = ("%.4g %.4g"):format(cat.x, cat.y)
+        H.check("games: " .. name, got == want, ("it is at %s and should be at %s"):format(got, want))
+      end)
+    end
+    local function saves(run, on, save)
+      run:send("down", "space"); run:send("up", "space"); on(0.2)
+      for _, color in ipairs { "blue", "red", "pink" } do save(color); on(0.1); run:send("down", "space"); run:send("up", "space"); on(0.15) end
+    end
+    in_the_air("three saves in the air", small.jumps, saves, "100 300")
+    in_the_air("and it goes to the side meanwhile", small.jumps, function(run, on, save) run:send("down", "right"); saves(run, on, save); run:send("up", "right") end, "157 300")      -- a key for 0.95 s, so 57 steps
+    in_the_air("a save that isn't taken in the air", small.jumps, function(run, on)
+      run:send("down", "space"); run:send("up", "space"); on(0.2)
+      assert(not run:replace(small.jumps_wrong))
+    end, "100 300")
+    -- its last step was 0.0833 s into 0.6 s: 4 * 120 * 0.1389 * 0.8611 = 57.4 up
+    in_the_air("a jump that its `while` stopped stays where it is", small.jump_stops, function(run, on, save)
+      run:send("down", "space"); on(0.1); run:send("up", "space"); on(0.2); save("blue")
+    end, "100 242.6")
     H.module("tests/maths").asks(H, "games", small.sums, "root")
     H.module("tests/maths").asks(H, "games", small.by_chance, "chance")
     local function begin()                                           -- a whole game, however its host cuts time: the picture of each step
