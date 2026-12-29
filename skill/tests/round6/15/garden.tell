@@ -1,0 +1,6 @@
+-- What each flower does
+flower
+  height = 1
+  repeat
+    wait 1s
+    grow 2

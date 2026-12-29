@@ -80,7 +80,7 @@ If you can't run it, say so. Never say that you checked it when you didn't.
 
 Follow `pages/KIT.md`. It needs Tell's folder too.
 
-For Tell inside a game, a tool or a plugin, "Build one" has it all in steps 5 and 6: `start` for the first program, and `replace` when somebody changed it, so the rest goes on. `reload` begins all of it anew. An app has to say `goes_on = true`, or `replace` does that too: read "An app that keeps something" before. Hear `problem` and `remark` apart. For a program that isn't written in Lua: "A host in another language".
+For Tell inside a game, a tool or a plugin, "Build one" has it all in steps 5 and 6: `start` for the first program, and `replace` when somebody changed it, so the rest goes on. `reload` begins all of it anew. An app has to say `goes_on = true`, or `replace` does that too: read "An app that keeps something" before. Hear `problem` and `remark` apart. For a program that isn't written in Lua: "A host in another language". For a beat whose tempo changes: "When its length changes". For lines that an event does later: "Lines that you do later". For a pause of one thing: "One that stands still". For a game that is saved, or has rooms: "Saving a program". It also says what a program must not do in its first lines, for they are done again with each load.
 
 For a new word in an app that is there:
 

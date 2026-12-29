@@ -71,9 +71,9 @@ Or in a terminal, with any Lua (`brew install lua`):
 
 ## Good to know
 
-- This is Tell 1.2. New in it: you change a program while it runs, and what you didn't change goes on. One program can have hundreds of objects, each with values of its own. And only what is surely wrong is refused: what may just be a slip runs, with a remark beside its line.
+- This is Tell 1.3, and programs do what they did. New in it: a game made with Tell can be saved and goes on another day, one thing can stand still while the rest goes on, and four bars stay four bars when the tempo changes. [What is new, for whoever has an app](NOTES.md#from-12-to-13-for-whoever-has-a-host-or-an-app).
 - As long as the first number stays, what works goes on working: [the promise](KIT.md#what-tell-promises-you).
-- To run the tests you need a Mac with Chrome. `brew install lua luajit` and `bash tests/get-luas.sh` get the Luas, and `bash tests/all.sh` runs every check in some 90 seconds.
+- To run the tests you need a Mac with Chrome. `brew install lua luajit` and `bash tests/get-luas.sh` get the Luas, and `bash tests/all.sh` runs every check in some two and a half minutes.
 
 ## Licence
 

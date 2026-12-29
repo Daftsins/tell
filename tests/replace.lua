@@ -198,6 +198,7 @@ local CASES = {
   { "or go on, but can't give it any more", "library", GIVEN .. "\n", { "n = 1", "n = 9", "size = 1", "size = 2\n  wait 9s" }, 0.5, 1, "3 | <taken> | ! line 11: `cat.hp` has no value yet. If it may be missing, begin with `hp = nothing` in `cat`." },
 
   -- parts
+  { "a part that moved, and its outer one since then", "games", 'car\n  x = 100\n  wheel\n    print "a"\n    wait 0.5s\n    x += 3\n  every 1s\n    x += 10\n    print x wheel.x\n', { '"a"', '"b"' }, 1.7, 1.5, "a | 110 113 | <taken> | b | 120 123 | 130 136" },
   { "the car changes, its wheel goes on", "games", CAR, { '"car"', '"CAR"' }, 2.5, 1.2, "car 110 | wheel 1 110 | car 120 | wheel 2 120 | <taken> | wheel 3 120 | CAR 130" },
   { "the wheel changes", "games", CAR, { '"wheel"', '"WHEEL"' }, 2.5, 1.2, "car 110 | wheel 1 110 | car 120 | wheel 2 120 | <taken> | car 130 | WHEEL 3 130" },
   { "a new part", "games", CAR, { "$", '  lamp\n    print "lamp" x\n' }, 2.5, 1, "car 110 | wheel 1 110 | car 120 | wheel 2 120 | <taken> | lamp 120 | car 130 | wheel 3 130" },
@@ -338,6 +339,7 @@ local P = {
   hears_then = 'loudly\nprint "first"\ncat\n  size = 2\ndog\n  size = 1\nworm\n  size = 1',
   mood = 'print mood\ncat\n  size = 1', mood_then = 'print "now" mood\ncat\n  size = 1',
   dice = 'x = 1\ncat\n  every 1s\n    print (random 1000)', dice_breaks = 'x = 1\nprint (random 1000)\nx = 1 / 0\ncat\n  every 1s\n    print (random 1000)',
+  sorts = 'n = 5\ncat\n  y = 5', sorts_breaks = 'n = 5\ncat\n  y = 5\nn = 10 / 2\ncat.y = 10 / 2\nprint 1 / 0',
   files = 'print "a"\nwrite "a.txt" "b"\nx = 1 / 0',
   snake = 'make bug\nbug\n  wait 0.1s\n  make bug\n  remove', quick = 'x = 1\nwhen x is 1\n  print "quick"', quick_then = 'x = 1\ny = 1\nwhen x is y\n  print "quick"',
   given = 'cat\n  loud = 5\n  both\nwhen key a\n  each cat\n    it.loud = 7', given_then = 'cat\n  loud = 5\n  both\n  print loud\nwhen key a\n  each cat\n    it.loud = 7',
@@ -461,6 +463,13 @@ local function values(H, is)
   is("and is changed while it waits", said(), "<taken> | <taken> | cat | lamp 5 5 | cat")
   run:start(P.hops); on(run, 0.5); replace(P.hops_not); on(run, 1); replace(P.hops_other); on(run, 1)
   is("a thing that comes back has forgotten its old words", said(), "dog | <taken> | <taken> | cat | cat")
+  -- 5 and 5.0 are equal, and what is shown of them is the same. On a Lua with one sort of number there is nothing to see
+  local sort = math.type or function() return "integer" end
+  run, said, replace = open(H, "library")
+  run:start(P.sorts); replace(P.sorts_breaks)
+  local cat = run.T.things[2]
+  is("a refused one leaves each number of the sort it was", ("%s: n %s %s, y %s %s"):format(said(), run.T.main.n, sort(run.T.main.n), cat.y, sort(cat.y)),
+    "<6: Nothing can be divided by 0.>: n 5 integer, y 5 integer")
 end
 
 -- ---------------------------------------------------------------- apps
@@ -571,7 +580,7 @@ for name, source in pairs(P) do for _, app in ipairs { "library", "games", me, "
   if app == "sound" and (name == "quiet" or name == "loud") or app == "games" and (name:find("^moved") or name:find("^steps") or name:find("^level") or name:find("^cut") or name == "snake") or app == me and not (name == "quiet" or name == "loud") then has(app, name, source) end
 end end
 has("games", "x", "x = 1")
-for _, name in ipairs { "quick", "quick_then", "dice", "dice_breaks", "files", "waits", "waits_then", "waits_again", "hops", "hops_not", "hops_other" } do has("library", name, P[name]) end
+for _, name in ipairs { "quick", "quick_then", "dice", "dice_breaks", "files", "sorts", "sorts_breaks", "waits", "waits_then", "waits_again", "hops", "hops_not", "hops_other" } do has("library", name, P[name]) end
 for i, source in ipairs(OTHERS) do has("library", "other " .. i, source) end
 has("library", "asks_a", P.asks_a)
 has("library", "x", "x = 1"); has("library", "ticks", TICKS); has("library", "mood", MOOD); has("sound", "x", "x = 1"); has("sound", "x2", "x = 2")

@@ -3,7 +3,7 @@
 --   source(path), expected(path), files(folder, ending), file(path), out(line), make(T, source, options, app): what `start` of a run needs (`load` in
 --   host.lua; app: its name, if it isn't just the last one of T), program(app, source) and from_file(app, source): what the compiler made, loaded; sound(app, source): the same for a sound;
 --   ready(app, source, files): made ready ahead (ready.lua), and loaded. files: "tools.tell" -> text, for what it `use`s
--- A suite is a file that gives { main = function(H), slips = function(H), long = "long", "longest", "chance" or "hosted" if its main takes long, small = { [app] = { name = source } }, app = its stand-in }.
+-- A suite is a file that gives { main = function(H), slips = function(H), long = "long", "longest", "chance" or "hosted" if its main takes long, small = { [app] = { name = source } }, app = its stand-in, apps = more of them: "tests/saved puts" is `puts` in there }.
 -- Every small program a suite starts stands in its `small`, so it can be built ahead, and in its list `ready` each { app, source, files } that comes with files. `app` is what the words.lua of an app gives (kit.lua), with words of its own.
 return function(H)
   local count, failed, ran, names = 0, 0, {}, {}
@@ -40,11 +40,14 @@ return function(H)
   local IN_HOST, moved = "^in the host: ", {}
   local function named(app)
     if not app:find(IN_HOST) then return app, fetch end
-    return (app:gsub(IN_HOST, "")), function(path)
+    local name = app:gsub(IN_HOST, "")
+    moved[name] = moved[name] or {}
+    local own = moved[name]                                          -- which settings are in it goes by the app that runs, also for one that it uses
+    return name, function(path)
       local r = fetch(path)
       if not path:find("/words$") then return r end
-      moved[r] = moved[r] or H.module("tests/in_host").moved(r)
-      return moved[r]
+      own[r] = own[r] or H.module("tests/in_host").moved(r, name)
+      return own[r]
     end
   end
   -- a runtime with that app in it and nobody who runs it
@@ -86,13 +89,15 @@ return function(H)
     if run.offers.shows then function T.shown() return table.concat(run:look("shows"), " | ") end end
     return run, T, all.hears
   end
-  local OWN = { "clean", "word", "separate", "units", "language", "kit", "vocabulary", "plain", "names", "own", "mistakes", "remarks", "off", "found", "stopped", "time", "maths", "run", "once", "planted", "meant", "small", "rules", "shake", "differences", "sound", "sound_page", "suggest", "inside", "ready", "texts", "replace", "replace_all", "cards", "cards_all", "cut", "in_host" }
+  local OWN = { "clean", "word", "separate", "units", "language", "kit", "vocabulary", "plain", "names", "own", "mistakes", "remarks", "off", "found", "stopped", "later", "time", "along", "held", "together", "maths", "run", "once", "planted", "meant", "small", "rules", "shake", "differences", "sound", "sound_page", "suggest", "inside", "ready", "texts", "replace", "replace_all", "cards", "cards_all", "saved", "saved_all", "cut", "in_host" }
+  H.own_suites = OWN                                                 -- tests/clean holds it against the folder
   local function apps(only) return only and { not only:find("/") and only or nil } or H.apps() end
   function H.suites(only)                                            -- all, or those of one app, or one of Tell's own: "tests/names"
     local r = {}
     if not only then for _, name in ipairs(OWN) do r[#r + 1] = "tests/" .. name end elseif only:find("/") then r[1] = only end
     for _, app in ipairs(apps(only)) do r[#r + 1] = "apps/" .. app .. "/tests" end
     for i, path in ipairs(r) do local s = H.module(path); r[i] = { path = path, suite = s }; if s.app then standins[path] = s.app end
+      for name, other in pairs(s.apps or {}) do standins[path .. " " .. name] = other end
       if type(s.small) == "function" then s.small = s.small(H) end end
     return r
   end

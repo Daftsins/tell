@@ -187,7 +187,9 @@ local function first_value(P, m, v)
   -- an app may put one more there at any time, and give it other values
   if P.app.puts and scope ~= main then return nil end
   local who = owner(P, m, v)
-  if not who then return nil end
+  -- or give values that were reached before, to a thing or to the program. At the left edge a setting of things is none
+  local setting = P.app.settings[v]
+  if not who or P.app.saves and (who.vars[v] or setting and (setting.whole or who ~= main)) then return nil end
   if (who == main and scope ~= main or not who.vars[v]) and not there_from_start(P, scope, who) then return nil end
   local it
   for _, c in ipairs(P.changes) do
@@ -196,7 +198,6 @@ local function first_value(P, m, v)
       it = c
     end
   end
-  local setting = P.app.settings[v]
   if setting and setting.outside and (setting.whole or who ~= main) then return nil end      -- the host may change it
   if who.vars[v] then if it then return it.sort, it.x, it.raw end return nil end
   if it then return nil end

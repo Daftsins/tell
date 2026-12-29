@@ -9,7 +9,7 @@
 --   On line 3 Tell remarks: ...            the same for each remark: the program runs, and that line may not be meant so
 -- What the page doesn't say didn't happen. With no `On line` nothing may be told, and with no `It prints:` nothing may be printed.
 local PAGE = "RULES.md"
-local PROMISED = "tests/promised/RULES.md"                           -- the page of 1.1. Each rule and each program on it stays: people and the skill find them by their heading
+local PROMISED = "tests/promised/RULES.md"                           -- the page of the last version that is out, 1.2. Each rule and each program on it stays: people and the skill find them by their heading
 local WIDE = 40                                                      -- letters of a code line: the longest on apps/library/WORDS.md, which the window shows unbroken
 local AFTER, QUIET = 10, 5                                           -- seconds played after the last answer, and how many of them nothing may happen in. Chosen for this page: no example may take longer than 5
 local APPS = { { "window", 2 }, { "library", 0 } }                   -- where it runs, and how long the person thinks. How fast one types may change nothing
@@ -249,7 +249,7 @@ local function page(H, label, path, language, whose)
   end
   table.sort(missed); H.check(label .. ": a word without an example is noticed", #missed == 0, table.concat(missed, " "))
 end
--- what stands on the page of 1.1 and not on this one: a heading, or a program with what it did. The words of a message aren't promised, but its line is
+-- what stands on the page of 1.2 and not on this one: a heading, or a program with what it did. The words of a message aren't promised, but its line is
 local function lost(old, new)
   local rules, stands, r, said = {}, {}, {}, {}
   local function does(e)
@@ -275,8 +275,8 @@ local function promised(H)
   local source, was = H.source(PAGE), H.source(PROMISED)
   local old, wrong = examples(was)
   local gone = lost(old, (examples(source)))
-  H.check("rules: nothing of 1.1 is lost", #wrong == 0 and #old > 0 and #gone == 0, table.concat(#wrong > 0 and wrong or gone, " | "))
-  -- does this notice it? Of the page of 1.1 each heading, each program, each result and each line of a message is changed, one at a time
+  H.check("rules: nothing of 1.2 is lost", #wrong == 0 and #old > 0 and #gone == 0, table.concat(#wrong > 0 and wrong or gone, " | "))
+  -- does this notice it? Of the page of 1.2 each heading, each program, each result and each line of a message is changed, one at a time
   local lines, missed = {}, {}
   for l in (was .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = l end
   local function noticed(at, to, what)

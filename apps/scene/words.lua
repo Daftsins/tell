@@ -2,12 +2,13 @@
 -- In a real editor the engine has the objects. Here it is the table `scene`.
 -- Whoever draws the room reads the offer `lines`, all of it each time:
 --   kind NAME                  a thing of the program, so `add` can bring one more
---   object N on|off X Y LIGHT CALLED TEXT    off: the program has no lines for it. CALLED: `lamp 2`
+--   object N on|held|off X Y LIGHT CALLED TEXT    held: it stands still. off: the program has no lines for it.
+--                              CALLED: `lamp 2`
 --   row N NAME KIND own|line FROM TO M VALUE     below its object: a value on its card. KIND is empty if Tell can't
 --                              know it. own: set on the card, line: as its lines say. FROM, TO: how far a number goes,
 --                              empty if it has no end. M: the object that it holds, or 0
 --   word N NAME VALUES         below its rows: a word for `do`, and the names of its values
---   answer N yes|no TEXT       what became of the last `card` or `do`, and for which object
+--   answer N yes|no TEXT       what became of the last `card`, `do` or `hold`, and for which object
 -- and sends the events at the end. How values stand in a line: wire.lua.
 local ROOM, BRIGHTEST = { x = 400, y = 300 }, 10                     -- chosen 2026-12-26
 local AT_FIRST = { { "door", 50, 110 }, { "lamp", 130, 70 }, { "lamp", 200, 70 }, { "lamp", 270, 70 },
@@ -61,6 +62,7 @@ local function room_of(app)
   local scene, last, count = {}, 0, {}                               -- scene: N -> an object. count: for each name
   local number_of = app.memory()                                     -- thing -> the N of its object
   app.on("new", function(thing, n) number_of[thing] = n end)         -- n: from `app.put`, so its lines know its place
+  app.on("gone", function(thing) number_of[thing] = nil end)
   local room = { scene = scene, kinds = {}, answer = nil }           -- kinds: the things of all programs so far
   function room.object(thing) return scene[number_of[thing]] end
   function room.is_there(o) return o.thing ~= nil and not app.gone(o.thing) end      -- has the program lines for it?
@@ -115,8 +117,15 @@ local function events(app, room, set)
     local ok, why = set(o, name, text)
     room.answer = not ok and { "answer", o.n, false, why } or nil
   end)
+  local NO_LINES = "The program has no lines for `%s`."
+  -- `move` still moves a held one, for that is the hand of the person. A word for it isn't done, and `app.let` says why
+  event("hold", { { "still", "yes or no" } }, function(o, still)
+    local ok, why = nil, NO_LINES:format(o.name)
+    if room.is_there(o) then ok, why = (still and app.hold or app.let_go)(o.thing) end
+    room.answer = not ok and { "answer", o.n, false, why } or nil
+  end)
   event("do", { { "text", "text" } }, function(o, text)
-    local ok, why = nil, ("The program has no lines for `%s`."):format(o.name)
+    local ok, why = nil, NO_LINES:format(o.name)
     if room.is_there(o) then
       ok, why = words_of(app, text)
       if ok then ok, why = app.let(o.thing, ok, (table.unpack or unpack)(why)) end
@@ -158,7 +167,8 @@ local function offer(app, room)
   end
   local function show(r, o)
     local there, rows, has = room.is_there(o), room.rows(o), {}
-    r[#r + 1] = { "object", o.n, there and "on" or "off", o.x, o.y, there and o.thing.light or 0, o.called,
+    local how = there and (app.held(o.thing) and "held" or "on") or "off"
+    r[#r + 1] = { "object", o.n, how, o.x, o.y, there and o.thing.light or 0, o.called,
       there and o.thing.text or "" }
     for _, row in ipairs(rows) do has[row.name] = true end
     for _, name in ipairs { "x", "y" } do                            -- a place is on every card, also without a line
@@ -170,7 +180,7 @@ local function offer(app, room)
       r[#r + 1] = { "row", o.n, row.name, row.kind or "", own, row.from or "", row.to or "", n, text }
     end
     for _, whose in ipairs(there and { o.thing, "Program" } or {}) do      -- it does those of the left edge too
-      for _, w in ipairs(app.taught(whose)) do
+      for _, w in ipairs(app.taught(whose) or {}) do
         r[#r + 1] = { "word", o.n, w.name, table.concat(w.takes, " ") }
       end
     end
@@ -186,7 +196,7 @@ local function offer(app, room)
   end }
 end
 
-return { name = "scene", kit = 3, goes_on = true, uses = { "library" }, without = { "print", "ask" },
+return { name = "scene", kit = 4, goes_on = true, uses = { "library" }, without = { "print", "ask" },
   setup = function(app)
   local room = room_of(app)
   words(app, function(thing)

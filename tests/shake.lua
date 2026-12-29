@@ -36,16 +36,33 @@ local function damage(source, random)
   end
   return table.concat(lines, "\n")
 end
-local function programs(H)                                           -- { app, source } of all there are
+local function programs(H)                                           -- { app, source, a number for the text } of all there are
   local r = {}
   for _, folder in ipairs { "apps", "tests" } do for _, path in ipairs(H.files(folder, ".tell")) do r[#r + 1] = { H.app_of(path), H.source(path) } end end
   for _, path in ipairs(H.files("tests/small", ".lua")) do for _, c in ipairs(H.module((path:gsub("%.lua$", "")))) do r[#r + 1] = { "print", c[2] } end end
+  for _, p in ipairs(r) do p[3] = H.sum(p[1] .. "\n" .. p[2]) end
   return r
+end
+-- Which one a seed picks: each program draws a lot of its own from its text and the seed, and the lowest has it. So one more program, or one less, changes only
+-- the picks that it gets or had itself, and all others stay as they were
+local PRIME = 2147483647                                             -- as in `H.seeded`
+local function lot(text, seed)
+  local x = (text + seed * 7919) % PRIME * 16807 % PRIME
+  for _ = 1, 2 do x = (x + (x % 65536) * math.floor(x / 65536)) % PRIME * 16807 % PRIME end      -- its halves times each other, or lots would lie in one row for each seed
+  return x
+end
+local function pick(list, seed)
+  local best, lowest
+  for _, p in ipairs(list) do
+    local x = lot(p[3], seed)
+    if not lowest or x < lowest then best, lowest = p, x end
+  end
+  return best
 end
 local function make(H, list, seed)
   local random = H.seeded(seed)
   for _ = 1, 5 do random() end                                       -- seeds side by side begin alike
-  local p = list[random(#list)]
+  local p = pick(list, seed)
   return p[1], damage(p[2], random), p[2]
 end
 local function foul(text)                                            -- Lua's words, outside what the person typed

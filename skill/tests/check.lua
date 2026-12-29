@@ -1,5 +1,5 @@
 -- <lua5.4> skill/tests/check.lua TASK ANSWER     from Tell's folder: is every fact of that task a yes? ANSWER is a folder with
---   `mine.tell` in it (13: `words.lua` and `clouds.tell`, 14: `words.lua` and `host.lua`), or a program. One line for each fact. Ends with 1 if one is a no.
+--   `mine.tell` in it (13: `words.lua` and `clouds.tell`, 14: `words.lua` and `host.lua`, 15: these and `garden.tell`), or a program. One line for each fact. Ends with 1 if one is a no.
 -- <lua5.4> skill/tests/check.lua play TASK       what comes out of the program of an explanation, for the second judge
 -- Programs are played through tests/host.lua, and the facts are looked for in what comes out: what is asked, printed, told,
 -- and every thing in the picture. No name that a program gave counts. The facts stand in tasks.md.
@@ -640,6 +640,207 @@ local function inside_says(inside, part, which)
   if not any then for _, n in ipairs(which) do fact(n, false, said:sub(1, 300)) end end
   if not fine and any then fact(0, not said:find("mistakes: no"), said) end
 end
+-- ---------------------------------------------------------------- the garden, inside a copy of Tell that has it
+-- Their host does `new`, and in another process `load`. Each time goes on in pieces of a step, and what `garden` gives is noted after each. When the
+-- host is done the check goes on with the same run. `noted.lua` has what was so when the file was written. way: `new`, `load`, or `own new`, `own load`
+-- with their own program: then only what every garden has is looked at
+local STEP = 1 / STEPS
+local GARDEN = [[
+days = 0
+planted = 0
+newest = nothing
+every 1s
+  days += 1
+  print "day {days}, planted {planted}, the newest is gone: {newest is nothing}"
+flower
+  height = 1
+  here = no
+  if not here
+    here = yes
+    planted += 1
+    newest = me
+  every 1s
+    print "here {height}"
+  repeat
+    wait 2s
+    grow 2
+]]
+local function garden_of(run)                                        -- { { number, height, asleep } }, or nothing and why
+  local fine, all = pcall(run.look, run, "garden")
+  if not fine or type(all) ~= "table" then return nil, "`garden` gives " .. tostring(all) end
+  local r = {}
+  for i, v in pairs(all) do
+    if type(i) ~= "number" or type(v) ~= "table" or type(v.number) ~= "number" or type(v.height) ~= "number" or type(v.asleep) ~= "boolean" then
+      return nil, "one in `garden` has not number, height and asleep" end
+    r[i] = { number = v.number, height = v.height, asleep = v.asleep }
+  end
+  return r
+end
+local function shown_garden(all)
+  local r = {}
+  for i, v in ipairs(all or {}) do r[i] = ("%g: %g%s"):format(v.number, v.height, v.asleep and " asleep" or "") end
+  return table.concat(r, ", ")
+end
+local function played_host(way)                                      -- does their host. Gives what became of it
+  local real, open, exit = dofile, io.open, os.exit
+  local g = { rows = {}, prints = {}, wrong = {}, SECOND = nil }
+  function g.now() return g.run:reached() / g.SECOND end
+  function g.note()
+    local all, why = garden_of(g.run)
+    g.why = g.why or why; g.rows[#g.rows + 1] = { at = g.now(), all = all or {} }
+  end
+  function g.go_to(time)
+    time = math.floor(time + 0.5)
+    while g.run:reached() < time do g.run:go_to(math.min(time, math.floor(g.run:reached() + STEP * g.SECOND + 0.5))); g.note() end
+  end
+  function g.go(seconds) g.go_to(g.run:reached() + seconds * g.SECOND) end
+  local function wrapped(run)
+    g.run = run
+    local own = { go_to = function(_, time) g.go_to(time) end, step = function() run:step(); g.note() end, stop = function() end }
+    for _, name in ipairs { "start", "replace", "reload" } do own[name] = function(_, source)
+      local all = { run[name](run, source) }
+      if all[1] then g.source = source else g.wrong[#g.wrong + 1] = ("line %s: %s"):format(tostring(all[2]), tostring(all[3])) end
+      return (table.unpack or unpack)(all, 1, 5)
+    end end
+    return setmetatable({}, { __index = function(_, k)
+      if own[k] or type(run[k]) ~= "function" then return own[k] or run[k] end
+      return function(_, ...) return run[k](run, ...) end
+    end })
+  end
+  function dofile(path)
+    local v = real(path)
+    if type(path) ~= "string" or not path:find("tell%.lua$") then return v end
+    g.SECOND = v.SECOND
+    return setmetatable({ open = function(options)
+      local hears, all = {}, {}
+      for k, fn in pairs(options.hears or {}) do hears[k] = fn end
+      for k, x in pairs(options) do all[k] = x end
+      local shows = hears.print or function() end
+      hears.print = function(text) g.prints[#g.prints + 1] = { at = g.run and g.now() or 0, text = tostring(text) }; shows(text) end
+      for _, k in ipairs { "problem", "bug" } do hears[k] = function(...) g.wrong[#g.wrong + 1] = table.concat({ k, tostring(({ ... })[1]), tostring(({ ... })[2]) }, " ") end end
+      all.hears = hears
+      return wrapped(v.open(all))
+    end }, { __index = v })
+  end
+  function io.open(path, how)
+    if g.run and how and how:find("^[wa]") then g.saved = { all = garden_of(g.run), prints = #g.prints, at = g.now() } end
+    return open(path, how)
+  end
+  function os.exit(code) error({ code = code }, 0) end
+  arg = { [0] = "apps/garden/host.lua", way }
+  local fine, why = xpcall(function() real("apps/garden/host.lua") end, function(e) return type(e) == "table" and e or debug.traceback(tostring(e)) end)
+  dofile, io.open, os.exit = real, open, exit
+  local code = type(why) == "table" and why.code
+  if not fine and not (code == 0 or code == true) then g.wrong[#g.wrong + 1] = type(why) == "table" and "it ends with " .. tostring(code) or tostring(why) end
+  return g
+end
+local function flower(row, n) for _, v in ipairs(row.all) do if v.number == n then return v end end return {} end
+-- Goes on until that flower is higher, at most so many seconds. Gives how many it took
+local function until_higher(g, n, most_seconds)
+  local was, from = flower(g.rows[#g.rows], n).height, g.now()
+  while g.now() < from + most_seconds and flower(g.rows[#g.rows], n).height == was do g.go(STEP) end
+  return flower(g.rows[#g.rows], n).height ~= was and g.now() - from or nil
+end
+local LATE = 2.5 * STEP                                              -- an event is heard with the next step, both to sleep and to wake
+local function near(got, want) return got and math.abs(got - want) <= LATE end
+-- 2: the first flower sleeps in the middle of its wait
+local function sleeps(g)
+  local before = #g.rows
+  fact(2, until_higher(g, 1, 3), "flower 1 doesn't grow by itself any more"); g.go(0.7)
+  local was = flower(g.rows[#g.rows], 1).height
+  g.run:send("sleep", 1); g.go(3)
+  local now = flower(g.rows[#g.rows], 1); fact(2, now.asleep == true and now.height == was, "asleep for 3 s: " .. shown_garden(g.rows[#g.rows].all))
+  g.run:send("wake", 1)
+  local took = until_higher(g, 1, 4); fact(2, near(took, 1.3), ("1.3 s of its wait were left, and it took %s"):format(tostring(took)))
+  fact(2, flower(g.rows[#g.rows], 1).height == was + 2 and flower(g.rows[#g.rows], 1).asleep == false, "awake: " .. shown_garden(g.rows[#g.rows].all))
+  local last, at = nil, nil                                          -- the third one grows every 2 s all the time
+  for i = before, #g.rows do
+    local v = flower(g.rows[i], 3)
+    if last and v.height ~= last then
+      fact(2, v.height == last + 2 and (not at or near(g.rows[i].at - at, 2)), ("flower 3 noticed it: at %.2f s it is %s"):format(g.rows[i].at, tostring(v.height))); at = g.rows[i].at end
+    last = v.height
+  end
+  fact(2, at, "flower 3 doesn't grow")
+end
+local function all_there(g, from)                                    -- 4: three, in order, in every row
+  for i = from, #g.rows do
+    local r = g.rows[i]
+    fact(4, #r.all == 3 and r.all[1].number == 1 and r.all[2].number == 2 and r.all[3].number == 3, ("at %.2f s: %s"):format(r.at, shown_garden(r.all)))
+  end
+end
+local function soon(g) for i, r in ipairs(g.rows) do if r.at >= SOON / STEPS - 1e-9 then return i end end end
+local function counted(prints, from, to)                             -- the lines of `GARDEN` there: how many flowers print, and what the edge says
+  local n, edge = 0, nil
+  for _, p in ipairs(prints) do if p.at >= from and p.at < to then if p.text:find("^here ") then n = n + 1 else edge = p.text end end end
+  return n, edge
+end
+-- 3 to 6: what `GARDEN` shows after loading
+local function loaded(g, was, first)
+  local day = tonumber(was.edge:match("^day (%d+)"))
+  local n, edge = counted(g.prints, 0.9, 1.1)
+  fact(3, day and edge == ("day %d, planted 3, the newest is gone: no"):format(day + 1), ("the left edge said `%s` at the save, and then `%s`"):format(was.edge, tostring(edge)))
+  fact(4, n == 2, ("%d flowers do their lines, and two are awake"):format(n))
+  local function awake() for i = first, #g.rows do if flower(g.rows[i], 2).asleep == false then return i end end end
+  if not awake() then g.run:send("wake", 2) end
+  g.go(2.5)
+  local at, two = awake(), flower({ all = was.all }, 2).height
+  if not (at and two) then fact(5, false, "flower 2 doesn't wake up") return end
+  for i = first, #g.rows do
+    local r, h = g.rows[i], flower(g.rows[i], 2).height
+    local slept = r.at - g.rows[at].at                               -- its lines began anew, one step was done, and then it was held
+    if slept < 1.9 then fact(5, h == two, ("%.2f s after it woke up it is %s high, and it was %g"):format(slept, tostring(h), two))
+    elseif slept > 2.1 and slept < 3.9 then fact(5, h == two + 2, ("%.2f s after it woke up it is %s high, and it was %g"):format(slept, tostring(h), two)) end
+  end
+  local source, changed = g.source:gsub("height = 1", "height = 20"); assert(changed == 1)
+  local days = select(2, counted(g.prints, g.now() - 1.05, g.now() + 1))
+  local ok, line, text = g.run:replace(source)
+  fact(6, ok, ("not taken, line %s: %s"):format(tostring(line), tostring(text))); g.go(SOON / STEPS)
+  for n = 1, 3 do fact(6, flower(g.rows[#g.rows], n).height == 20, "with `height = 20` typed: " .. shown_garden(g.rows[#g.rows].all)) end
+  local from = g.now(); g.go(1.05)
+  local _, then_ = counted(g.prints, from - SOON / STEPS, g.now() + 1)
+  local a, b = tonumber((days or ""):match("%d+")), tonumber((then_ or ""):match("%d+"))
+  fact(6, a and b and (b == a + 1 or b == a + 2), ("the days don't go on: `%s`, then `%s`"):format(tostring(days), tostring(then_)))
+end
+function INSIDE.garden(way)
+  local own = way:find("^own ") ~= nil; way = way:match("%a+$")
+  if way == "new" and not own then
+    local app = dofile("apps/garden/words.lua")
+    fact(1, type(app) == "table" and app.kit == 4 and app.saves == true, "kit = " .. tostring(app.kit) .. ", saves = " .. tostring(app.saves))
+  end
+  local g = played_host(way)
+  local function wrong() fact(7, #g.wrong == 0, table.concat(g.wrong, " | ")); fact(4, not g.why, g.why) end
+  wrong(); if not g.run or not g.rows[1] then fact(7, false, "it plays nothing") return end
+  if way == "new" then
+    local at = g.saved
+    if not at then fact(7, false, "it writes no file") return end
+    all_there(g, soon(g) or 1); fact(2, flower(at, 2).asleep == true and flower(at, 1).asleep == false and flower(at, 3).asleep == false, "at the save: " .. shown_garden(at.all))
+    local f = assert(io.open("noted.lua", "w")); f:write("return { edge = ", ("%q"):format(at.prints > 0 and select(2, counted(g.prints, 0, at.at + STEP)) or ""), ", all = {")
+    for _, v in ipairs(at.all or {}) do f:write(("{ number = %d, height = %.17g, asleep = %s },"):format(v.number, v.height, tostring(v.asleep))) end f:write("} }"); f:close()
+    if not own then sleeps(g); all_there(g, soon(g) or 1); wrong() end
+    return
+  end
+  local was, first = dofile("noted.lua"), nil
+  if g.now() < 2.5 then g.go(2.5 - g.now()) end                       -- a new run begins at 0
+  first = soon(g); local row = g.rows[first]
+  for _, v in ipairs(was.all) do
+    fact(3, flower(row, v.number).height == v.height, ("flower %d was %g high at the save, and it is %s"):format(v.number, v.height, tostring(flower(row, v.number).height))) end
+  fact(5, flower(row, 2).asleep == true and flower(row, 1).asleep == false and flower(row, 3).asleep == false, "loaded: " .. shown_garden(row.all))
+  if not own then loaded(g, was, first) end
+  all_there(g, first); wrong()
+end
+check["15"] = function(_, _, folder)
+  local tell, inside = copy()
+  local app = tell .. "/apps/garden"
+  local here = run_it(("mkdir %s && cp -R %s/. %s/"):format(quoted(app), quoted(folder), quoted(app)))
+  for _, name in ipairs { "words.lua", "host.lua", "garden.tell" } do if not here or not read(app .. "/" .. name) then
+    for n = 1, 7 do fact(n, false, "there is no " .. name) end return end end
+  for _, way in ipairs { "new", "load" } do                          -- as they are typed, and nothing of the check in it
+    local fine, said = run_it(inside .. "apps/garden/host.lua " .. way); fact(7, fine, way .. ": " .. said:sub(-400)) end
+  inside_says(inside, "garden 'own new'", { 2, 4, 7 }); inside_says(inside, "garden 'own load'", { 3, 4, 5, 7 })
+  local f = assert(io.open(app .. "/garden.tell", "w")); f:write(GARDEN); f:close()
+  inside_says(inside, "garden new", { 1, 2, 4, 7 }); inside_says(inside, "garden load", { 3, 4, 5, 6, 7 })
+  run_it("rm -rf " .. quoted(tell))
+end
 check["14"] = function(_, _, folder)
   local tell, inside = copy()
   local app = tell .. "/apps/flags"
@@ -727,8 +928,8 @@ else
   local before = read(HERE .. "/tasks/" .. WHAT .. ".tell")
   local source = read(WHERE:find("%.tell$") and WHERE or WHERE .. "/mine.tell")
   if shown[WHAT] then fact(0, source == before, "mine.tell isn't what it was")
-  elseif not check[WHAT] then print("Which task? 1 to 14") os.exit(1)
-  elseif not source and WHAT ~= "13" and WHAT ~= "14" then fact(0, false, "there is no mine.tell")
+  elseif not check[WHAT] then print("Which task? 1 to 15") os.exit(1)
+  elseif not source and tonumber(WHAT) < 13 then fact(0, false, "there is no mine.tell")
   else check[WHAT](source, before, folder) end
 end
 local bad = false

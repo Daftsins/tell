@@ -87,6 +87,7 @@ local function knows_empty(P, m, a)
 end
 -- `n = load "visits"`, `n += 1`: nothing is there until `save` has run (`empty_until`), and nothing and 1 is a list
 local function starts_empty(P, a, who)
+  if P.app.saves then return end                                     -- an app may have given it one that was saved
   local from, times, words = P.root.lines[who.vars[a]], 0, P.app.words
   -- nearly always it begins with something else, so nobody has to look through the program
   local w = from and is(from.p[2], "=") and #from.p == 4 and name_at(from.p, 3) and words[from.p[3].v]

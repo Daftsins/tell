@@ -148,12 +148,33 @@ It prints:
 
     on
 
+A note may have a minus too, so you can put one in front of each line of a block.
+
+    - -- twice, to be sure
+    - print "a"
+    - print "a"
+    print "b"
+
+It prints:
+
+    b
+
 Tell still checks a line that is off, so it works when you take the minus away.
 
     - prnt 5
     print "on"
 
 On line 1 Tell says: There is no word `prnt`. Did you mean `print`?
+
+So two things or two words can't have one name, also if one of them is off. Without the minus there would be two.
+
+    - teach jump
+      print "hop"
+    teach jump
+      print "hop hop"
+    jump
+
+On line 3 Tell says: `teach jump` is here twice.
 
 A line that is off also gives no value.
 
@@ -1879,6 +1900,17 @@ A word may do itself 1000 times, one inside the other. After that it is a mistak
     count 1
 
 On line 3 Tell says: `count` does itself more than 1000 times, one inside the other, and that is too deep. To do something many times, use `repeat`.
+
+The word in the message is the one that came too much. If a word does others on its way round, it may be one of those: here `f` goes round, and `half` is named.
+
+    teach half n
+      give n / 2
+    teach f n
+      if (half n) > 0
+        f (n - 1)
+    f 5000
+
+On line 4 Tell says: `half` does itself more than 1000 times, one inside the other, and that is too deep. To do something many times, use `repeat`.
 
 When lines start each other again and again and no time goes by, Tell stops them after about 1000 rounds. A `when` that was stopped like this doesn't look again.
 

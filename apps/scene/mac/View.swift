@@ -4,7 +4,7 @@ import AppKit
 
 /// What one step says. Two that are equal look the same
 private struct Seen: Equatable {
-    struct Object: Equatable { let number: Int, there: Bool, x: Double, y: Double, light: Double, called: String, text: String }
+    struct Object: Equatable { let number: Int, there: Bool, held: Bool, x: Double, y: Double, light: Double, called: String, text: String }
     struct Row: Equatable { let name: String, kind: String, own: Bool, from: Double?, to: Double?, holds: Int, value: String }
     struct Answer: Equatable { let number: Int, right: Bool, text: String }
     var kinds: [String] = [], objects: [Object] = [], rows: [Int: [Row]] = [:], words: [Int: [Words.Row]] = [:], answer: Answer?
@@ -13,7 +13,7 @@ private struct Seen: Equatable {
         for l in all {
             func cut(_ most: Int) -> [String] { l.split(separator: " ", maxSplits: most, omittingEmptySubsequences: false).map { Run.plain($0) } }
             if l.hasPrefix("kind ") { kinds.append(cut(1)[1]) }
-            if l.hasPrefix("object ") { let p = cut(7); objects.append(Object(number: Int(p[1])!, there: p[2] == "on", x: Double(p[3])!, y: Double(p[4])!, light: Double(p[5])!, called: p[6], text: p[7])) }
+            if l.hasPrefix("object ") { let p = cut(7); objects.append(Object(number: Int(p[1])!, there: p[2] != "off", held: p[2] == "held", x: Double(p[3])!, y: Double(p[4])!, light: Double(p[5])!, called: p[6], text: p[7])) }
             if l.hasPrefix("row ") { let p = cut(8); rows[Int(p[1])!, default: []].append(Row(name: p[2], kind: p[3], own: p[4] == "own", from: Double(p[5]), to: Double(p[6]), holds: Int(p[7])!, value: p[8])) }
             if l.hasPrefix("word ") { let p = cut(3); words[Int(p[1])!, default: []].append(Words.Row(kind: "own", name: p[2], help: "a word that your program teaches.", example: p[2] + (p[3].isEmpty ? "" : " " + p[3]))) }
             if l.hasPrefix("answer ") { let p = cut(3); answer = Answer(number: Int(p[1])!, right: p[2] == "yes", text: p[3]) }
@@ -63,7 +63,7 @@ private final class Room: Flipped {
     private func draw(_ o: Seen.Object) {
         let m = spot(o.x, o.y), u = Self.shape / 16, name = String(o.called.prefix { $0 != " " }), chosen = o.number == picked
         func at(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: m.x + (x - 8) * u, y: m.y + (y - 8) * u) }
-        let ink = o.there ? Style.bone : Style.rule, light = CGFloat(o.light / Self.brightest)
+        let ink = !o.there ? Style.rule : o.held ? Style.dim : Style.bone, light = CGFloat(o.light / Self.brightest)
         let path = Style.poly((Self.shapes[name] ?? [(2, 2), (14, 2), (14, 14), (2, 14)]).map { let p = at($0.0, $0.1); return (p.x.rounded() + 0.5, p.y.rounded() + 0.5) })
         (Style.bg.blended(withFraction: light, of: Style.number) ?? Style.bg).setFill(); path.fill(); ink.setStroke(); path.lineWidth = 1; path.stroke()
         ink.setFill()
@@ -80,6 +80,11 @@ private final class Room: Flipped {
         }
         write(o.text, Style.word, Style.text, m.y - Self.shape / 2 - 22)
         write(o.called, chosen ? Style.name : Style.word, chosen ? Style.product : ink, m.y + Self.shape / 2 + 4)
+        if o.held {                                                      // two lines, as on a button for a pause. They go where the name ends
+            let font = chosen ? Style.name : Style.word, right = min(bounds.width - 2 * Style.gap, m.x + min(Style.width(o.called, font), 4 * Style.row) / 2)
+            (chosen ? Style.product : ink).setFill()
+            for x in [5.0, 9.0] { NSRect(x: right.rounded() + x, y: m.y + Self.shape / 2 + 8, width: 1, height: 8).fill() }
+        }
         if chosen { Style.frame(NSRect(x: m.x - 22, y: m.y - 20, width: 44, height: 40).integral, Style.product) }
     }
     override func draw(_ dirty: NSRect) {
@@ -211,9 +216,12 @@ final class SceneView: Flipped, Pane {
     private lazy var add = Control(.box, "add", hint: "brings one more into the room: any thing of your program.") { [weak self] in self?.chooseKind() }
     private lazy var take = Control(.box, "take away", hint: "the picked one leaves the room.") { [weak self] in self.map { $0.send("take \($0.picked ?? 0)") } }
 
+    private static let stands = "it stands still in the middle of its lines, and all others go on."
+    private lazy var hold = Control(.box, "hold", hint: Self.stands) { [weak self] in self.map { me in if let o = me.seen.object(me.picked) { me.wrong = nil; me.send("hold \(o.number) \(o.held ? "no" : "yes")") } } }
+
     init() {
         scroll = scroller(inside); super.init(frame: .zero)
-        [room, title, scroll, tell, add, take].forEach(addSubview)
+        [room, title, scroll, tell, add, take, hold].forEach(addSubview)
         room.pick = { [weak self] in self?.pick($0) }
         room.move = { [weak self] n, x, y in self?.send("move \(n) \(Int(x)) \(Int(y))") }
         tell.give = { [weak self] text in self.map { if let n = $0.picked { $0.wrong = nil; $0.send("do \(n) " + Run.written(text)) } } }
@@ -249,8 +257,13 @@ final class SceneView: Flipped, Pane {
             rows = its.map { CardRow($0, value(picked!, $0), of: picked!) }; rows.forEach(inside.addSubview); at = min(at, stops.count - 1); needsLayout = true
         }
         zip(rows, its).forEach { $0.show($1) }
+        let held = object?.there == true && object?.held == true
+        if held != (hold.title == "go on") {
+            hold.title = held ? "go on" : "hold"; hold.hint = held ? "it goes on from where it was." : Self.stands; needsLayout = true
+            if hold.hovered { Control.onHover(hold) }
+        }
         title.title = object?.called ?? "no card"; title.status = object.map { $0.there ? "" : "no lines in the program" } ?? ""
-        scroll.isHidden = object == nil; tell.isHidden = object?.there != true; take.enabled = object != nil; add.enabled = !seen.kinds.isEmpty; needsDisplay = true
+        scroll.isHidden = object == nil; tell.isHidden = object?.there != true; take.enabled = object != nil; hold.enabled = object?.there == true; add.enabled = !seen.kinds.isEmpty; needsDisplay = true
     }
     private func value(_ of: Int, _ row: Seen.Row) -> NSView? {          // what one changes it with
         func give(_ text: String) { send("card \(of) \(row.name) " + Run.written(text)) }
@@ -303,7 +316,7 @@ final class SceneView: Flipped, Pane {
     private func closeList() { list?.removeFromSuperview(); list = nil }
 
     // the keys: tab goes from one stop to the next, and what has them is in a frame
-    private var stops: [NSView] { [room] + rows.compactMap(\.value) + (tell.isHidden ? [] : [tell]) + [add, take].filter(\.enabled) }
+    private var stops: [NSView] { [room] + rows.compactMap(\.value) + (tell.isHidden ? [] : [tell]) + [add, take, hold].filter(\.enabled) }
     private func go(_ to: Int) {
         let all = stops; at = (to + all.count) % all.count
         let v = all[at]; mark.removeFromSuperview(); v.scrollToVisible(v.bounds)
@@ -341,6 +354,7 @@ final class SceneView: Flipped, Pane {
         tell.frame = NSRect(x: x, y: bounds.height - low, width: bounds.width - x - Style.pad, height: Style.control)
         add.frame = NSRect(x: Style.pad, y: bounds.height - foot + Style.gap, width: add.wide, height: Style.control)
         take.frame = NSRect(x: add.frame.maxX + Style.gap, y: add.frame.minY, width: take.wide, height: Style.control)
+        hold.frame = NSRect(x: take.frame.maxX + Style.gap, y: add.frame.minY, width: hold.wide, height: Style.control)
         list?.frame = bounds; needsDisplay = true
     }
     override func draw(_ dirty: NSRect) {
@@ -403,6 +417,17 @@ final class SceneView: Flipped, Pane {
         save(changed("speed = 1", "speed = 1 1")); put("a slip leaves all as it is") { !shell.editor.messages.isEmpty && self.seen.objects.count == 6 && self.lights.hasPrefix("2.0") && self.lights.hasSuffix("4.0") }; look("a slip")
         save(changed("\nlamp", "\nlanp")); put("without lines a lamp is gray", lights) { self.called("lamp 3")?.there == false && self.rows.isEmpty }; look("without lines")
         save(first); put("and it comes back with its card", lights) { self.called("lamp 3")?.there == true && self.called("lamp 3")?.light == 4 }
+
+        // lamps that blink, and one of them stands still. Lamp 1 has `flicker` turned off on its card by now, so lamp 3 is the other one
+        save(changed("flicker = no", "flicker = yes")); click(object: "lamp 2"); click(hold)
+        put("one is held", hold.title) { self.called("lamp 2")?.held == true && self.called("lamp 3")?.held == false && self.hold.title == "go on" }
+        let still = called("lamp 2")!.light, other = called("lamp 3")!.light
+        put("the others go on", lights) { self.called("lamp 3")!.light != other }
+        put("and on, and it doesn't", lights) { self.called("lamp 3")!.light == other && self.called("lamp 2")!.light == still }; look("one is held")
+        click(object: "lamp 2", to: room.spot(230, 60)); put("the hand moves a held one") { self.called("lamp 2")?.x == 230 && self.called("lamp 2")?.held == true }
+        click(object: "lamp 3"); put("another one has the button to hold it") { self.hold.title == "hold" }; look("the held one isn't picked")
+        click(object: "lamp 2"); click(hold); put("let go, it blinks again", lights) { self.called("lamp 2")!.light != still && self.called("lamp 2")?.held == false }
+        click(object: "lamp 2", to: room.spot(200, 70)); save(first); click(object: "lamp 3")
 
         // without a mouse
         window!.makeFirstResponder(self); click(room, NSPoint(x: 8, y: 8)); func tab() { press(.keyDown, 48, "\t"); pause(0.05) }

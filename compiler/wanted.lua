@@ -1,7 +1,7 @@
 -- What is wanted at the end of a line that isn't finished, and what kinds a name has. For place.lua, which has found
 -- out by then what stands around the line: the table W, described there. suggest.lua asks for the kinds too.
--- A small reader goes over the pieces from left to right. values.lua can't be asked, for it throws at the first thing
--- missing. Nothing here throws.
+-- A small reader goes over the pieces from left to right. compiler/values.lua can't be asked, for it throws at the
+-- first thing missing. Nothing here throws.
 -- Kinds are a set, as the descriptions of apps have them: { ["number"] = true }. None: it may be anything.
 return function(need)
 local language, letters, parts = need("language"), need("letters"), need("parts")
@@ -96,8 +96,8 @@ local function called(P, scope, v)
   for _, k in ipairs(P.order) do if k.shown == v then all[#all + 1] = k end end
   return all
 end
--- What a name is where a value is wanted: its kinds, and the word if it is one. In the order of values.lua. seen: it
--- stands in another line, where the names around it may be others
+-- What a name is where a value is wanted: its kinds, and the word if it is one. In the order of compiler/values.lua.
+-- seen: it stands in another line, where the names around it may be others
 local function meant(P, W, v, seen)
   if seen and (W.brought[v] or W.given[v]) then return not W.brought[v] and own_kinds(P, W, v, nil, seen) or nil end
   local scope = seen and P.main or W.scope
@@ -174,7 +174,8 @@ local function room(s)                                               -- what the
   if not w then return {} end
   if w.taught then return f.count < w.most and { { word = w } } or {} end
   for _, x in ipairs(f.left or {}) do x.tight = not f.command end
-  if f.left then return w.makes and f.count == 0 and { f.left[1] } or f.left end      -- what it makes comes first
+  -- what it makes comes first, and a text that stays up to date
+  if f.left then return (w.makes or w.live) and f.count == 0 and { f.left[1] } or f.left end
   local i = w.most == nil and math.min(f.count + 1, #w.takes) or f.count + 1
   local x = w.takes[i] and not left_out(s.W, w, w.takes[i]) and takes(s.W, w, i)
   -- one that is on or off needs no least and no most
@@ -356,11 +357,28 @@ local function one_name(s, v)
     s.alone = s.alone or W.sound and look.LEFT_EDGE[w.sound] or false      -- nothing else may stand on its line
   end
 end
+-- The word of an app with parts that ends at i, if that is all there is before the dot behind it: `mouse`, and with
+-- values `(on_screen player)`
+local function with_parts(P, W, p, i)
+  local from, to = i, i
+  if is(p[i], ")") then
+    from = nil
+    for j = i, 1, -1 do if is(p[j], "(") and program.closing(p, j, "(", ")") == i then from = j break end end
+    if not from or is(p[from - 1], ".") then return nil end
+    while is(p[from], "(") and program.closing(p, from, "(", ")") == to do from, to = from + 1, to - 1 end
+  end
+  local w = name_at(p, from) and not meaning.mine(P, p[from].v, W.scope, W.here) and P.app.words[p[from].v]
+  if not w or not w.parts then return nil end
+  local j, count = from + 1, 0
+  while j <= to and (p[j].t ~= "op" or is(p[j], "(") or is(p[j], "-") and p[j].gap and p[j].tight)
+    and not word_at(p, j).between do j, count = program.one_value(p, j) + 1, count + 1 end
+  return j == to + 1 and count >= (w.least or 0) and count <= (w.most or count) and w or nil
+end
 -- of the name at i, behind a dot: `cat.size`, `bag.count`, `mouse.x`
 local function part_kinds(P, W, p, i)
-  local v, w = p[i].t == "name" and p[i].v, name_at(p, i - 2) and P.app.words[p[i - 2].v]
+  local v, w = p[i].t == "name" and p[i].v, with_parts(P, W, p, i - 2)
   if not v then return nil end
-  if w and w.parts and w.parts[v] and not meaning.mine(P, w.name, W.scope, W.here) then return set_of(w.parts[v]) end
+  if w and w.parts[v] then return set_of(w.parts[v]) end
   if P.app.settings[v] then return set_of(P.app.settings[v].kinds) end
   for _, k in ipairs(P.order) do if k.vars[v] then return nil end end
   for _, list in pairs(parts) do if list[v] then return list[v] ~= "item" and { [list[v]] = true } or nil end end
@@ -434,6 +452,7 @@ local function before_dot(P, W, p)
   local from = dot - 1
   while is(p[from - 1], ".") and from > 2 do from = from - 2 end
   local t = p[from]
+  if is(t, ")") and from == dot - 1 then return { word = with_parts(P, W, p, from) } end
   if not t or t.t == "op" then return {} end
   if t.t == "text" and from == dot - 1 then return { kinds = { text = true } } end
   if t.t ~= "name" then return {} end

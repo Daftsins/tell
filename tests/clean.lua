@@ -130,6 +130,15 @@ local function main(H)
     end
   end end end
   for i, rule in ipairs(RULES) do H.check(rule[1], #wrong[i] == 0, table.concat(wrong[i], "\n  ")) end
+  -- a suite that isn't in the list of harness.lua is never played, and nobody would notice. It is a file that gives a table with `main`
+  local listed, there = {}, {}
+  for i, name in ipairs(H.own_suites) do listed[i] = "tests/" .. name .. ".lua" end
+  for _, path in ipairs(H.files("tests", ".lua")) do
+    local source = "\n" .. H.source(path)
+    if source:find("\nreturn {") and source:find("%f[%w]main = ") then there[#there + 1] = path end
+  end
+  table.sort(listed); table.sort(there)
+  H.check("each suite is in the list", table.concat(listed, " ") == table.concat(there, " "), ("the list has %s\n  and the folder %s"):format(table.concat(listed, " "), table.concat(there, " ")))
   H.check("the files that are done", files > 30, files .. " files were read")
 end
 return { main = main }

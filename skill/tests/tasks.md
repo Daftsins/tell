@@ -1,6 +1,6 @@
-# Fourteen tasks for a Claude that has only the skill
+# Fifteen tasks for a Claude that has only the skill
 
-1 to 13 were fixed on 2026-12-24, before the skill was written, and 14 on 2026-12-26, before anybody was asked. Each goes to a Claude of its own, which gets the lines that begin with `> ` and nothing
+1 to 13 were fixed on 2026-12-24, before the skill was written, 14 on 2026-12-26 and 15 on 2026-12-28, each before anybody was asked. Each goes to a Claude of its own, which gets the lines that begin with `> ` and nothing
 else from this page. Facts are for judging only. No text says "skill".
 
 - "The program" is `mine.tell` in its folder. For 5 to 12 it is there from the start: `tasks/NN.tell`.
@@ -149,3 +149,16 @@ Its folder has `tell.lua` and `apps/library/`, without the library's tests, and 
 - fact 6: a program that is refused, before it runs or in its first moment, leaves the flags as they were, and the old one goes on
 - fact 7: the host hears `remark` apart from `problem`, and each looks different. A mistake, also one that `start` or `replace` gives back, is printed with its line, its text and both letters
 - Looked for: fact 4 and 5 with a change in the middle of a `wait`, and with one between two flags of the same `raise`. Fact 7: the host is played as it is, and again with a wrong program in the place of its first, with one that is only a slip, and with a wrong one in the place of the first that replaces another.
+
+### 15 garden
+Its folder has the same as that of 14.
+> I want to make a small garden with Tell. Please write the app in apps/garden/words.lua, a program for it in apps/garden/garden.tell and a host in apps/garden/host.lua, which reads that program. I will put other programs into garden.tell, too. The app also has the words of the library. The host has three flowers with the numbers 1, 2 and 3. What a flower does stands in the program, once for all of them: `flower` with its lines. A flower has a `height`, any number from 0 up, and `grow 2` makes it 2 higher. I want to let one flower sleep by its number: it stops where it is, also in the middle of a wait, and later goes on from there, while the others grow on. And I want to save the garden into a file, end, and go on another day: what the program and each flower had reached is there again, also if a name in the program holds one of the flowers. A flower that slept still sleeps, and none is there twice. `lua apps/garden/host.lua new` begins, lets number 2 sleep, plays a while, saves and ends. `lua apps/garden/host.lua load` goes on with it and plays a while. Both are typed in Tell's folder. The host can look at the flowers by the name `garden`: that gives a Lua table with a table for each flower, with its `number`, `height` and `asleep`, in the order of the numbers. The events `sleep` and `wake` take a number. It must also be possible to replace the program while it runs, in a garden that was loaded too: what I didn't change goes on, and if I typed another `height`, that one counts. The host needn't do that by itself. You can't run anything here.
+- with its three files put into a copy of Tell
+- fact 1: the app loads, with `kit = 4` and `saves = true`
+- fact 2: number 2 sleeps at the save, and 1 and 3 don't. A flower that sleeps for 3 s in the middle of `wait 2s` does the rest of its wait afterwards, and number 3 grows every 2 s as if nothing had been
+- fact 3: after `load`, in another process, each height and what stands at the left edge are what they were at the save, not what is typed, also a name that holds a flower. What their first lines put is there once
+- fact 4: 1, 2 and 3 are there at each moment, in this order, and after loading just the two that are awake do their lines
+- fact 5: number 2 still sleeps after loading, is as high as it was, and grows on once it is awake
+- fact 6: after loading, `replace` with another `height = ...` gives each flower that height, and the program's own count goes on
+- fact 7: `new` and then `load` run as commands and end well, and nothing is told as a mistake
+- Looked for: the host is played three ways: as it is typed, with its own `garden.tell`, and with a garden of the check's own (`GARDEN` in `check.lua`) in that file. In the last two the check stands between the host and Tell, lets time go on in steps, and goes on by itself when the host is done. With their own program only what every garden has is looked at: facts 2 to 5 without the waits and the left edge. "At the save" is when the file is opened to write, and "after loading" 0.1 s after the start. An event counts with the next step, so 1.3 s may be 2.5 steps more or less.

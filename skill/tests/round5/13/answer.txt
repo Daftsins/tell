@@ -1,0 +1,26 @@
+The new word can follow `fall` closely. One difference matters: a circle's `x` is its middle, not its left edge.
+
+`catch` now has the word `drift`, and `clouds.tell` uses it. Neither has been run, because I can't run anything here; I only checked them against Tell's pages.
+
+**The word, in `apps/catch/words.lua`**
+- `drift 3` moves a thing right as fast as `fall 3` moves it down when `gravity` is 1. `gravity` itself doesn't change `drift`.
+- A thing comes back only once all of it is past the right edge. It then starts just out of sight on the left, so it slides in and doesn't pop up. This works for circles too, whose `x` is their middle.
+- Like `fall`, it does one small step each time, so put it under a `while`.
+- It looks only at the thing's own width. If a part sticks out to the side, that part may still be seen when the thing jumps back.
+
+**The program, in `apps/catch/clouds.tell`**
+- Five flat white clouds drift over a blue sky. Each has its own width, height in the sky and speed, all by chance.
+
+**To try it**, type this in Tell's folder, with this `catch` in its `apps/`:
+
+    lua run.lua apps/catch/clouds.tell 5 --app catch
+
+That shows mistakes but opens no window, so also look at the clouds in the window to see them come back in.
+
+If all is well, bring the word list and the reference page up to date. Tell's commands write both, so I left them alone, and they don't have `drift` yet:
+
+    lua vocabulary.lua release catch
+    lua vocabulary.lua page catch
+
+There is no `tests.lua` in this `apps/catch`, so I added no test for `drift`.
+

@@ -13,6 +13,7 @@ P.stone = P.tree .. '\nstone\n  text = "grey"'
 -- the program of the app with other lines: name -> what is there, what comes in its place, and more such pairs
 local CHANGED = {
   brighter = { "light = 1\n  flicker", "light = 2\n  flicker" }, wrong = { "speed = 1", "speed = 1 1" }, lanp = { "\nlamp", "\nlanp" },
+  blinks = { "flicker = no", "flicker = yes\n  teach blink\n    light = 2" }, blinks_new = { "flicker = no", "flicker = yes", "light = 10 %- light", "light = 9 - light" },
   no_key = { '  key = "gold"\n', "", "is key", 'is "gold"' }, no_flicker = { "  flicker = no\n", "", "if flicker", "if no" }, new_line = { "flicker = no", 'flicker = no\n  text = "new"' },
 }
 local function programs(H)
@@ -64,7 +65,7 @@ return {
       function r.words(n) local s = {} for i, l in ipairs(all("word", n)) do s[i] = text_of(l, 3) end return table.concat(s, ", ") end
       function r.object(n) local l = all("object", n)[1]; return l and text_of(l, 3) end
       function r.value(n, name) for _, l in ipairs(all("row", n)) do if l[3] == name then return l[9] end end end
-      function r.light() local s = {} for i = 2, 4 do local l = all("object", i)[1]; s[#s + 1] = l and l[6] or "-" end return table.concat(s, " ") end
+      function r.light() local s = {} for i = 2, 4 do local l = all("object", i)[1]; s[#s + 1] = l and text_of({ l[6] }, 1) or "-" end return table.concat(s, " ") end
       function r.answer() local l = all("answer")[1]; return l and text_of(l, 2) end
       function r.count(what) return #all(what) end
       function r.kinds() local s = {} for i, l in ipairs(all("kind")) do s[i] = l[2] end return table.concat(s, " ") end
@@ -152,6 +153,44 @@ return {
         H.check(("scene: it turns around, from %s with %s"):format(x, speed), r.told == "" and r.value(CAT, "x") ~= at, r.told .. r.object(CAT))
       end end
     end)
+    -- `every 0.5s` comes at 0.5, 1, 1.5 ... and `light = 10 - light` turns 1 into 9 and 9 into 1. So all three have 9 from 0.5 on, 1 from 1 on, and
+    -- so on. Each `send` here takes a step of the picture too, 1/60 s
+    H.try("scene: one is held", function()
+      local r = open(P.blinks)
+      r.go(0.65); is("three that blink, at 0.7", r.light(), "9 9 9")
+      r.send("hold", LAMP, true); is("one is held, 0.3 before its next turn", r.object(LAMP), "held 200 70 9 lamp 2 ")
+      is("nothing is wrong with that", tostring(r.answer()), "nil")
+      r.go(0.4); is("the others go on, at 1.1", r.light(), "1 9 1")
+      r.go(0.5); is("and on, at 1.6", r.light() .. " " .. r.object(2):match("^%S+"), "9 9 9 on")
+      r.send("card", LAMP, "light", "4"); is("a held one takes a value", r.light() .. " " .. tostring(r.answer()), "9 4 9 nil")
+      r.send("move", LAMP, 210, 80); is("and the hand moves it", r.object(LAMP), "held 210 80 4 lamp 2 ")
+      r.send("do", LAMP, "blink"); is("a word is answered", r.answer(), "3 no `lamp` is held still, so it doesn't do `blink`.")
+      r.send("hold", LAMP, true); is("held once more is held", r.object(LAMP):match("^%S+") .. " " .. tostring(r.answer()), "held nil")
+      r.go(0.25); is("at 1.93", r.light(), "9 4 9")
+      r.send("hold", LAMP, false); is("let go", r.object(LAMP):match("^%S+"), "on")
+      r.go(0.1); is("at 2.05 the others had their turn", r.light(), "1 4 1")
+      r.go(0.15); is("at 2.2 it still has some of its 0.3 left", r.light(), "1 4 1")
+      r.go(0.15); is("and at 2.35 it had its turn: 10 - 4", r.light(), "1 6 1")
+      r.go(0.5); is("from then on each half second", r.light(), "9 4 9")
+      is("nothing was told", r.told, "")
+    end)
+    H.try("scene: held, and other lines", function()
+      local r = open(P.blinks)
+      r.send("hold", LAMP, true); r.take(P.blinks_new); r.go(0.05)
+      is("it is still held", r.object(LAMP):match("^%S+") .. " " .. r.object(2):match("^%S+"), "held on")
+      r.take(P.lanp); is("without lines it is off", r.object(LAMP):match("^%S+"), "off")
+      r.send("hold", LAMP, false); is("and can't be let go", r.answer(), "3 no The program has no lines for `lamp`.")
+      r.take(P.blinks); r.go(0.05); is("its lines are back, and it is held", r.object(LAMP):match("^%S+"), "held")
+      r.run:start(P.blinks); r.go(0.05); is("over: nothing is held", r.object(LAMP):match("^%S+"), "on")
+      r.send("hold", 99, true); is("one that isn't there", r.count("object") .. r.told, "6")
+    end)
+    H.try("scene: a door is held in the middle of its word", function()
+      local r = open(FIRST)
+      r.send("card", DOOR, "my_lamp", tostring(LAMP)); r.send("do", DOOR, GOLD); r.go(1); r.send("hold", DOOR, true); r.go(5)
+      is("it stays open", r.value(DOOR, "text") .. " " .. r.light(), "open 1 10 1")
+      r.send("hold", DOOR, false); r.go(0.9); is("for the rest of its 2 seconds", r.value(DOOR, "text"), "open")
+      r.go(0.2); is("and closes", r.value(DOOR, "text") .. " " .. r.light() .. r.told, "closed 1 1 1")
+    end)
     H.try("scene: other lines", function()
       local r = open(FIRST)
       r.send("card", DOOR, "my_lamp", tostring(LAMP)); r.send("card", LAMP, "light", "40"); r.send("card", LAMP, "light", "4"); r.send("do", LAMP, "x"); r.send("move", LAMP, 210, 80)
@@ -187,6 +226,17 @@ return {
       r.send("add", "stone"); is("one without lines", r.object(8), "off 200 150 0 stone 1 ")
       r.send("do", 8, "roll"); is("hears nothing", r.answer(), "8 no The program has no lines for `stone`.")
       r.take(P.stone); is("until it has some", r.object(8), "on 200 150 0 stone 1 grey")
+    end)
+    H.try("scene: looked at after the end", function()
+      local r = open(FIRST)
+      r.run:stop(); is("a thing knows no words any more, and all else is there", r.count("word") .. " " .. r.count("object") .. " " .. r.object(LAMP), "0 6 on 200 70 1 lamp 2 ")
+    end)
+    H.try("scene: 50 that come and go", function()
+      local r = open(FIRST)
+      local function kept() local n = 0; for _, m in ipairs(r.run.T.memories) do for _ in pairs(m) do n = n + 1 end end return n end
+      local before = kept()
+      for i = 7, 56 do r.send("add", "lamp"); r.send("take", i) end
+      is("nothing is kept of those that are gone", kept() - before, 0)
     end)
     H.try("scene: 500 more", function()
       local r = open(FIRST)

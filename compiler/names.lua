@@ -298,9 +298,10 @@ local function all_sorts(P)
   local function only_sure(scope)
     if unsure.all then scope.sort = {} else for v in pairs(unsure.names) do scope.sort[v] = nil end end
   end
-  only_sure(P.main)
-  -- with an app that puts things there, a card may give one another value than its lines (card.lua)
-  for _, k in ipairs(P.order) do if P.app.puts then k.sort = {} else only_sure(k) end end
+  -- with an app that puts things there, or gives what was reached before, a value may be another than that of the lines
+  -- (card.lua)
+  if P.app.saves then P.main.sort = {} else only_sure(P.main) end
+  for _, k in ipairs(P.order) do if P.app.puts or P.app.saves then k.sort = {} else only_sure(k) end end
 end
 
 -- What comes after such a line is no longer the start. again, line: only what goes by before that line does the word

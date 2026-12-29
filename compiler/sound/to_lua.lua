@@ -15,6 +15,8 @@ return function(need)
 local maths = need("maths")
 -- A function of Lua has room for 200 locals, and some of it goes to what Lua and this file need themselves
 local LOADED, LOCALS = 90, 170                                       -- those kept while it plays, and all of them
+-- The notes in it are written into the Lua of each sound, so they stay as they are. `plus`, of which one of them says
+-- that it is in runtime.lua, is in values.lua, the one on top.
 local HEAD = [[
 local floor, root, size, left_over = math.floor, math.sqrt, math.abs, math.fmod
 rate = rate + 0.0

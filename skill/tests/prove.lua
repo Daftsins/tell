@@ -79,6 +79,27 @@ local WRONG = {                                                      -- { task, 
   { "14", 7, "both look alike", "host", '"maybe a slip"', '"MISTAKE"' },
   { "14", 7, "no letters", "host", "if from then .- end\n", "\n" },
   { "14", 7, "a refused program isn't told", "host", "check%(run:replace%(%(PROGRAM:gsub%(\"yellow\", \"black\"%)%)%)%)", 'run:replace((PROGRAM:gsub("yellow", "black")))' },
+  { "15", 1, "for an older kit", "words", "kit = 4", "kit = 3" },
+  { "15", 1, "it doesn't say that it saves", "words", "saves = true, ", "" },
+  { "15", 2, "only `grow` stops, and the waits go on", "words", "if asleep%[n%] then app%.hold.- end", "", "me%.height = app%.plus%(me%.height, much%)", "if not asleep[number_of[me]] then %0 end" },
+  { "15", 2, "by the clock of the computer", "words", "if asleep%[n%] then app%.hold.- end", "if asleep[n] then asleep.till = os.clock() + 9 end",
+    "me%.height = app%.plus%(me%.height, much%)", "if not (asleep.till and os.clock() < asleep.till) then %0 end" },
+  { "15", 2, "all of them sleep", "words", "asleep%[n%] = true; settle%(n%)", "asleep[n] = true; for _, t in pairs(thing_of) do app.hold(t) end" },
+  { "15", 2, "it wakes up at its first line", "words", "asleep%[n%] = nil; settle%(n%)", 'asleep[n] = nil; app.remove(thing_of[n]); thing_of[n] = app.put("flower", nil, n); number_of[thing_of[n]] = n' },
+  { "15", 3, "the program begins with what is typed", "words", "give%(app%.program%(%), state%.program%)", "" },
+  { "15", 3, "the flowers begin with what is typed", "words", "give%(thing_of%[f%.number%], f%.values%)", "" },
+  { "15", 3, "a name that holds a flower is lost", "words", 'kind == "thing" and number_of%[v%]', "false" },
+  { "15", 3, "its own program grows with each load", "garden", "wait 2s\n    grow 2", "grow 2\n    wait 2s" },
+  { "15", 4, "each is put twice", "words", 'local thing, why = app%.put%("flower", nil, n%)', '%0 app.put("flower", nil, n)' },
+  { "15", 4, "one is missing", "host", ", { number = 3 }", "" },
+  { "15", 4, "in no order", "words", "table%.sort%(r%)", "table.sort(r, function(a, b) return a > b end)" },
+  { "15", 5, "all are awake after loading", "words", "asleep = asleep%[n%], values", "values" },
+  { "15", 5, "held before its first line", "words", "fresh%.yes = true", "for n in pairs(thing_of) do settle(n) end" },
+  { "15", 5, "it says that it sleeps, and grows", "words", "fresh%.yes = true", "" },
+  { "15", 6, "what was reached is on a card", "words", "give%(thing_of%[f%.number%], f%.values%)", "app.change(thing_of[f.number], f.values or {})" },
+  { "15", 6, "all of it begins anew", "words", "goes_on = true, ", "" },
+  { "15", 7, "it loads another file", "host", "dofile%(FILE%)", 'dofile("saved.lua")' },
+  { "15", 7, "a slip in its program", "garden", "grow 2", "grwo 2" },
 }
 local function read(path) local f = assert(io.open(path, "rb"), path); local s = f:read("*a"); f:close(); return s end
 local function write(path, s) local f = assert(io.open(path, "wb"), path); f:write(s); f:close() end
@@ -88,7 +109,7 @@ local bad, count = 0, 0
 local function say(ok, name, said) count = count + 1; if not ok then bad = bad + 1; print("FAIL " .. name .. "\n" .. said) end end
 
 local _, folder = run("mktemp -d"); folder = folder:match("^[^\n]+")
-for _, n in ipairs { "01", "02", "03", "04", "05", "06", "07", "08", "13", "14" } do local code, said = check(n, HERE .. "/right/" .. n); say(code == "0", "the right answer to " .. n, said) end
+for _, n in ipairs { "01", "02", "03", "04", "05", "06", "07", "08", "13", "14", "15" } do local code, said = check(n, HERE .. "/right/" .. n); say(code == "0", "the right answer to " .. n, said) end
 for _, n in ipairs { "05", "06", "07", "08" } do local code, said = check(n, HERE .. "/tasks/" .. n .. ".tell"); say(code == "1", "the program of " .. n .. " as it was given passes", said) end
 for i, w in ipairs(WRONG) do
   local task, fact, what, file = w[1], w[2], w[3], w[4]

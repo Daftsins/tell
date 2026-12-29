@@ -81,7 +81,7 @@ local function too_much_at(lua, said, name)
 end
 -- What the compiler makes of a program, and `run`, if this Lua can load that. Or nil, the line and the text of a
 -- mistake, and the first and last wrong letter if they are known.
--- `cards`, if an app says `puts`: with which values each thing at the left edge begins,
+-- `cards`, if an app says `puts` or `saves`: with which values each thing at the left edge begins, or only the program,
 -- and `taught`: the words of each.
 -- T: the runtime with the apps, for their words, and for telling a fault of Tell. options: `name` and `files`
 local function compiled(T, source, options)

@@ -96,6 +96,14 @@ local ROWS = {
   { "a value that only a line that is off uses", LIB, "teach go with a\n  print a\n  - print with\n- go 1 2", "? 1 `with` is a value here, and nothing uses it." },
   { "a test that is off", LIB, "- if clock.hour < 0\n  print 1", "" },
   { "a give that is off ends no word", LIB, "teach f\n  - give 1\n  f\n- f", "line 3: `f` does itself again and again and never finishes. To go on and on, use `repeat`." },
+  -- a minus in front of a note: who turns a block off puts one in front of each line
+  { "a note", LIB, "- -- a note\nprint 1\n-   -- one more", "1" },
+  { "a block with notes in it", LIB, "- low = 5\n- -- a note\n- print low\n- if low > 3\n  - -- and one\n  print 2\nprint 1", "1" },
+  { "it counts as one", LIB, "if yes\n  - -- later\nprint 1", "? 1 Only a note stands under this `if`, so it does nothing. | 1" },
+  { "it is moved in as it likes", LIB, "cat\n  low = 5\n      - -- a note\n - -- another\n  print low", "5" },
+  { "with no space behind it", LIB, "- --\n---\n--- a\nprint 1", "1" },
+  { "it says what a line may not", LIB, '- -- "a % 5 {\nprint 1', "1" },
+  { "one that is off, behind a word", LIB, "- print 5 -- a note\nprint 1", "1" },
   -- and nothing else is new
   { "nobody uses it", LIB, "- low = 5\nprint 1", "1" },
   { "only lines that are off use it", LIB, "teach f\n  - low = 5\n  - print low\n  - x = low\n  print 1\nf", "1" },
@@ -103,13 +111,19 @@ local ROWS = {
   { "what every thing has is there", GAMES, "cat\n  - size = 5\n  print size", "40" },
 }
 -- before its line it is still refused, as it was
-local REFUSED = { { "used above it", "teach f\n  print low\n  - low = 5\nf", "line 2: `low` has no value yet. Give it one first: `low = 0`" } }
+local STARTS = ": A line starts with a word that does something, and this one starts with `-`."
+local REFUSED = { { "a minus alone", "print 1\n-", "line 2" .. STARTS }, { "two of them", "- - print 5", "line 1" .. STARTS }, { "two, and a note", "- - -- a", "line 1" .. STARTS },
+  { "only a note under it, at a lower place", "if yes\n- -- a\nprint 1", "line 1: `if` needs lines under it, moved in." },
+  { "two words of one name", "- teach hop\n  print 1\nteach hop\n  print 2\nhop", "line 3: `teach hop` is here twice." },
+  { "two things of one name", "cat\n  low = 1\n- cat\n  low = 2", "line 3: There are two `cat`. Put their lines together." },
+  { "used above it", "teach f\n  print low\n  - low = 5\nf", "line 2: `low` has no value yet. Give it one first: `low = 0`" } }
 
 local EVERY = "low = 5\nhigh = 1\ncat\n  every 1s\n    print \"cat\" high\nwhen clock.passed > 1.5\n  print low\n"
 local IN_WORD = "teach f\n  low = 5\n  print low\nevery 1s\n  f\n"
 local MOVED = "- print 1\ncat\n  - low = 5\n  wait 1.5s\n  print low\n"
 -- { what, the first, the second, what comes in 1.2 s of the first, the second and 2 s more }
 local REPLACED = {
+  { "a note is one also with a minus", EVERY, "- -- a note\n" .. EVERY:gsub("  every", "  - -- a note\n  every"), "cat 1 | <taken> | 5 | cat 1 | cat 1" },
   { "turned off", EVERY, "- " .. EVERY, "cat 1 | <taken> | ! 7 " .. off(1) .. " | cat 1 | cat 1" },
   { "and on again", "- " .. EVERY, EVERY, "cat 1 | <taken> | 5 | cat 1 | cat 1" },
   { "turned off in a word", IN_WORD, IN_WORD:gsub("  low", "  - low"), "5 | <taken> | ! 3 " .. off(2) },

@@ -5,8 +5,9 @@
 --   tell.compile(options, source)     the program ready to begin (`T.run` in runtime.lua says what is in it), with its
 --                                     Lua as `lua` and all its lines as `whole`, with those it uses. Nothing is done
 --                                     yet. Or nil, the line and the text of a mistake. With an app that puts things
---                                     there also `cards`: with which values each begins, and `taught`:
---                                     which words each has (compiler/card.lua). And `remarks`, a list of { line, text,
+--                                     there, or saves, also `cards`: with which values each begins, and
+--                                     `taught`: which words each has (compiler/card.lua), those of `Program`
+--                                     too. And `remarks`, a list of { line, text,
 --                                     from, to, once }: lines that can be done, but maybe weren't meant so. from and
 --                                     to are the first and last letter it is about, if they are known. once: it only
 --                                     holds if the test on that line says no at the start, and is told then

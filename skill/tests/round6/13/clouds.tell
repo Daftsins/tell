@@ -1,0 +1,13 @@
+-- clouds go by, and come back in from the left
+background = blue
+repeat 6
+  make cloud
+
+cloud
+  shape = circle
+  size = random 40 120
+  x = random 0 800
+  y = random 60 400
+  pace = random 1 3
+  while yes
+    drift pace

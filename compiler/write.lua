@@ -17,7 +17,7 @@ function(me, kind, it)
 %s
 end%s)]]
 
--- A writer also knows what is in its Lua (see `facts` in values.lua):
+-- A writer also knows what is in its Lua (see `facts` in compiler/values.lua):
 --   words: the app's words. did: a word that can change something: one that was taught, or one that brings a thing
 --   host: it asks a value that the host may change. asks: the same three, for the tests of its rules
 -- muted: for lines that are turned off. They are checked, and nothing stays. A line that has nothing yet has no text: a

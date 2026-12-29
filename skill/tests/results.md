@@ -58,6 +58,33 @@ So task 14 was right the first time, and it was asked again only because `KIT.md
 **Found while the task was made.** The app `signs` in `KIT.md` forgot what a thing had hung up when its lines began anew, but not when the thing was gone from the program. The page has it now, with a program that shows it. `echoes` had the same fault: a `connect` of a thing that was no longer there went on sounding. Both were mended before round 3.
 The right answer to 13 was made anew from the words of `catch` as they are now: with the old ones `catch` failed its own checks for `replace`. Its facts are the same.
 
+## Round 5: for Tell 1.3
+
+The parts of `KIT.md` stand in another order, and it has new ones: a thing that stands still, saving, going from room to room, units that go along. So a new task came, 15: a garden whose flowers can sleep one by one, and that is saved and goes on another day.
+Its facts and checks were fixed before anybody was asked (`fixed.txt`), and `prove.lua` has 20 wrong gardens, each noticed at its fact. 13 and 14 were asked again, for they go through `KIT.md`. 3 calls, 3 answers.
+
+| task | came out | |
+|---|---|---|
+| 13 a new word, `drift` | all six facts, also for a circle | right |
+| 14 an app with flags, and its host | all seven facts, and the table in its answer, flag by flag, is what comes out | right |
+| 15 a garden that sleeps, is saved and goes on | all seven facts, and the heights in its answer are what comes out | right |
+
+There was no miss, so nothing was mended and nobody was asked twice.
+
+**Task 15, what it did by itself.** It read all of `KIT.md`, and followed "One that stands still" and "Saving a program": it holds a flower only after its first lines, gives each value by itself, and says in its answer that `grow 2` above the first `wait` would be done again with each load.
+In one thing it goes another way than the page: when the lines of a flower that sleeps are changed, it lets the flower do its new first lines, and then it sleeps on. So a new `height` counts at once. The page says how it is without that: the new lines begin when the flower wakes up. The task left it open.
+
+**Task 13, not a miss.** It says that a part which sticks out at the side may still be seen when the thing jumps back. That is so, and nobody asked for it.
+
+## Round 6: the same pages, after the last mending for 1.3
+
+`KIT.md` changed in what 13 and 15 go through: a pause, a save, names in a save. So both were asked again, with the same words and the same checks (`fixed.txt`). 2 calls, 2 answers.
+
+| task | came out | |
+|---|---|---|
+| 13 a new word, `drift` | all six facts, also for a circle | right |
+| 15 a garden that sleeps, is saved and goes on | all seven facts, and the heights in its answer are what comes out | right |
+
 ## The misses of round 1, each with its cause and what was mended
 
 **Task 1.** Written: `right given (a * b)` on a line of its own. `right` prints something, but it also gives yes or no, and Tell takes no line that does
@@ -90,8 +117,9 @@ in the step), so in fact 1 of task 13 one second is measured from there; and wha
 
 ## What this doesn't show
 
-- One model, and fourteen tasks. Another round with other tasks may find other misses. The two rounds aren't a rate: the three that were asked again were chosen because they had failed.
+- One model, and fifteen tasks. Another round with other tasks may find other misses. The two rounds aren't a rate: the three that were asked again were chosen because they had failed.
 - Nobody could run anything. In real use a Claude can try its program out, and the mistake of task 1 is told at once.
+- Task 15 was asked twice, and what it asks for stands on the page in an example that is much like it.
 - Each answer came once. Those that were right the first time might fail at another try.
 - No fix was tested on a task that it wasn't made for.
 - The sound of 4, 8 and 12 was checked by what the app is told, not by ear.

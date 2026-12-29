@@ -1,5 +1,5 @@
 -- the three steps of same.sh, which says what they are for:
---   <lua> same.lua record main|long|longest|slips OUT    in the folder of the old Tell: runs its suites, and keeps each program its compiler gets, and the answer
+--   <lua> same.lua record main|long|longest|chance|hosted|slips OUT    in the folder of the old Tell: runs its suites, and keeps each program its compiler gets, and the answer
 --   <lua> same.lua answer IN OUT                         in the folder of the new Tell: what differs, each program with this Tell's own app of that name
 --   <lua> same.lua check LIST FILE NAME IN...            holds what differs against LIST ("" for none). FILE: writes all of it there ("" for not)
 local step = arg[1]
@@ -70,7 +70,11 @@ if step == "record" then
   local words = data(plain("language.lua"))
   -- One without the doubts, on purpose (tests/taken.lua), says less than this Tell: `scoer` is told. So the real one is asked about its programs
   local BARE = { words = {}, values = {}, settings = {}, units = {}, hints = {}, given_hints = {} }
-  local function no_doubts(compile) return (pcall(compile, "score = 1\nscoer = 1\nn = score", BARE)) and compile("score = 1\nscoer = 1\nn = score", BARE) ~= nil end
+  -- Since 1.2 a doubt is a remark and refuses nothing. So one without them takes that program and remarks nothing
+  local function no_doubts(compile)
+    local ok, lua, facts = pcall(compile, "score = 1\nscoer = 1\nn = score", BARE)
+    return ok and lua ~= nil and #(facts.remarks or {}) == 0
+  end
   function dofile(path)                                              -- every compiler anybody loads
     local file = plain(path)
     if not path:find("compiler%.lua$") then return file end

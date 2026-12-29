@@ -122,7 +122,7 @@ app.word { name = "removed", help = "The list without the item at the place you 
   end }
 
 -- ---------------------------------------------------------------- all of it
-local MANY = 1e6                                                     -- as many as a list may hold, see runtime.lua
+local MANY = 1e6                                                     -- as many as a list may hold, see values.lua
 app.word { name = "numbers",
   help = "A list of all numbers from the first to the second, one by one.",
   example = "numbers 1 10",

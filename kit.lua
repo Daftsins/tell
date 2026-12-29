@@ -38,7 +38,8 @@ local unpack = table.unpack or unpack
 --     `T.settings`: so the compiler, the pages and the marks never see it
 --     get, set: it is in the host. read: gives its value where a thing has none of it, which is so if it is in the host
 --     or worked out. outside: the host may change it at any time, or one that it is worked out from
---   units: name, shown, seconds; also in order, from 1 on
+--   units: name, shown, seconds, goes_along; also in order, from 1 on
+--   along: those of them that go along, in order. Missing if none does. look: its length, or nil and what is wrong
 --   events, tells, offers: see kit/outside.lua. Not for the compiler
 --   puts: app -> yes, if it puts things into a program (`who_puts`). Missing if none does
 --   hints, given_hints: name -> what is told. apps: in order, used ones first, and each by its name: its description
@@ -99,9 +100,11 @@ local function takes_into(w, r)
   r.makes, r.live, r.by_name = may_be("new thing"), may_be("live"), may_be("taught word")
   r.own = a.own
 end
+-- before_a_part: how a word that takes values is written where a part of it is asked, `(on_screen player)`
 local function word_entry(w, app, example)
   local d = w.described
   local r = { name = w.name, app = app, says = d, example = example, more = d.hints and d.hints.more, parts = w.parts,
+    before_a_part = w.before_a_part,
     advice = d.advice, empty_until = d.empty_until, gives = d.gives, finds = d.finds, changes = d.changes,
     takes_time = d.takes_time, sets = d.sets, opens = d.opens, under = d.under, sound = d.sound, made_of = d.made_of }
   r.takes, r.result = w.takes, w.gives
@@ -137,7 +140,7 @@ end
 -- ---------------------------------------------------------------- what happens, and who wants to know
 local SLOTS = { ["start"] = "on_start", ["new"] = "on_new", ["before step"] = "before_step",
   ["after step"] = "after_step", ["stop"] = "on_stop", ["anew"] = "on_anew", ["gone"] = "on_gone",
-  ["replaced"] = "on_replaced" }
+  ["replaced"] = "on_replaced", ["held"] = "on_held" }
 -- Does what an app has for something from outside its words, and gives back one value. A mistake in it is that app's:
 -- all else goes on. what: "`stop`", for who wrote the app
 local function guard(T, app, what, fn, ...)
@@ -146,10 +149,11 @@ local function guard(T, app, what, fn, ...)
     function(e) found = T.trace(); return e end)
   if ok then return r end
   limits.through(ok, r)
+  T.nobody_does()
   local trace = found and found.trace or ""
   T.problem(T.mistake("told", T.broken(app, ("%s, %s: %s\n%s"):format(app, what, tostring(r), trace))), found)
 end
-local SLOTS_OF_3 = letters.set "anew gone replaced"
+local SINCE = { ["anew"] = 3, ["gone"] = 3, ["replaced"] = 3, ["held"] = 4 }      -- its kit, if not the first
 local function hooks(T, kits)                                        -- gives on(app, when, fn)
   local all = {}
   for when, slot in pairs(SLOTS) do
@@ -157,9 +161,17 @@ local function hooks(T, kits)                                        -- gives on
     all[when] = list
     T[slot] = function(a, b) for _, h in ipairs(list) do guard(T, h.app, "`" .. when .. "`", h.call, a, b) end end
   end
+  -- One that goes before each app has heard its `new` ("early"): an app of kit 4 hears of it behind that `new`
+  -- ("late"), or nothing if none comes. An older one hears it at once, as it was: it may have noted what it put there
+  function T.on_gone(me, how)
+    for _, h in ipairs(all["gone"]) do if not how or (kits[h.app] >= 4) == (how == "late") then
+      guard(T, h.app, "`gone`", h.call, me)
+    end end
+  end
   return function(app, when, fn)
     if not all[when] then none(app, "moment", tostring(when), all) end
-    if SLOTS_OF_3[when] and kits[app] < 3 then came_with(app, ("`app.on(\"%s\")`"):format(when), 3) end
+    local since = SINCE[when] or 1
+    if kits[app] < since then came_with(app, ("`app.on(\"%s\")`"):format(when), since) end
     if type(fn) ~= "function" then wrong(app, ("`app.on(\"%s\")` needs a function."):format(when)) end
     table.insert(all[when], { app = app, call = fn })
   end
@@ -216,17 +228,35 @@ end
 function ADD.unit(K, app, d)
   local T, who, units = K.T, who_is(app, "unit", d.name), K.vocabulary.units
   describe.unit(who, d)
+  if d.goes_along and K.kits[app] < 4 then came_with(who, "`goes_along`", 4) end
   local shown = d.shown or d.name
   K.claim(app, "unit", d.name)
   if shown ~= d.name then K.claim(app, "unit", shown) end
-  local u = { name = d.name, shown = shown, app = app, says = d }
+  local u = { name = d.name, shown = shown, app = app, says = d, goes_along = d.goes_along }
+  local function wrong_length(ok, n)
+    return ("%s: `seconds` has to give a number above 0, and it %s."):format(who,
+      ok and "gave " .. T.what(n) or "says: " .. tostring(n))
+  end
   function u.seconds()                                               -- asked each time it is used
     local ok, n = limits.through(pcall(d.seconds))
     if ok and type(n) == "number" and n > 0 then return n end
-    T.fail(T.broken(d.name, ("%s: `seconds` has to give a number above 0, and it %s."):format(who,
-      ok and "gave " .. T.what(n) or "says: " .. tostring(n))))
+    T.fail(T.broken(d.name, wrong_length(ok, n)))
   end
   units[d.name], units[shown], units[#units + 1] = u, u, u
+  if not u.goes_along then return end
+  function u.look()                                                  -- the same, and nothing is told
+    local ok, n = pcall(d.seconds)
+    if ok and type(n) == "number" and n > 0 then return n end
+    limits.through(ok, n)
+    return nil, wrong_length(ok, n)
+  end
+  -- What an app does before a step may stop its clock. Only with such a unit, for a step is on the way of all others
+  if not K.vocabulary.along then
+    local own = T.before_step
+    function T.before_step() own(); T.stepped() end
+  end
+  K.vocabulary.along = K.vocabulary.along or {}
+  table.insert(K.vocabulary.along, u)
 end
 local function used_by(K, app, other)                                -- also through one that it uses
   for _, name in ipairs(K.uses[app] or {}) do if name == other or used_by(K, name, other) then return true end end
@@ -290,6 +320,7 @@ function LATER.word(K, app, d)
   end
   K.claim(app, "word", d.name)
   local r = word_entry(w, app, K.checks.example_of(w))
+  w.later = K.kits[app] >= 4
   r.run = K.checks.word(w)
   K.vocabulary.words[d.name] = r
 end
@@ -425,9 +456,14 @@ local function load_app(K, name)
   if type(d) == "table" and type(d.kit) == "number" and d.kit > KIT then
     wrong(name, ("it needs kit %d, and this Tell has kit %d. A newer Tell can run it."):format(d.kit, KIT)) end
   describe.fields(name, "app", d)
-  if d.goes_on and d.kit < 3 then came_with(d.name, "`goes_on`", 3) end
+  for _, f in ipairs(describe.FIELDS.app) do
+    if f.since and d[f[1]] and d.kit < f.since then came_with(d.name, "`" .. f[1] .. "`", f.since) end end
+  -- the compiler goes by it, as by `puts`: then nobody can be sure with which values the left edge begins
+  if d.saves then K.vocabulary.saves = true end
   for _, other in ipairs(d.uses or {}) do load_app(K, other) end
   K.uses[d.name], K.kits[d.name] = d.uses or {}, d.kit
+  if d.kit >= 4 then K.T.holds = true end                            -- this one may hold a thing (held.lua)
+  if d.kit >= 4 then K.vocabulary.holds = true end                   -- and the compiler knows (compiler/lines.lua)
   leave_out(K, d.name, d.without or {})
   setup(K, name, d)
   K.loaded[name], K.with[name] = true, words_with(K, d)

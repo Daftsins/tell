@@ -1,5 +1,5 @@
 -- Tell in, Lua out. It runs nothing and knows no app: what an app brings comes in as a table, and is only read.
--- Runs on Lua 5.1 to 5.5, LuaJIT and Luau. What it gives needs only runtime.lua.
+-- Runs on Lua 5.1 to 5.5, LuaJIT and Luau. What it gives needs only the runtime (runtime.lua).
 -- Here is the order of the steps, and what is done with a mistake. The steps stand in compiler/, one
 -- file each: lines become pieces, a first look finds all names, each line is looked at as a whole (is it a way of
 -- writing people bring from elsewhere?) and becomes Lua, and at the end come the doubts that only the whole program can
@@ -43,10 +43,10 @@ local function read(source, app, files, how)
   add(P.root.kids, P.main)
   for _, k in ipairs(P.order) do add(k.node.kids, k) end             -- an outer thing before its parts
   doubts.look(P)                                                     -- needs the notes of all lines
-  local cards = app.puts and card.cards(P, blocks) or {}
+  local cards = card.cards(P, blocks)
   for _, b in ipairs(blocks) do
     b.given, b.words, b.card, b.off = begins.given(P, b), card.words(b.scope), cards[b.scope], card.is_off(b.scope)
-    b.taught, b.unset = app.puts and card.taught(b.scope), begins.unset(P, b.scope)
+    b.taught, b.unset = b.card and card.taught(b.scope), begins.unset(P, b.scope)
     b.quiet = begins.quiet(b.scope)
   end
   return P, blocks, written
@@ -86,7 +86,7 @@ local function turn(source, app, files, how)
   if sound then lua, map = silent(app) else lua, map = write.whole(P, blocks) end
   local facts = facts_of(app, map, written)
   facts.typed, facts.remarks = in_order(P.typed), P.remarks
-  if app.puts then
+  if app.puts or app.saves then
     facts.cards, facts.taught = sound and {} or cards_of(P, blocks), sound and {} or taught_of(blocks) end
   if sound then
     sound.lua = to_lua.whole(sound)
@@ -222,9 +222,9 @@ end
 -- text, from, to, once }, what may not be meant though it can be done, with the first and last letter in that line.
 -- once: it is about a test that is looked at right at the start, and holds only if that says no, while it runs.
 -- A program with a line `every sample` is a sound, and has `sound` too: what steps.lua gives, and as `lua` the text
--- that plays it (compiler/sound/to_lua.lua). With an app that says `puts` there are also `cards`: thing -> with which
--- values it begins, and `taught`: thing -> its words (compiler/card.lua). Or nil, the line and the text of a mistake in
--- the program. A bug in Tell itself is thrown.
+-- that plays it (compiler/sound/to_lua.lua). With an app that says `puts` or `saves` there are also `cards`: thing ->
+-- with which values it begins, and `taught`: thing -> its words (compiler/card.lua). Both have `Program` too. Or nil,
+-- the line and the text of a mistake in the program. A bug in Tell itself is thrown.
 local function compile(source, app, files)
   local ok, m = attempt(source, app, files)
   if ok then

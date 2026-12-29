@@ -221,11 +221,39 @@ local function list_in_brackets(s, v, w, count, from, sort)
   right(s.line, ("`%s` needs a list. Put brackets around it: "):format(v),
     rewrite(s.P, s.line, { before(s.p, from, "("), after(s.p, s.i - 1, ")") }))
 end
-local function all_parts(v, w)
+-- `clock.hour`, and of a word that takes values `(on_screen player).x`: a part goes behind the brackets around it and
+-- all its values. typed: the word before the dot, as the person wrote it
+local function all_parts(typed, w)
   local all = {}
-  for x in pairs(w.parts) do all[#all + 1] = ("`%s.%s`"):format(v, x) end
+  for x in pairs(w.parts) do all[#all + 1] = ("`%s.%s`"):format(typed, x) end
   table.sort(all)
-  return table.concat(all, ", ")
+  return table.concat(all, ", "), all[1]
+end
+local function no_part(line, v, w, k, typed)
+  local slip, others = near(k, w.parts)
+  local there = " There is " .. all_parts(typed, w) .. "."
+  oops(line, ("`%s` has no `%s`.%s"):format(v, k, slip and mean(slip, others) or there), slip)
+end
+-- Does a dot come right behind the value from `from` up to here, or behind brackets that hold nothing else?
+-- `bag.(...)` isn't such a bracket: what comes behind that is about the bag
+local function part_follows(s, from)
+  local p, i = s.p, s.i
+  while is(p[i], ")") and is(p[from - 1], "(") and not is(p[from - 2], ".") do from, i = from - 1, i + 1 end
+  return is(p[i], ".")
+end
+-- `on_screen.x player`: the values stand behind the part
+local function part_too_early(s, v, w, from)
+  local P, p, line = s.P, s.p, s.line
+  local k = p[s.i + 1]
+  if (w.least or 0) == 0 or not is(peek(s), ".") or not name_at(p, s.i + 1) then return end
+  s.i = s.i + 2
+  local values, count = s.i, 0
+  while starts_value(s) and count < (w.most or #p) do one(s, true); count = count + 1 end
+  if count == 0 then return counted(P, line, v, w, 0) end
+  local own = ("(%s %s)"):format(raw(P, line, p, from, from), raw(P, line, p, values, s.i - 1))
+  if not w.parts[k.v] then no_part(line, v, w, k.v, own) end
+  right(line, ("The values of `%s` go first, and brackets around it all: "):format(v),
+    rewrite(P, line, { replace(p, from, s.i - 1, own .. "." .. k.v) }))
 end
 -- A word that brings a thing: the name at i says which, and that one now waits for a line. by: whose line it is
 local function brings(P, p, i, line, w, by)
@@ -263,6 +291,27 @@ local function no_value(s, v, w, from)                               -- a word t
   oops(s.line, as_thing or ("`%s` does something, it isn't a value. %s"):format(v,
     kept_by_lines(P, p, from, s.line, w, s.scope, s.here) or "Put it on its own line."))
 end
+-- A test is asked again and again, and so is a line that stays up to date: a word that brings a thing would bring one
+-- each time. A test that is asked once, like that of an `if`, may have one
+local function brings_none(line, facts)
+  if facts.brings then
+    oops(line, ("`%s` brings a new one each time, so it can't stand in a test that is asked again and again, "
+      .. "or in a line that stays up to date. Do it first and give the new one a name: `mine = %s`")
+      :format(facts.brings, facts.brings))
+  end
+end
+-- Does the value typed at `at` stay up to date? Then the kit gets a function for it. Of all that a word takes only the
+-- first may do that, and in any order that is the first one typed. With `many` of them all that are typed fall to it
+local function stays_live(w, at) return at == 1 or #w.takes == 1 and w.takes[1].many end      -- w: with `live`
+local function live_value(s, read)
+  local facts = s.facts
+  local before = facts.brings
+  facts.brings = nil
+  local node, sort = read(s, true)
+  brings_none(s.line, facts)
+  facts.brings = before
+  return node, sort
+end
 local function word_value(s, v, w, inside)
   local P, p, line, facts, from = s.P, s.p, s.line, s.facts, s.i - 1
   if not w.value then no_value(s, v, w, from) end
@@ -281,7 +330,8 @@ local function word_value(s, v, w, inside)
       if inside and w.most and #args == w.most then break end
       local at_i, sort = s.i, nil
       s.at = #args + 1
-      args[#args + 1], sort = one(s, true)
+      if w.live and stays_live(w, s.at) then args[s.at], sort = live_value(s, one)
+      else args[#args + 1], sort = one(s, true) end
       list_in_brackets(s, v, w, #args, at_i, sort)
     end
     if inside then
@@ -291,11 +341,16 @@ local function word_value(s, v, w, inside)
   s.choices, s.by, s.at, s.loose = choices, by, at, loose
   local fine = not P.guess[line] and #args >= (w.least or 0) and #args <= (w.most or #args)
   advice(P, p, from, w, line, s.scope, s.here, fine)
-  if w.gives == "parts" and not is(peek(s), ".") then
-    oops(line, ("Which part of `%s`? There is %s."):format(v, all_parts(v, w))) end
+  if #args == 0 and w.parts then part_too_early(s, v, w, from) end
+  if w.gives == "parts" and #args >= (w.least or 0) and not part_follows(s, from) then
+    local typed = raw(P, line, p, from, s.i - 1)
+    local all, one_of_them = all_parts(#args > 0 and "(" .. typed .. ")" or v, w)
+    oops(line, ("Which part of `%s`? "):format(v) .. (w.most == 0 and "There is " .. all .. "."
+      or "Like: " .. one_of_them)) end
   counted(P, line, v, w, #args)
   same_again(s, from, s.i, v, w, inside)
-  args.place = placed(P, v, w, args, line)
+  args.place = placed(P, v, w, args, line)                           -- before the next line: it looks for texts
+  if w.live then for i, a in ipairs(args) do if stays_live(w, i) then args[i] = { k = "live", a = a } end end end
   return asks(s, args)
 end
 
@@ -406,17 +461,20 @@ local function part_of_any(s, k)
   local slip, others = near(v, all, settings)
   oops(line, ("Nothing here has a `%s`.%s"):format(v, mean(slip, others)), slip)
 end
--- r: the node before the dot, t: what the value begins with, k: the name after the dot
-local function named_part(s, r, t, k)
+local function own_word(r)                                           -- the word of an app that this node is
+  while r.k == "bracket" do r = r.a end
+  return r.k == "word" and not r.w.taught and r or nil
+end
+-- r: the node before the dot, t: what the value begins with, at: where that stands, k: the name after the dot
+local function named_part(s, r, t, at, k)
   local P, v, line = s.P, t.v, s.line
   local straight = t.t == "name" and s.p[s.i - 3] == t
   local kind = straight and meaning.thing_before(P, { t }, 2, s.scope, s.here)
-  local w = straight and not mine(P, v, s.scope, s.here) and P.app.words[v]
-  if w and w.parts then
-    if not w.parts[k.v] then
-      local slip, others = near(k.v, w.parts)
-      local there = " There is " .. all_parts(v, w) .. "."
-      oops(line, ("`%s` has no `%s`.%s"):format(v, k.v, slip and mean(slip, others) or there), slip) end
+  local word = own_word(r)
+  if word and word.w.parts then
+    if not word.w.parts[k.v] then
+      local typed = #word == 0 and word.v or raw(P, line, s.p, at, s.i - 3)
+      no_part(line, word.v, word.w, k.v, typed) end
   elseif kind then
     if kind.vars[k.v] then use(s, kind.used, k.v)
     elseif P.kinds[k.v .. PART .. kind.name] then                    -- `me.wheel`
@@ -428,7 +486,7 @@ local function named_part(s, r, t, k)
   local all_of = is(peek(s), ".") and next_is(s, 1, "count")         -- `b.wheel.count`
   return asks(s, { k = "part", v = k.v, a = r, all = all_of })
 end
-local function dotted(s, r, t)
+local function dotted(s, r, t, at)
   local line = s.line
   while is(peek(s), ".") do
     local k = s.p[s.i + 1] or oops(line, "Something is missing after the dot.")
@@ -443,7 +501,7 @@ local function dotted(s, r, t)
       for v in pairs(s.P.app.settings) do if v == lower(k.v) or k.v:find("{", 1, true) then by_host(s, v) end end
       r = asks(s, { k = "at", a = r, b = (text(s, k)) })
     elseif k.t ~= "name" then oops(line, "After a dot comes a name or a number, like: `bag.count`, `bag.2`")
-    else r = named_part(s, r, t, k) end
+    else r = named_part(s, r, t, at, k) end
   end
   return r
 end
@@ -480,7 +538,7 @@ local function minus(s, inside, powers)
   return asks(s, { k = "minus", a = r }), sort == "time" and sort or "number"
 end
 function one(s, inside, powers)
-  local t = peek(s) or oops(s.line, "Something is missing at the end of this line.")
+  local t, at = peek(s) or oops(s.line, "Something is missing at the end of this line."), s.i
   s.i = s.i + 1
   local r, sort
   if t.t == "number" then r, sort = number(s, t)
@@ -489,7 +547,7 @@ function one(s, inside, powers)
   elseif is(t, "(") then r, sort = bracket(s)
   elseif is(t, "-") then r, sort = minus(s, inside, powers)
   else oops(s.line, ("`%s` is in a strange place."):format(t.v)) end
-  if is(peek(s), ".") then return dotted(s, r, t) end
+  if is(peek(s), ".") then return dotted(s, r, t, at) end
   return r, sort
 end
 local function counting(s, inside, signs, next_level)                -- + and -, or * and /
@@ -692,15 +750,6 @@ local function test(P, p, i, line, scope, here)
   if sort and sort ~= "yesno" then no_test(P, line, p, i, #p, sort) end
   return to_lua.test(r), facts
 end
--- A test is asked again and again, and so is a line that stays up to date: a word that brings a thing would bring one
--- each time. A test that is asked once, like that of an `if`, may have one
-local function brings_none(line, facts)
-  if facts.brings then
-    oops(line, ("`%s` brings a new one each time, so it can't stand in a test that is asked again and again, "
-      .. "or in a line that stays up to date. Do it first and give the new one a name: `mine = %s`")
-      :format(facts.brings, facts.brings))
-  end
-end
 -- The Lua of values one after another, their facts, and the number of the call (see `placed`). w: the word that gets
 -- them, if it is known. It stands before them
 local function values(P, p, i, line, scope, here, w)
@@ -715,10 +764,9 @@ local function values(P, p, i, line, scope, here, w)
   while peek(s) do
     if is(peek(s), ")") or word_at(p, s.i).between then leftover(P, p, s.i, line, scope, here) end
     s.at = #r + 1
-    local live = w and w.live
-    s.facts.brings = nil
-    add(s.i, expr(s, true), live and to_lua.live or to_lua.lua)
-    if live then brings_none(line, s.facts) end
+    local from = s.i
+    if w and w.live and stays_live(w, s.at) then add(from, live_value(s, expr), to_lua.live)
+    else add(from, expr(s, true), to_lua.lua) end
   end
   return r, s.facts, placed(P, p[i - 1].v, w, nodes, line)
 end

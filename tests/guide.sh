@@ -1,11 +1,11 @@
 #!/bin/bash
 # does KIT.md work? Does all it says in a new copy of Tell, on four Luas side by side, and then breaks the page in some ways: each has to be noticed.
-# Takes some 5 s. Ends with 1 if anything is wrong.   bash tests/guide.sh
+# Takes some 14 s. Ends with 1 if anything is wrong.   bash tests/guide.sh
 cd "$(dirname "$0")/.." || exit 1
 . tests/luas.sh
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; bad=0
 NAMES=("Lua 5.1" "Lua 5.4" "Lua 5.5" "LuaJIT"); LUAS=("$LUA51" "$LUA54" "$LUA55" "$LUAJIT"); jobs=(); broken=()
-BREAKS=("a changed result" "a missing file" "a removed field" "a row of 1.1 is gone" "a field there is not")
+BREAKS=("a changed result" "a missing file" "a removed field" "a row of 1.2 is gone" "a field there is not" "a function of maths is gone" "a heading of 1.2 is gone" "a heading of 1.2 is deeper")
 follow() {                                                           # name of the folder, a Lua, and how to break the page, if at all
   local to="$D/$1" lua=$2; shift 2
   mkdir -p "$to/bin" "$to/tell/apps" && ln -s "$lua" "$to/bin/lua" && cp -R ./*.lua ./*.md compiler kit tests "$to/tell/" && cp -R apps/library "$to/tell/apps/" || return 2

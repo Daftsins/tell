@@ -1,0 +1,34 @@
+I've written `apps/flags/words.lua` and `apps/flags/host.lua`. I couldn't run either of them, so nothing here is tested. The output below is what I expect from reading Tell's pages.
+
+**The words**
+- `raise` hoists the first flag at once and each next one a second later. The next line of the program waits until the last one is up.
+- A wrong color typed behind `raise` is found before the program begins, and only that word's letters are marked.
+- If the text comes from a name, like `raise flags1`, Tell only checks it when that line has its turn. Then none of that text's flags go up, but flags from earlier lines already hang there.
+- Colors have to be in small letters, so `Red` counts as wrong.
+- When you change a part of the program, its old flags come down and its new ones go up last. The flags of a part you take out come down too.
+
+**The host**
+
+The host plays through the seconds without really waiting, so everything prints at once:
+
+| Time | What happens | Flags afterwards |
+|---|---|---|
+| 0 s | the program starts | red, yellow |
+| 1.5 s | nothing new, it only looks | red, yellow, blue, black |
+| 1.5 s | the stern gets only `"black"` | red, blue, black |
+| 2.5 s | the mast went on and hoisted its white at 2 s | red, blue, black, white |
+| 2.5 s | a program with `gren` isn't taken: line 4, letters 16 to 19 | the same |
+| 2.5 s to 4 s | `flags2` is never used, which is only a slip, and a new part `bow` hoists white | red, blue, black, white, white |
+| 4 s to 5 s | `gren` comes from a name and goes wrong while it runs | red, blue, black, white |
+
+In the last step the slip about `flags2` is told again, because each new program tells its own.
+
+What Tell finds starts with one of three labels, so you can tell them apart:
+- **`MISTAKE, not taken`**: this program can't begin, and if an old one is running, it goes on.
+- **`PROBLEM while it runs`**: one part went wrong, and the rest goes on.
+- **`maybe a slip, it runs`**: it works, but it may not be what you meant.
+
+Letters are counted from 1 in the whole line, with the spaces in front. If Tell doesn't know them, the host prints `letters not known`.
+
+To try it, type `lua apps/flags/host.lua` in Tell's folder. If the output differs from the table, send it to me.
+

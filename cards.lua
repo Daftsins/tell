@@ -1,14 +1,23 @@
--- Copies of a thing that an app puts into a program, each with a card: first values of its own. KIT.md, "Many objects",
--- says what an app gets, and compiler/card.lua where a value of a card stands. Here is what isn't on the way of every
--- step; the rest is in runtime.lua (`put`, `until_begun`), and what happens to them when a program is replaced in
--- replace.lua.
--- Takes the runtime, and `inside`, what that hands over of its own. Adds T.card and T.cards to it.
--- `Card` of a thing, if an app says `puts`:
+-- Copies of a thing that an app puts into a program, each with a card: first values of its own. And what an app gives a
+-- thing or the program itself once, for it was reached before (`given` of a card). KIT.md, "Many objects" and "Saving a
+-- program", says what an app gets, and compiler/card.lua where such a value stands. Here is what isn't on the way of
+-- every step; the rest is in runtime.lua (`put`, `until_begun`). replace.lua says when something happens to them
+-- as a program is replaced, and what that is stands here (`lose`, `come_back`, `before_anew`, `after_anew`).
+-- Takes the runtime, and of `inside` `put`, `let` and `forget_told` of runtime.lua, what own.lua gives, `equal`,
+-- `take_out`, and `stops` of `kept.trial`: the kinds and things that are about to begin anew (replace.lua).
+-- Gives `cards`, a table of what runtime.lua and replace.lua ask here, and adds T.card and T.cards to the runtime.
+-- Keeps `Card` of each thing between two moments, and `lost` of a kind: its things whose lines a program took away.
+-- `Card` of a thing, if an app says `puts` or `saves`, and of the program, only with `saves`:
 --   on: name -> value, all that is on it. put: did an app put the thing there? from: for `on("new")`, as a function, so
 --     nobody looks through what an app hands over
 --   had: the names whose line has had its turn, so that what everybody sees comes from there
---   born: the settings as they were before the card (`born_of` in runtime.lua), nothing as long as it isn't there yet
+--   born: the settings as they were before the card (`born_of` in own.lua), nothing as long as it isn't there yet
 --   deep, at: how many things put each other, one in the lines of the other, and at which moment
+--   given: only with `saves`, what was reached before and is given once, by `app.give`
+--     waits: name -> a value that is given when its line has its turn, in place of what is typed there and of what is
+--       on the card. Then it is gone from here, and a value like any other that was reached. Of a part that isn't there
+--       yet, as `bulb.size`. had: name -> the task (`Lines` of the thing) that had its line. So it is an old one when
+--       those lines begin anew
 return function(need)
 local unpack = table.unpack or unpack
 local letters, limits, describe = need("letters"), need("limits"), need("kit/describe")
@@ -17,13 +26,14 @@ local near, mean, sorted, PART = letters.near, letters.mean, letters.sorted, let
 
 return function(T, inside)
 local settings = T.settings
+local KIT = 4                                                        -- of which kit an app is that can give something
 
 -- ---------------------------------------------------------------- what the lines say
 local function facts(kind) return T.program.blocks and T.program.blocks[kind.name] or {} end
-local function rows_of(kind)
-  return facts(kind).card
-    or describe.wrong("a card", "nothing has one here, for no app says `app.puts` in its `setup`.")
+local function no_cards()
+  describe.wrong("a card", "nothing has one here, for no app says `app.puts` in its `setup`.")
 end
+local function rows_of(kind) return facts(kind).card or no_cards() end
 local function row_of(kind, name)
   for _, x in ipairs(facts(kind).card or {}) do if x.name == name then return x end end
 end
@@ -42,8 +52,13 @@ local function kind_called(who, name)
   if not kind or kind.off or kind.name == "Program" then return nil, none(name) end
   return kind
 end
-local function a_thing(who, me)
-  if not T.is_thing(me) or not me.Kind then describe.wrong(who, "it needs a thing of the program.") end
+-- An app may give the program values before that has begun, so before it is of any kind
+local function kind_of(me) return me.Kind or me == T.main and me.Card and T.kinds.Program end
+-- kit: that of the app that asks, here and below
+local function a_thing(who, me, kit)
+  if T.is_thing(me) and kind_of(me) then return end
+  describe.wrong(who, "it needs a thing of the program." .. (T.is_kind(me) and kit >= 4
+    and (" This is every `%s` there is: go through them with `app.items`."):format(me.shown) or ""))
 end
 local function is_gone(me)
   if T.main.Gone then return "The program has ended." end
@@ -51,16 +66,20 @@ local function is_gone(me)
 end
 
 -- ---------------------------------------------------------------- the values of a card
--- What an app hands over goes into a program, so it has to be one of Tell's own values, or one of the app's
+-- What an app hands over goes into a program, so it has to be one of Tell's own values, or one of the app's. One of
+-- another run is refused from kit 4 on: older apps may keep a time over a `start`, and it went on a card
 local NOT_OURS = { ["any"] = true, ["moment"] = true }
-local function is_value(v)
+local function is_value(v, kit)
   if type(v) == "number" then return v - v == 0 end                  -- none without an end
-  if v == nil or v == T.main or NOT_OURS[T.kind_of(v)] then return false end
-  for _, x in pairs(T.is_named(v) and v.by or T.is_list(v) and v or {}) do if not is_value(x) then return false end end
+  if v == nil or v == T.main or NOT_OURS[T.kind_of(v)] or kit >= 4 and T.is_elsewhere(v) then return false end
+  for _, x in pairs(T.is_named(v) and v.by or T.is_list(v) and v or {}) do
+    if not is_value(x, kit) then return false end
+  end
   return true
 end
-local function odd_value(v)
+local function odd_value(v, kit)
   if v == nil then return "left out" end
+  if kit >= 4 and T.is_elsewhere(v) then return "something of another run" end
   return type(v) == "number" and "a number without an end" or "a " .. type(v) .. " of Lua"
 end
 local function outer_name(name) return name:match("^(.*)%.[^.]*$") end      -- `bulb` of `bulb.size`
@@ -79,38 +98,50 @@ local function kind_of_part(kind, path)                              -- of `bulb
   end
   return kind
 end
+-- The setting that a value of that name (without its part) is for such a thing, or nothing if it is a name of the
+-- person's own. One that is `whole` belongs to the program. All others belong to things, so at the left edge their
+-- names are free
+local function setting_of(kind, name)
+  local s = settings[name]
+  return s and (s.whole or false) == (kind.name == "Program") and s or nil
+end
 -- names: those that have no line in the thing now
 local function no_line(kind, names, there)
+  local where = kind.name == "Program" and "at the left edge" or ("straight in `%s`"):format(kind.shown)
   if #names > 1 then
-    return ("No line straight in `%s` gives these a value: `%s`."):format(kind.shown, table.concat(names, "`, `")) end
+    return ("No line %s gives these a value: `%s`."):format(where, table.concat(names, "`, `")) end
   local all = {}
   for k in pairs(there) do all[k] = true end
-  for k, s in pairs(T.vocabulary.settings) do if not s.whole then all[k] = true end end
-  return ("No line straight in `%s` gives `%s` a value.%s"):format(kind.shown, names[1], mean(near(names[1], all)))
+  for k in pairs(T.vocabulary.settings) do if setting_of(kind, k) then all[k] = true end end
+  return ("No line %s gives `%s` a value.%s"):format(where, names[1], mean(near(names[1], all)))
 end
 -- Gives the values as they are kept. A name without a line stays on the card, as it does when a new program takes its
 -- line away, and has its value when there is one: then a text comes behind it, and the list of such names. Or gives
 -- nil, what is wrong with the first value that can't be on a card, and its name in a list
-local function checked(who, kind, values)
+local function checked(who, kind, values, kit)
+  local once = who == "app.give"                                     -- then it is no card
   if values ~= nil and (type(values) ~= "table" or getmetatable(values)) then
-    describe.wrong(who, "the values of a card are a table, like { brightness = 7 }.") end
+    describe.wrong(who, once and "it needs a table of values, like { score = 7 }."
+      or "the values of a card are a table, like { brightness = 7 }.") end
   local there, names, r, waits = {}, {}, {}, {}
   for _, x in ipairs(rows_of(kind)) do there[x.name] = true end
   for name in pairs(values or {}) do
     if type(name) ~= "string" then
-      return nil, ("The names on a card are texts, and this is %s."):format(T.what(name)), { name } end
+      return nil, ("The names %s are texts, and this is %s."):format(once and "of values" or "on a card",
+        T.what(name)), { name } end
     names[#names + 1] = name
   end
   table.sort(names)
   for _, name in ipairs(names) do
     local v, last = values[name], name:match("[^.]*$")
-    local setting = settings[last]
-    if setting and setting.whole then
-      return nil, ("There is only one `%s`, for the whole program, so it can't be on a card."):format(last), { name }
+    local setting = setting_of(kind, last)
+    if not setting and settings[last] and settings[last].whole then
+      return nil, ("There is only one `%s`, for the whole program, so it can't be %s."):format(last,
+        once and "given to a thing" or "on a card"), { name }
     end
     if not there[name] and not (setting and kind_of_part(kind, outer_name(name))) then waits[#waits + 1] = name end
-    if not is_value(v) then
-      return nil, ("`%s` can't be %s. It needs one of Tell's values."):format(name, odd_value(v)), { name } end
+    if not is_value(v, kit) then
+      return nil, ("`%s` can't be %s. It needs one of Tell's values."):format(name, odd_value(v, kit)), { name } end
     if setting then
       local ok, fitted = limits.through(pcall(T.fits, last, v))
       if not ok then return nil, type(fitted) == "table" and fitted.text or tostring(fitted), { name } end
@@ -143,21 +174,70 @@ local function give(me, name, v, outer)
     rawset(me, name, nil)
     inside.keep(me, name, v, outer)
   end
-  if since then since.new[name], since.first[name] = nil, inside.REACHED end
+  if since then since.new[name], since.first[name] = nil, inside.UNKNOWN end
 end
--- In the first lines of a thing, where a value is given: is there one on the card? Then it has it now
-function T.card(me, name)
+-- In the first lines of a thing or of the left edge, where a value is given: is there one that was given before, or on
+-- the card? Then it has it now. Both: the first of them, for it was reached later than what the card says. That stays
+-- there for the next time. later: this line takes time, so its turn isn't over, and it asks once more
+function T.card(me, name, later)
   local card = me.Card
   if not card then return false end
+  local given, v = card.given, nil
+  if given then
+    v = given.waits[name]
+    if v ~= nil or not later then given.had[name] = me.Lines end
+  end
   card.had[name] = true
-  local v = card.on[name]
+  if v ~= nil then
+    given.waits[name] = nil
+    me[name] = as_given(v)                                           -- for its own first lines
+    give(me, name, as_given(v), beside(me, name))                    -- and as reached
+    return true
+  end
+  v = card.on[name]
   if v == nil then return false end
   me[name] = as_given(v)
   return true
 end
+local function had_turn(me, name)
+  local had = me.Card.given.had[name]
+  return had ~= nil and had == me.Lines
+end
+-- What waited for these parts of a thing, for they are there by now
+local function hand_on(me, parts)
+  local waits, done = me.Card.given.waits, {}
+  for _, p in ipairs(parts) do for name, v in pairs(cut_out(waits, p.Kind.shown)) do
+    p.Card.given.waits[name] = v
+    done[#done + 1] = p.Kind.shown .. "." .. name
+  end end
+  for _, name in ipairs(done) do waits[name] = nil end
+end
+-- An app hears that lines go or begin anew (`stop` in replace.lua): is it so for this one? Then none of its new lines
+-- has had its turn, and all that is given waits until they begin
+local function about_to_begin(me)
+  local trial = inside.kept.trial
+  return trial and trial.stops and trial.stops[kind_of(me)] or false
+end
+-- What needn't wait for its line: that had its turn, or it is a setting without one. The outer thing first, for its
+-- parts move along. begins: its lines come right behind this
+local function give_now(me, begins)
+  if not me.Card.born then return end                                -- it is still to come, and then this comes again
+  local waits, kind, lines = me.Card.given.waits, kind_of(me), rawget(me, "Lines")
+  for _, name in ipairs(about_to_begin(me) and {} or sorted(waits)) do
+    if had_turn(me, name) or setting_of(kind, name) and not row_of(kind, name) then
+      local v = waits[name]
+      waits[name] = nil
+      -- lines that are still to come find it there, as at a start, and not what they would begin with (`Stays`)
+      if me.Stays and (begins or lines and not lines.co) then me.Stays[name] = nil end
+      give(me, name, as_given(v), beside(me, name))
+    end
+  end
+  hand_on(me, T.parts_of(me))
+  for _, p in ipairs(T.parts_of(me)) do give_now(p) end
+end
 -- A setting on the card that no line gives was there before the first line, as if the app had given it in `on("new")`
 local function without_line(me, name) return settings[name] and not row_of(me.Kind, name) end
--- What a thing has before its lines, for the day when they begin anew: `born` as in runtime.lua, with the card
+-- What a thing has before its lines, for the day when they begin anew: `born` as in own.lua, with the card
 local function born_with_card(me)
   local card, was, r = me.Card, me.Since.born, {}
   for name, e in pairs(card.born) do r[name] = e end
@@ -181,8 +261,10 @@ local function arrive(me)                                            -- after `o
 end
 -- For a new thing: its card. from: the one it is a part of, if it is one
 local function blank(kind, from, on)
-  if not on and kind.outer and T.is_thing(from) and from.Card then on = cut_out(from.Card.on, kind.shown) end
-  return { on = on or {}, had = {}, born = false, put = false }
+  local outer = kind.outer and T.is_thing(from) and from.Card
+  if not on and outer then on = cut_out(outer.on, kind.shown) end
+  return { on = on or {}, had = {}, born = false, put = false,
+    given = T.vocabulary.saves and { waits = {}, had = {} } or nil }
 end
 
 local function typed_value(name, row)                                -- nothing if it is worked out, or doesn't fit
@@ -230,7 +312,7 @@ local function change(me, on)
 end
 
 -- ---------------------------------------------------------------- what an app gets
-local function put(name, values, from)
+local function put(kit, name, values, from)
   local kind, text = kind_called("app.put", name)
   if not kind then return nil, text end
   if T.main.Gone then return nil, is_gone(T.main) end
@@ -238,7 +320,7 @@ local function put(name, values, from)
     return nil, ("`%s` is a part, so it comes with the `%s` it is in."):format(name, T.kinds[kind.outer].shown) end
   if not kind.put then
     describe.wrong("app.put", ("`%s` begins by itself. `app.puts` has to say yes for it."):format(name)) end
-  local on, why, names = checked("app.put", kind, values)
+  local on, why, names = checked("app.put", kind, values, kit)
   if not on then return nil, why, names end
   local me = inside.new_thing()
   me.Card = blank(kind, from, on)
@@ -260,24 +342,62 @@ local function things(name)
   for i, t in ipairs(kind.all) do r[i] = t end
   return r
 end
-local function now(me, name)                                         -- what it has there. A part has to be the only one
+-- What `lamp` is in a line where it stands for each lamp there is, and how such a value is called. All bulbs of one
+-- lamp are no name: nobody can say which lamp
+local function called(name)
+  if name == "everyone" then return T.everyone end
+  return kind_called("app.called", name)
+end
+local function name_of(v)
+  if v == T.everyone then return "everyone" end
+  if not T.is_kind(v) or T.kinds[v.name] ~= v then return nil end
+  local path = {}
+  for part in v.name:gsub(PART, "."):gmatch("[^.]+") do table.insert(path, 1, part) end
+  return table.concat(path, ".")
+end
+-- With `saves` a row has no `now` before its line had its turn. That line will give it the typed value, whatever it is
+-- until then, and so it does after loading
+local function before_its_line(me, name)
+  local given, e = me.Card and me.Card.given, me.Stays and me.Stays[name]
+  return given and (given.waits[name] ~= nil or not (had_turn(me, name) or e and e.stay)) or false
+end
+-- `bulb.size` of a lamp: that part of it and `size`, if it is the only one. All else: the thing itself. Or nothing, and
+-- yes if such a part never came so far
+local function whose(me, name)
   local part, rest = name:match("^([^.]*)%.(.*)$")
-  if part then
-    local all = me.Parts[part .. PART .. me.Kind.name]
-    if all and #all == 1 then return now(all[1], rest) end
-    return nil
-  end
-  if me.Card and not me.Card.born then return nil end
+  if not part then return me, name end
+  local all = me.Parts and me.Parts[part .. PART .. kind_of(me).name]
+  if all and #all == 1 then return whose(all[1], rest) end
+  return nil, all == nil
+end
+local function now(me, name)                                         -- what it has there. A part has to be the only one
+  me, name = whose(me, name)
+  if not me or me.Card and not me.Card.born or before_its_line(me, name) then return nil end
   if not (settings[name] or inside.has(me, name)) then return nil end
   -- a `get` may be wrong, and that was told
   local ok, v = limits.through(pcall(function() return me[name] end))
   if ok then return v end
 end
+-- What its line will give in place of the typed one, as long as that hasn't had its turn: what was given, or else what
+-- is on the card. A part may not be there yet. has: is there a value already?
+local function waiting(me, name, has)
+  local part, own = whose(me, name)
+  local v = me.Card.given.waits[name]
+  if v == nil and part then v = part.Card.given.waits[own] end
+  if v == nil and not has and (part or own) then v = me.Card.on[name] end      -- of several nobody knows which
+  return v
+end
+-- Gone, or about to go: while an app hears `gone` or `anew` of others, the program that takes over is there already
+local function goes(me)
+  local blocks, kind = T.program.blocks, kind_of(me)
+  return is_gone(me) or blocks and not blocks[kind.name]
+    and ("This `%s` goes too, for the program has none any more."):format(kind.shown) or nil
+end
 -- `lamp`, `lamp.bulb`, `Program` or a thing: its kind, and the thing if it is one. Or nil, nothing and a text
 local function asked(who, what)
   local me, kind, text = T.is_thing(what) and what or nil, nil, nil
-  if me and not me.Kind then return nil, nil, "The program hasn't begun yet." end
-  if me then kind, text = me.Kind, me ~= T.main and is_gone(me) or nil
+  if me and not kind_of(me) then return nil, nil, "The program hasn't begun yet." end
+  if me then kind, text = kind_of(me), me ~= T.main and goes(me) or nil
   elseif what == "Program" and T.kinds.Program then kind = T.kinds.Program
   else kind, text = kind_called(who, what) end
   if text then return nil, nil, text end
@@ -296,8 +416,9 @@ local function card(what)
     r[i].choices = more.choices
     if x.start then r[i].start = x.start(T) end
     if me then
-      if me.Card then r[i].card = T.copy(me.Card.on[x.name]) end
+      if me.Card and me ~= T.main then r[i].card = T.copy(me.Card.on[x.name]) end
       r[i].now = now(me, x.name)
+      if me.Card and me.Card.given then r[i].waits = T.copy(waiting(me, x.name, r[i].now ~= nil)) end
     end
   end
   return r
@@ -313,15 +434,42 @@ local function taught(what)
   end
   return r
 end
-local function change_card(me, values)
-  a_thing("app.change", me)
+-- What a part has is on the card of the thing it is in, so it goes there too
+local function no_part(kind, says)
+  return kind.outer and ("This `%s` is a part, so its values %s the `%s` it is in."):format(kind.shown, says,
+    T.kinds[kind.outer].shown) or nil
+end
+-- What isn't named stays as it is, for this is no card: these values were reached
+local function give_once(me, values)
+  if not T.vocabulary.saves then
+    describe.wrong("app.give", "only an app that says `saves = true` gives values that were reached before.") end
+  a_thing("app.give", me, KIT)
+  local kind = kind_of(me)
+  local why_not = goes(me) or no_part(kind, "are given to")
+  if why_not then return nil, why_not end
+  local new, why, names = checked("app.give", kind, values, KIT)
+  if not new then return nil, why, names end
+  local other = false                                                -- than it has, or than what waits for its line
+  for name, v in pairs(new) do
+    local was = now(me, name)
+    if was == nil then was = waiting(me, name, true) end
+    other = other or was == nil or not inside.equal(was, v)
+  end
+  if other then inside.forget_told() end
+  for name, v in pairs(new) do me.Card.given.waits[name] = v end
+  give_now(me)
+  return true, why, names
+end
+local function change_card(kit, me, values)
+  if me ~= nil and me == T.main and (kind_of(me) or kit >= 4) then
+    return nil, "The program itself has no card. Change its lines"
+      .. (kit >= 4 and ", or give it values with `app.give`." or ".") end
+  a_thing("app.change", me, kit)
   local kind = me.Kind
-  if me == T.main then return nil, "The program itself has no card. Change its lines." end
-  if is_gone(me) then return nil, is_gone(me) end
-  if kind.outer then
-    return nil, ("This `%s` is a part, so its values are on the card of the `%s` it is in."):format(kind.shown,
-      T.kinds[kind.outer].shown) end
-  local on, why, names = checked("app.change", kind, values)
+  local why_not = goes(me) or no_part(kind, "are on the card of")
+  if why_not then return nil, why_not end
+  if not T.vocabulary.puts then no_cards() end
+  local on, why, names = checked("app.change", kind, values, kit)
   if not on then return nil, why, names end
   if other_card(me.Card.on, on) then inside.forget_told(); change(me, on) end
   return true, why, names
@@ -335,24 +483,28 @@ local function no_such_word(me, word, n)
   if not takes then return ("`%s` knows no word `%s`.%s"):format(T.text(me), word, mean(near(word, own, all))) end
   return n ~= takes and ("`%s` takes %s, and it got %d."):format(word, how_many(takes), n) or nil
 end
-local function let(me, word, ...)
-  a_thing("app.let", me)
+local function let(kit, me, word, ...)
+  a_thing("app.let", me, kit)
   if type(word) ~= "string" then describe.wrong("app.let", "it needs the name of a word, as a text.") end
   if not T.main.Kind then return nil, "The program hasn't begun yet." end
   if is_gone(me) then return nil, is_gone(me) end
   local n = select("#", ...)
   local why = no_such_word(me, word, n)
   if why then return nil, why end
+  if me.HeldStill then
+    return nil, ("%s is held still, so it doesn't do `%s`."):format(inside.held.called(me), word) end
   for i = 1, n do
     local v = (select(i, ...))
-    if not is_value(v) then
-      return nil, ("Value %d for `%s` can't be %s. It needs one of Tell's values."):format(i, word, odd_value(v)) end
+    if not is_value(v, kit) then
+      return nil, ("Value %d for `%s` can't be %s. It needs one of Tell's values.")
+        :format(i, word, odd_value(v, kit)) end
   end
   inside.let(me, function() return no_such_word(me, word, n) end, word, ...)
   return true
 end
+-- put, change and let take the kit of the app first
 T.cards = { put = put, thing = thing, things = things, card = card, change = change_card, let = let,
-  taught = taught }
+  taught = taught, give = give_once, called = called, name = name_of }
 
 -- ---------------------------------------------------------------- when a program is replaced
 -- What the app put stays put, also while its lines are gone. When they are there again it begins as at a start, in the
@@ -366,11 +518,14 @@ local function without(list, me)
   for i = #list, 1, -1 do if list[i] == me then table.remove(list, i) end end
 end
 local function come_back(me)
-  local kind, was = me.Kind, me.Card
+  local kind, was, by_itself, stood = me.Kind, me.Card, me.HeldItself, me.HeldFor
+  local still = me.HeldStill and { since = inside.there(), rules = false }
   for k in next, me do rawset(me, k, nil) end
   for k, v in pairs(inside.new_thing()) do rawset(me, k, v) end
+  me.HeldItself, me.HeldStill, me.HeldFor = by_itself, still, stood  -- held.lua
   me.Card = blank(kind, nil, was.on)
   me.Card.put, me.Card.from = true, was.from
+  if was.given then me.Card.given.waits = was.given.waits end        -- its lines never came, so it still waits
   without(T.things, me); without(kind.idle or {}, me)
   inside.put(me, kind)
 end
@@ -396,7 +551,14 @@ inside.cards = { blank = blank,
     for _, t in ipairs(me.Kind.lost or {}) do if t == me then return true end end
     return false
   end,
+  is_gone = is_gone, need_thing = function(who, me) a_thing(who, me, KIT) end,
   arrive = arrive, lose = lose,
+  -- It is there, or its lines begin, for the first time or anew: what needn't wait for a line is given
+  begins = function(me)
+    if not me.Card.given then return end
+    if me.Outer then hand_on(me.Outer, { me }) end
+    give_now(me, true)
+  end,
   -- those whose lines are there again
   come_back = function()
     local back = {}

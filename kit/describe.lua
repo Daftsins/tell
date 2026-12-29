@@ -5,11 +5,12 @@ return function(need)
 local letters, language, roles = need("letters"), need("language"), need("roles")
 local set, lower, near, mean = letters.set, letters.lower, letters.near, letters.mean
 
--- { a field, what stands in it, must it be there }. What may stand there: SORTS, below
+-- { a field, what stands in it, must it be there }. What may stand there: SORTS, below. since: the kit it came with
 local FIELDS = {
-  -- goes_on: its things may go on when a program is replaced (replace.lua)
+  -- goes_on: its things may go on when a program is replaced (replace.lua). saves: it gives things and the program
+  -- itself what they had reached before (cards.lua)
   app = { { "name", "a text", true }, { "kit", "a number", true }, { "uses", "names" }, { "without", "names" },
-    { "goes_on", "true" }, { "setup", "a function", true } },
+    { "goes_on", "true", since = 3 }, { "saves", "true", since = 4 }, { "setup", "a function", true } },
   word = { { "name", "a name", true }, { "help", "a text", true }, { "example", "examples" }, { "takes", "a list" },
     { "any_order", "true" }, { "gives", "a text" }, { "parts", "a table" }, { "finds", "true" },
     { "changes", "a change" }, { "takes_time", "true" }, { "sets", "names" }, { "opens", "a text" },
@@ -30,7 +31,9 @@ local FIELDS = {
     { "start", "anything", true }, { "from", "a limit" }, { "above", "a limit" }, { "to", "a limit" },
     { "whole", "true" }, { "follows", "names" }, { "moves_along", "true" }, { "two", "names" },
     { "sound", "a text" }, { "hidden", "true" }, { "get", "a function" }, { "set", "a function" } },
-  unit = { { "name", "a name", true }, { "shown", "a name" }, { "seconds", "a function", true } },
+  -- goes_along: if its length changes, so does what is left of each wait in it (`look_at_lengths` in runtime.lua)
+  unit = { { "name", "a name", true }, { "shown", "a name" }, { "goes_along", "true" },
+    { "seconds", "a function", true } },
   hint = { { "names", "a text", true }, { "says", "a text", true }, { "given", "true" } },
   -- Between an app and whoever runs Tell. An event comes from there; one that `lasts` says how it is from now on, like
   -- where the mouse is, so a program that begins later is told too. `tells` goes there. An offer is there to be read
@@ -250,6 +253,39 @@ local function examples(who, d)                                      -- each one
   end
   return all
 end
+-- For a word that takes values, and what it gives has parts. An app may still have `x = on_screen.x player`, and nobody
+-- can write that: the part goes behind brackets, `(on_screen player).x`. So each example is shown that way. Gives them,
+-- and how the word is shown before a part: `(on_screen player)`
+local TYPED = { '^%s+()"[^"]*"()', "^%s+()%b()()", "^%s+()%-?[%w_\128-\255][^%s,()]*()" }
+local NO_VALUE = set "is and or has not"
+local function values_end(e, at, most)                               -- where the values end that begin behind `at`
+  for _ = 1, most do
+    local from, to
+    for _, typed in ipairs(TYPED) do if not from then from, to = e:match(typed, at + 1) end end
+    if not from or NO_VALUE[e:sub(from, to - 1)] then break end
+    at = to - 1
+  end
+  return at
+end
+local function before_a_part(d, all, takes, parts)
+  local r, shown, names = {}, nil, {}
+  for name in pairs(parts) do names[#names + 1] = name end
+  table.sort(names)
+  for i, e in ipairs(all) do
+    r[i] = e
+    local from, to = lower(e):find("%f[%w_]" .. d.name .. "%f[^%w_]")
+    local part, behind = e:match("^%.([%w_]+)()", (to or 0) + 1)
+    local first = part and behind - 1 or to
+    local last = to and values_end(e, first, takes[#takes].many and #e or #takes)
+    if to and last > first then
+      local own = "(" .. e:sub(from, to) .. e:sub(first + 1, last) .. ")"
+      shown = shown or own
+      if not part and d.gives == "parts" and not e:find("^[%s)]*%)%.", last + 1) then part = names[1] end
+      if part then r[i] = e:sub(1, from - 1) .. own .. "." .. part .. e:sub(last + 1) end
+    end
+  end
+  return r, shown
+end
 local function result(who, d, sorts)                                 -- the kinds of what it gives, and of its parts
   if d.finds and d.gives then wrong(who, "`finds` gives yes or no already, so leave out `gives`.") end
   if d.parts and not d.gives then wrong(who, "it has `parts`, so it needs `gives` too: \"any\" or \"parts\".") end
@@ -312,6 +348,12 @@ local function word(who, d, sorts, first_kind)
   if #r.takes > 0 and #r.examples == 0 then
     wrong(who, "`example` is missing. Every message about its values has it.") end
   r.gives, r.parts = result(who, d, sorts)
+  if r.parts and #r.takes > 0 then
+    r.examples, r.before_a_part = before_a_part(d, r.examples, r.takes, r.parts)
+    r.described = {}
+    for k, v in pairs(d) do r.described[k] = v end                   -- the app's own table stays as it is
+    r.described.example = r.examples
+  end
   own_part(who, d, r)
   local first = r.takes[1] and r.takes[1].kinds or {}
   if first_kind then first = { first[1] } end
@@ -322,7 +364,8 @@ local function word(who, d, sorts, first_kind)
 end
 
 -- ---------------------------------------------------------------- the rest
--- What Tell keeps on a thing for itself, see new_thing in runtime.lua
+-- What Tell keeps on a thing for itself, see new_thing in own.lua. A field that came after kit 3 has a capital
+-- in its middle, as no setting may: else an app that has a setting called so would be refused all at once
 local KEPT = set "Card Gone Kind Lines Never Outer Own Parts Rare Rules Since Stays Then"
 -- One that only its app knows. A name in a program is lower case, so with a capital it is never one of those
 local function hidden_name(who, name)

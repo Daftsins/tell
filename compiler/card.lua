@@ -1,6 +1,7 @@
 -- With which values a thing begins, for an app that puts copies of it into a program, each with a card of its own
--- (cards.lua). A value on a card stands where the typed one would stand: in the first line `name = ...` straight in the
--- lines of the thing that gives that name.
+-- (cards.lua), and with what an app gives a thing or the program that was reached before, if one says `saves`. Such
+-- a value stands where the typed one would stand: in the first line `name = ...` straight in the lines of the thing,
+-- or at the left edge, that gives that name.
 -- Takes P. `mark` notes on each such line whose value it gives, `card`, before the lines become Lua. `cards` gives the
 -- rows of each scope once they are: { name, line, kind, typed, start, lua }. Those of its parts stand among them, as
 -- `bulb.size`.
@@ -14,8 +15,10 @@ local reader, parts, to_lua = need("compiler/pieces"), need("parts"), need("comp
 local field = need("field")
 local is, first = reader.is, program.first
 
+-- With `puts` the left edge has rows too, for whoever wants to read them (since kit 3), and no card
+local function has_rows(P) return P.app.puts or P.app.saves end
 local function mark(P, nodes, scope)                                 -- nodes: its lines, without rules and things
-  if not P.app.puts then return end
+  if not has_rows(P) then return end
   local seen = {}
   for _, n in ipairs(nodes) do
     local v = n.p[1].t == "name" and is(n.p[2], "=") and not n.off and first(n)
@@ -210,8 +213,9 @@ local function own_rows(P, b, others)
   end end
   return r
 end
--- blocks: those of begins.lua. Gives scope -> its rows in the order of the lines
+-- blocks: those of begins.lua. Gives scope -> its rows in the order of the lines, if it has any
 local function cards(P, blocks)
+  if not has_rows(P) then return {} end
   local r, others = {}, not_only_things(P)
   for _, b in ipairs(blocks) do r[b.scope] = is_off(b.scope) and {} or own_rows(P, b, others) end
   for i = #P.order, 1, -1 do                                         -- a part comes behind its outer one

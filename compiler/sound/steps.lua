@@ -1,6 +1,7 @@
 -- A sound as single steps: one sum, one test, one reading or one giving each, in the order in which a line does them,
 -- each into a place of its own. to_lua.lua and to_cpp.lua only write these down, so both do the very same.
--- Takes P and `read`, which gives the P of another text (sums.lua). Gives nothing if the program is no sound, or:
+-- Takes P and `read`, which gives the P of another text (compiler/sound/sums.lua).
+-- Gives nothing if the program is no sound, or:
 --   sides: 2, each side goes through the steps by itself, or 1, both go through them together
 --   knobs: { name, kind, percent (typed with a %), start, from, to, line, place }, in order. A time is in seconds, and
 --     `yes` is 1. glide: how long one takes to its new value, in seconds
@@ -42,7 +43,7 @@ local WHY = { "Nothing can be divided by 0. Here it is 0 instead.",
   "A pitch can't be below 0. Here it is 0 instead, and nothing gets through.",
   "Nothing can be less than no time ago. Here it is 0s instead." }
 local BY_ZERO, ROOT, POWER, LOG, TOO_BIG, PITCH, AHEAD = 1, 2, 3, 4, 5, 6, 7
--- Whole numbers are shown exactly up to there: `clean` in runtime.lua
+-- Whole numbers are shown exactly up to there: `clean` in values.lua
 local LIMIT = 1e15
 -- That is -400 dB, and fifteen of them multiplied are still a normal double (2.2e-308)
 local NOTHING = 1e-20
@@ -60,10 +61,10 @@ local function called(P, kind)
   return CALLED[kind] or "a " .. (refused.with_role(P.app.words, "store") or "store") end
 
 -- ---------------------------------------------------------------- places and steps
--- `S` is one sound while it is made: P, sound (what comes out), sums (the P of sums.lua), names (name of the program ->
--- what it is), frame (the lines that have values of their own: those of `every` or of a word), into (the list that gets
--- the steps), rounds (how often these are done), given (place -> yes, on every way to here), dead (no way leads here),
--- off (these lines are turned off), early (first values are made), line.
+-- `S` is one sound while it is made: P, sound (what comes out), sums (the P of compiler/sound/sums.lua), names (name of
+-- the program -> what it is), frame (the lines that have values of their own: those of `every` or of a word), into (the
+-- list that gets the steps), rounds (how often these are done), given (place -> yes, on every way to here), dead (no
+-- way leads here), off (these lines are turned off), early (first values are made), line.
 -- What a name is: { kind, line, place }, { kind = "store", store }, or with `knob` too.
 local function place(S, sort, where)
   S.n = S.n + 1
@@ -83,7 +84,7 @@ end
 local function work(S, op, sort, a, b, near)                         -- one step that gives a new value
   return add(S, op, { to = place(S, sort), a = a, b = b, near = near }).to
 end
--- the same for a sum or a test that somebody wrote. Those of sums.lua are plain
+-- the same for a sum or a test that somebody wrote. Those of compiler/sound/sums.lua are plain
 local function theirs(S, op, sort, a, b) return work(S, op, sort, a, b, not S.frame.plain or nil) end
 local function tell(S, why)
   if not S.off then S.sound.told[S.line] = true end
@@ -243,7 +244,7 @@ local function guarded(S, why, tests, fn)
 end
 local ZERO, ONE = { v = 0.0 }, { v = 1.0 }
 local do_word
-local function sum_word(S, name, ...)                                -- one of sums.lua
+local function sum_word(S, name, ...)                                -- one of compiler/sound/sums.lua
   local w, values = S.sums.main.words[name], {}
   for i, a in ipairs { ... } do values[i] = { a, "number" } end
   return (do_word(S, name, w, values, true))
@@ -488,7 +489,7 @@ local function own_value(S, frame, w, v, x)  -- v of `teach f v` gets x: { what 
   frame.names[v] = { kind = x[2], place = a, line = S.line }
 end
 -- Puts the lines of a taught word in right here. values: { what it is, its kind } for each. Gives what it gives, and
--- the kind of that. plain: it is one of sums.lua. asked: somebody wants what it gives
+-- the kind of that. plain: it is one of compiler/sound/sums.lua. asked: somebody wants what it gives
 function do_word(S, name, w, values, plain, asked)
   local was = { P = S.P, frame = S.frame, line = S.line, copies = S.copies, loop = S.loop }
   local results = {}
@@ -726,7 +727,7 @@ local function come_and_go(S, line)                                  -- what goe
   end
   return r
 end
-local sums                                                           -- the P of sums.lua, the same for all sounds
+local sums                                         -- the P of compiler/sound/sums.lua, the same for all sounds
 local function sound_of(P, read)
   local every = look.look(P)
   if not every then return nil end

@@ -8,6 +8,8 @@ local app = { name = "separate", kit = 1, setup = function(app)
     run = function(_, first) outs[#outs + 1] = first end }
   app.setting { name = "deep", kind = "number", start = 1, help = "How deep it lies." }
   app.word { name = "depth", help = "How deep the water is.", gives = "number", changes = "between", run = function() return 3 end }
+  app.word { name = "says", help = "A text that stays up to date.", example = 'x = says "a" 5', gives = "text", takes = { { "words", "live" }, { "n", "number", maybe = true } },
+    run = function(_, words) return words() end }
 end }
 local P = {
   works = 'n = 2\nout "{n * 21} {50%} {500ms}"\ncat\n  out "meow"\n  wait 1s\n  out n',
@@ -28,6 +30,8 @@ local TREES = {
   { "teach half x\n  y = (x / 2)\n  give y\nout (half 3)", 2, "name(v=y who=lines)", "bracket(a=math(a=name(v=x who=lines) b=number(v=2) v=/))" },
   { "teach half x\n  give x\nout (half 3)", 3, "", "bracket(a=word(number(v=3) v=half w=taught))" },
   { "x = depth", 1, "name(v=x who=program)", "word(v=depth w=depth)" },
+  { 'n = 2\nx = says "a" n\nout (says (n))', 2, "name(v=x who=program)", "word(live(a=text('a')) name(v=n who=program) place=1 v=says w=says)" },
+  { 'n = 2\nx = says "a" n\nout (says (n))', 3, "", "bracket(a=word(live(a=bracket(a=name(v=n who=program))) v=says w=says))" },
   { "bag = 1, nothing\nbag.1 = bag.count", 1, "name(v=bag who=program)", "list(number(v=1) fixed(v=nothing))" },
   { "bag = 1, 2\nbag.1 = bag.count", 2, "name(v=bag who=program)", "name(v=bag who=program)", "part(a=name(v=bag who=program) v=count)" },
 }

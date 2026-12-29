@@ -1,0 +1,14 @@
+-- how long it goes on already, and the last flower that was planted
+seconds = 0
+newest = nothing
+every 1s
+  seconds += 1
+flower
+  height = 1
+  planted = no
+  if not planted
+    planted = yes
+    newest = me
+  repeat
+    wait 2s
+    grow 2

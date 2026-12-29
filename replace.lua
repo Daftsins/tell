@@ -1,7 +1,11 @@
 -- A new program takes over while the old one runs: what nobody changed goes on, in the middle of a wait too, and what
--- somebody reached stays. If a mistake shows in its first moment, everything is put back, and nothing has been.
+-- somebody reached stays. If a mistake shows in its first moment, everything is put back. Only what left Tell
+-- meanwhile stays: a file that was written, a number by chance that was taken.
 -- It is done in the running one and not aside: only there the values are those that it will find.
--- Takes the runtime, and `inside`, what runtime.lua hands over of its own. Adds T.quietly and T.replace to it.
+-- Takes the runtime, and of `inside` `kept`, `equal`, `still_remarked`, what own.lua gives, what runtime.lua gives at
+-- its end (the clock, `safe`, `kill`, `known`, `first_lines`), and `cards` of cards.lua, once that is there.
+-- Gives `take_out`, and adds T.quietly and T.replace to the runtime.
+-- Keeps the kinds that are gone, behind T.kinds (`keep_kinds`), and gives many fields of `kept` another value.
 --
 -- Why no coroutine has to be copied: this comes between two moments, and in the trial only tasks go on that began in
 -- it. The old ones stand in their waits. All else is tables: each is noted with what is in it, and filled again if need
@@ -10,18 +14,6 @@ return function()
 local unpack = table.unpack or unpack
 local FAR = math.huge
 local function copy(l) local r = {} for i = 1, #l do r[i] = l[i] end return r end
-
--- Two values, looked at closely: `lamp` the kind isn't a lamp, and two times that are as long in other units differ
-local function equal(T, a, b)
-  local nature = getmetatable(a)
-  if type(a) ~= type(b) or nature ~= getmetatable(b) then return false end
-  if type(a) == "number" then return T.same(a, b) end
-  if a == b then return true end
-  if T.is_named(a) then a, b = a.by, b.by elseif not (T.is_list(a) or T.is_time(a)) then return false end
-  for k, v in next, a do if b[k] == nil or not equal(T, v, b[k]) then return false end end
-  for k in next, b do if a[k] == nil then return false end end
-  return true
-end
 
 -- The kinds that the program doesn't have any more. T.kinds finds them too: first those that a line that goes on may
 -- ask for, or that have things which may come back (cards.lua), and then all that somebody still holds in a value.
@@ -35,21 +27,22 @@ local WEAK = { __mode = "v" }
 local function keep_kinds(kinds, held) return setmetatable(kinds, { __index = setmetatable(held, WEAK) }) end
 
 -- ---------------------------------------------------------------- noting everything, and putting it back
+-- The fields of the runtime itself that are put back. What is new and lasts goes into `kept` (runtime.lua), not here
 local FIELDS = { "kinds", "order", "things", "tasks", "program", "clock", "now", "it", "main", "memories" }
 -- Gives a function that puts it back. What never changes isn't looked through: what apps bring, the host's own, and the
 -- programs themselves
 local function note_all(T, inside)
-  local mine, fields, was, list = inside.take(), {}, {}, {}
+  local kept, fields, was, list = inside.kept, {}, {}, {}
   local closed = { [T] = true, [T.vocabulary] = true, [T.maths] = true, [T.host] = true, [T.names] = true,
     [T.patience] = true, [T.nothing] = true, [T.everyone] = true }
   for _, v in pairs(T.names) do closed[v] = true end
-  for _, p in ipairs(mine.programs) do closed[p.program] = true end
+  for _, p in ipairs(kept.programs) do closed[p.program] = true end
   local function add(t)
     if type(t) == "table" and not closed[t] and not was[t] then was[t] = {}; list[#list + 1] = t end
   end
   for _, k in ipairs(FIELDS) do fields[k] = T[k]; add(T[k]) end
   for _, all in ipairs(kinds_gone(T)) do add(all) end                -- one may come back
-  add(mine)
+  add(kept)
   local i = 1
   while list[i] do                                                   -- it grows meanwhile
     local own = was[list[i]]
@@ -59,10 +52,9 @@ local function note_all(T, inside)
   return function()
     for t, own in pairs(was) do
       for k in next, t do if own[k] == nil then rawset(t, k, nil) end end
-      for k, v in pairs(own) do if rawget(t, k) ~= v then rawset(t, k, v) end end
+      for k, v in pairs(own) do rawset(t, k, v) end                  -- all of it: `~=` can't tell 5 from 5.0
     end
     for _, k in ipairs(FIELDS) do T[k] = fields[k] end
-    inside.give(mine)
   end
 end
 
@@ -80,7 +72,7 @@ local function take_out(T, v, gone)
   end
 end
 local function lists_in_host(T, inside, t, fn)                       -- fn(name): of each that this thing has there
-  for _, k in ipairs(inside.in_order()) do if inside.in_host(t, T.settings[k]) then
+  for _, k in ipairs(inside.kept.in_order) do if inside.in_host(t, T.settings[k]) then
     for _, kind in ipairs(T.settings[k].kinds) do if kind == "list" then fn(k) break end end
   end end
 end
@@ -96,7 +88,7 @@ local function take_out_everywhere(T, inside, gone, anew)            -- but from
   end end
 end
 -- A value stays if somebody reached it, so it is another one than its first lines gave, and those lines are the same.
--- Until they are done with it, it is in `Stays` (see there in runtime.lua), also one that doesn't stay: the others
+-- Until they are done with it, it is in `Stays` (see there in own.lua), also one that doesn't stay: the others
 -- still see it. old, new: what is known of its block (T.run). had: the values its lines gave before. gone: things that
 -- go with this program. A value doesn't stay if it is one of them, or has one deeper in it than straight in a list.
 -- there: the things that go on
@@ -106,12 +98,12 @@ local function values_of(T, inside, t, old, new, had, gone, there)
   local function goes(x) return gone[x] end
   local function reached(k, e, v)
     if v == nil or old.gives[k] ~= new.gives[k] or gone[v] or inside.deeper(v, goes, 0) then return false end
-    if v == inside.REACHED then return true end                      -- a `get` that is wrong: nobody touches it
+    if v == inside.UNKNOWN then return true end                      -- a `get` that is wrong: nobody touches it
     take_out(T, v, gone); take_out(T, first[k], gone)
     if e then return e.stay end                                      -- it was asked already, and is still to be given
     -- its lines haven't come to a wait since they gave it
     if since.new[k] or settings[k] and first[k] == nil then return false end
-    return first[k] == nil or not equal(T, v, first[k])
+    return first[k] == nil or not inside.equal(v, first[k])
   end
   local function one(k)
     local e, setting, begins, born = before and before[k], settings[k], new.begins[k], since.born[k]
@@ -131,11 +123,15 @@ local function values_of(T, inside, t, old, new, had, gone, there)
       stays[k] = { host = true, given = start, stay = true, there = there }
     elseif stay and (setting or begins) then
       stays[k] = { v = v, outer = outer, given = start, beside = beside, stay = true, there = there }
+    -- the new lines of a held one begin when it goes on, and up to then all others see what it had (`begin_held`). Not
+    -- so what is in the host: its `set` may be what lets the thing go, and would wait for that
+    elseif setting and t.HeldStill and not host then
+      stays[k] = { v = v, outer = outer, given = start, beside = beside }
     elseif setting then inside.keep(t, k, start, beside)
     elseif begins then stays[k] = { v = v }
     elseif stay then rawset(t, k, v) end
   end
-  for _, k in ipairs(inside.in_order()) do one(k) end
+  for _, k in ipairs(inside.kept.in_order) do one(k) end
   for k in pairs(had) do if not settings[k] then
     if kind.has[k] then one(k) else rawset(t, k, nil); first[k] = nil end
   end end
@@ -202,7 +198,11 @@ end
 local function stop(T, inside, old, before, anew, gone)
   for _, name in ipairs(T.on_anew and T.order or {}) do              -- while what an app's words do still goes on
     local kind = T.kinds[name]
-    for _, t in ipairs(before[name] and anew[kind] and kind.all or {}) do T.on_anew(t) end
+    local all = before[name] and anew[kind] and kind.all or {}
+    local there = copy(all)                                          -- for the app may take any of them out of the list
+    for _, t in ipairs(there) do if not t.Gone then T.on_anew(t) end end
+    local i = #there + 1                                             -- what it put behind them hears it too
+    while all[i] do T.on_anew(all[i]); i = i + 1 end
   end
   for _, t in ipairs(T.tasks) do if anew[t.me] and not t.dead and not t.lets then inside.kill(t) end end
   local there = {}
@@ -216,6 +216,7 @@ local function stop(T, inside, old, before, anew, gone)
       for _, t in ipairs(kind.all) do
         t.Rules, t.Never = false, {}
         if rawget(t, "Lines") then t.Lines = { kids = {} } end       -- they may still give something
+        if t.HeldStill then t.HeldStill.rules = false end
         inside.cards.before_anew(t)
         values_of(T, inside, t, old.blocks[name], T.program.blocks[name], was.has, gone, there)
         inside.cards.after_anew(t)
@@ -224,6 +225,7 @@ local function stop(T, inside, old, before, anew, gone)
       kind.idle = idle[1] and idle or nil
     end
   end
+  inside.kept.trial.stops = nil
 end
 -- remarked: what was remarked about the old one while it ran. Gives those that still hold
 local function take_over(T, inside, program, remarked)
@@ -237,6 +239,7 @@ local function take_over(T, inside, program, remarked)
       for _, t in ipairs(kind.all) do anew[t] = true end
     end
   end
+  inside.kept.trial.stops = anew                                     -- until `stop` is done, for cards.lua
   local things = {}
   for t in pairs(anew) do if T.is_thing(t) then things[t] = true end end
   local gone = who_goes(T, before, things)
@@ -246,19 +249,18 @@ local function take_over(T, inside, program, remarked)
   end end
   if next(gone) then take_out_everywhere(T, inside, gone, anew) end
   stop(T, inside, old, before, anew, gone)
-  local mine = inside.take()
-  mine.unbegun = {}
+  local kept = inside.kept                                           -- after `stop`, which still finds the old ones
+  kept.unbegun = {}
   for i, name in ipairs(T.order) do
     local kind, was = T.kinds[name], before[name]
     local comes = not was or was.brought and not kind.brought        -- it begins by itself now
     if comes then kind.begun = #kind.all > 0 end
     if not was then for w in next, kind.words do kind.words[w] = nil end end      -- those that its old lines taught
     if comes and kind.outer and not kind.brought then new_parts(T, kind) end
-    mine.unbegun[i] = kind
+    kept.unbegun[i] = kind
   end
-  if anew[T.main] then mine.at_first, mine.calculates = true, false end
-  for t in pairs(things) do mine.trial.fresh[t] = true end
-  inside.give(mine)
+  if anew[T.main] then kept.at_first, kept.calculates = true, false end
+  for t in pairs(things) do kept.trial.fresh[t] = true end
   inside.cards.come_back()
   if anew[T.main] then inside.first_lines(T.main) end
   inside.this_moment()
@@ -266,40 +268,38 @@ local function take_over(T, inside, program, remarked)
 end
 -- A kind that is gone is kept while a line of one of these may ask for it
 local function let_kinds_go(T, programs)
-  local kept, held = {}, {}
+  local asked_for, held = {}, {}
   for _, all in ipairs(kinds_gone(T)) do for name, kind in next, all do if rawget(T.kinds, name) == nil then
     local asked = kind.lost and kind.lost[1] ~= nil
     for _, p in ipairs(programs) do asked = asked or p.program.blocks[name] ~= nil end
-    (asked and kept or held)[name] = kind
+    (asked and asked_for or held)[name] = kind
   end end end
-  getmetatable(T.kinds).__index = keep_kinds(kept, held)
+  getmetatable(T.kinds).__index = keep_kinds(asked_for, held)
 end
 -- It is taken: the old tasks go on, and only programs whose lines may still run are kept
 local function settle_down(T, inside)
-  local mine, used, programs = inside.take(), { [T.program] = true }, {}
-  mine.trial, mine.due = nil, FAR
-  for _, t in ipairs(T.tasks) do if not t.dead then mine.due = math.min(mine.due, t.wake) end end
+  local kept, used, programs = inside.kept, { [T.program] = true }, {}
+  kept.trial, kept.due = nil, FAR
+  for _, t in ipairs(T.tasks) do if not t.dead then kept.due = math.min(kept.due, t.wake) end end
   for _, t in ipairs(T.things) do if not t.Gone and t.Since.program then used[t.Since.program] = true end end
   for _, name in ipairs(T.order) do local from = T.kinds[name].from; if from then used[from] = true end end
-  for _, p in ipairs(mine.programs) do if used[p.program] then programs[#programs + 1] = p end end
-  mine.programs = programs
-  inside.give(mine)
+  for _, p in ipairs(kept.programs) do if used[p.program] then programs[#programs + 1] = p end end
+  kept.programs = programs
   let_kinds_go(T, programs)
 end
 
 return function(T, inside)
-  function inside.equal(a, b) return equal(T, a, b) end
   function inside.take_out(v, gone) take_out(T, v, gone) end
   -- Does fn, and what is told meanwhile waits, and what the host would get. Only a bug goes out at once: who wrote the
   -- app wants to know. Gives the first mistake as a list, if there was one. And for a program that is taken a function
   -- that hands the host what it gets, and one that tells all the rest, first what went wrong with that
   function T.quietly(fn)
-    local hear, kept, wrong, late = T.hear, {}, nil, {}
+    local hear, waits, wrong, late = T.hear, {}, nil, {}
     local given = inside.stand_aside()
     function T.hear(name, ...)
       if name == "bug" then hear(name, ...)
       elseif name == "problem" then wrong = wrong or { n = select("#", ...), ... }
-      else kept[#kept + 1] = { n = select("#", ...), name = name, ... } end
+      else waits[#waits + 1] = { n = select("#", ...), name = name, ... } end
     end
     local ok, bad = pcall(fn)
     T.hear = hear
@@ -313,7 +313,7 @@ return function(T, inside)
       T.hear = hear
     end
     local function tell_rest()
-      for _, all in ipairs { late, kept } do for _, k in ipairs(all) do hear(k.name, unpack(k, 1, k.n)) end end
+      for _, all in ipairs { late, waits } do for _, k in ipairs(all) do hear(k.name, unpack(k, 1, k.n)) end end
     end
     return wrong, hand_over, tell_rest
   end
@@ -322,15 +322,15 @@ return function(T, inside)
   function T.replace(program)
     local back, again = note_all(T, inside), nil
     local ok, wrong, hand_over, tell_rest = pcall(T.quietly, function()
-      local mine = inside.take()
-      local remarked = mine.remarked
-      mine.trial, mine.due, mine.told, mine.told_at, mine.told_tasks = { fresh = {} }, FAR, {}, nil, {}
-      mine.remarked = { places = {}, had = {}, said_no = {} }        -- they are about lines, and these are new
-      mine.from, mine.rounds, mine.said = -FAR, 0, false
-      mine.programs = copy(mine.programs)
-      table.insert(mine.programs, inside.known(program))
+      local kept = inside.kept
+      local remarked = kept.remarked
       T.clock = inside.there()
-      inside.give(mine)
+      kept.trial, kept.due, kept.told, kept.told_at, kept.told_tasks = { fresh = {} }, FAR, {}, nil, {}
+      kept.too_long = setmetatable({}, { __mode = "k" })             -- so lines without an end are tried again too
+      kept.remarked = { places = {}, had = {}, said_no = {} }        -- they are about lines, and these are new
+      kept.from, kept.rounds, kept.said = -FAR, 0, false
+      kept.programs = copy(kept.programs)
+      table.insert(kept.programs, inside.known(program))
       inside.safe(function() again = take_over(T, inside, program, remarked) end)
     end)
     if not ok then back(); error(wrong, 0) end

@@ -1,0 +1,26 @@
+I've written the garden, but nothing has been run: I can't run anything here, and Tell's own code isn't in this folder. I followed the pages of the Tell skill, so please try it before you build on it:
+
+    lua apps/garden/host.lua new
+    lua apps/garden/host.lua load
+
+With the program I put in `garden.tell` (height 1, then 2 higher each second), these heights should come out:
+
+| When | 1 | 2 (asleep) | 3 |
+|---|---|---|---|
+| saved by `new` | 9 | 3 | 9 |
+| after `load` has played | 15 | 3 | 15 |
+
+- **The app** (`words.lua`) has the library's words, plus `height` and `grow`. `grow` takes a number from 0 up.
+- **For your host**, there are the events `sleep`, `wake` and `load`, and `garden` and `save` to look at.
+- **The save** is in `apps/garden/saved.lua`. `new` writes over it. `load` only reads it, so it begins from the same save each time.
+
+**What to know when you write other programs or save:**
+- **Waits begin again after loading.** Tell saves values, not the place in the lines. A flower that slept in the middle of a wait goes on from there while the garden runs. After a load it still sleeps, but its lines begin at the top once it wakes.
+- **What comes back** is each value that begins straight at the left edge or straight in a thing. A name that begins under an `if`, `when` or `repeat`, or in a taught word, isn't saved.
+- **The first lines are done again with each load.** The app then puts the saved values back, so a `grow 2` there doesn't count twice. A `print` there does show again.
+- **If something can't be saved,** the host says what it is and leaves the old file as it is.
+
+**When a new `height` counts:**
+- **While the garden runs,** it counts with `run:replace(text)`, also in a loaded garden. For a flower that sleeps, it counts once it wakes.
+- **Between two days,** if you change `height` in the file, a loaded garden keeps the height that was reached. I took that from "what each flower had reached is there again".
+

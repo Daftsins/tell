@@ -22,6 +22,9 @@ local app = { name = "suggest", kit = 3, uses = { "library" }, setup = function(
     app.word { name = "send_" .. i, help = "Sends it there.", example = "send_" .. i .. " reverb 20%", takes = { where, { "much", "number" } }, run = nothing }
     app.word { name = "mix_" .. i, help = "Mixes it.", example = "mix_" .. i .. " 20% reverb", any_order = true, takes = { where, { "much", "number" } }, run = nothing }
   end
+  -- parts of what a word gives, and one whose first text stays up to date
+  app.word { name = "on_screen", help = "Where it is seen.", example = "x = on_screen.x cat", takes = { { "who", "thing" } }, gives = "parts", parts = { x = "number", label = "text" }, run = nothing }
+  app.word { name = "title", help = "Writes it on top.", example = 'title "a" 5', any_order = true, takes = { { "words", "live" }, { "wide", "number" } }, run = nothing }
   app.word { name = "set_to", help = "Sets it.", example = "set_to level", takes = { { "to", "number name", choices = { "reverb", "level" } } }, run = nothing }
 end }
 local LEAST = 9000                                                   -- places: 9630 were found on 2026-12-25. Fewer means that it isn't looking
@@ -219,7 +222,7 @@ local function size(V, v)                                            -- of a tim
 end
 local function typed_rows(H, app_name, w, at, line, rest)            -- line: up to that value. rest: what has to come after it
   local V, takes = vocabularies[app_name], {}
-  for k = at, w.says.any_order and #w.takes or at do takes[#takes + 1] = w.takes[k] end
+  for k = at, w.says.any_order and not (w.live and at == 1) and #w.takes or at do takes[#takes + 1] = w.takes[k] end
   local must = false
   for _, t in ipairs(takes) do must = must or not t.maybe end
   local wanted = 0

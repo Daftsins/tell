@@ -413,7 +413,8 @@ function LIST.part(L)
   if of.word then
     for _, v in ipairs(sorted(of.word.parts)) do
       add(L, v, by_app(L, of.word), "app", function()
-        return a_kind(of.word.parts[v][1]) .. " " .. of.word.says.help, of.word.name .. "." .. v end)
+        local typed = of.word.before_a_part or of.word.name
+        return a_kind(of.word.parts[v][1]) .. " " .. of.word.says.help, typed .. "." .. v end)
     end
     return
   end

@@ -59,6 +59,7 @@ local function kind_typed(p, i, j)                                   -- of one v
 end
 local function place_in_order(w, taken, x, v)                        -- in any order: which of its values is it?
   local free
+  if w.live and not taken[1] then return 1 end                       -- the first one that is typed
   for i, t in ipairs(w.takes) do if not taken[i] then
     free = free or i
     for _, k in ipairs(t.kinds) do if k == x.kind then return i end end

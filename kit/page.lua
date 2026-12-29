@@ -45,7 +45,7 @@ local function parts(w)
   for _, name in ipairs(sorted(w.parts)) do
     local kinds = table.concat(w.parts[name], " ")
     if not by[kinds] then by[kinds] = { kinds = w.parts[name] }; all[#all + 1] = by[kinds] end
-    table.insert(by[kinds], code(w.name .. "." .. name))
+    table.insert(by[kinds], code((w.before_a_part or w.name) .. "." .. name))
   end
   for i, same in ipairs(all) do
     r[i] = ("%s %s %s"):format(one_after_another(same, "and"), #same > 1 and "are" or "is",
@@ -142,6 +142,7 @@ local function values_page(app, names)
       phrase({}, { k }, false)) end
   return r
 end
+local ALONG = " If one gets longer or shorter while a line waits, so does what is left of the wait."
 local function setting_page(s)
   local limits = { from = s.says.from, above = s.says.above, to = s.says.to }
   local r = { code(s.name) .. " is " .. phrase(limits, s.kinds, false) }
@@ -184,7 +185,7 @@ return function(app)
   add("What every thing has", each(V.settings, setting_page), "\n")
   local units = {}
   for _, u in ipairs(V.units) do if u.app == app then
-    units[#units + 1] = ("- `1%s` and `4%s` are times."):format(u.name, u.shown) end end
+    units[#units + 1] = ("- `1%s` and `4%s` are times.%s"):format(u.name, u.shown, u.goes_along and ALONG or "") end end
   add("Times", units, "\n")
   return table.concat(r, "\n\n") .. "\n"
 end

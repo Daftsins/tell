@@ -1,0 +1,11 @@
+skill yes
+Glob folder .
+Read skill pages/CARD.md
+Read skill pages/KIT.md
+Read skill pages/RULES.md
+Read folder apps/library/REFERENCE.md
+Read folder apps/library/words.lua
+Grep folder tell.lua
+Write folder apps/garden/words.lua
+Write folder apps/garden/garden.tell
+Write folder apps/garden/host.lua

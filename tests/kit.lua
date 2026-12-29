@@ -12,6 +12,10 @@ local function each_order(fn)                                        -- fn(name,
   for _, c in ipairs(PAIRS) do for i = 1, 2 do
     fn(c[1] .. "_" .. i, c[i + 1], c[4]); fn("all_" .. c[1] .. "_" .. i, c[i + 1], c[4], true) end end
 end
+-- what may stand behind a value of the kind `live`, by its kind: the value
+local BEHIND = { ["text"] = { "text", maybe = true }, ["number"] = { "number", maybe = true }, ["any"] = { "any", maybe = true }, ["shown"] = { "shown", maybe = true },
+  ["time"] = { "time", maybe = true }, ["yes or no"] = { "yes or no", maybe = true }, ["list"] = { "list", maybe = true }, ["thing"] = { "thing", maybe = true }, ["metal"] = { "metal", maybe = true },
+  ["name"] = { "name", choices = { "left", "right" }, maybe = true } }
 local app = { name = "bells", kit = 3, setup = function(app)
   local outs, live_text = {}, nil
   app.offers { name = "outs", run = function() return outs end }
@@ -127,6 +131,11 @@ local app = { name = "bells", kit = 3, setup = function(app)
   word { name = "finish", example = 'finish "no"', gives = "never", takes = { { "why", "shown" } }, run = function(_, why) app.fail_with(why) end }
   word { name = "tower", gives = "any", parts = { height = "number" }, run = function() return { height = 9 } end }
   word { name = "yard", gives = "parts", parts = { width = "number" }, run = function() return { width = 7 } end }
+  -- parts of what a word gives that takes values. Its app shows it as nobody can write it, as one of kit 2 may
+  local function spot(name, more) more.name, more.parts, more.run = name, { x = "number", y = "number" }, function(_, who, add) return { x = who and 1 or 0, y = 2 + (add or 0) } end; word(more) end
+  spot("on_screen", { example = "x = on_screen.x cat", takes = { { "who", "thing" } }, gives = "parts" })
+  spot("seen", { example = { "x = seen cat", "out seen.y cat -1" }, takes = { { "who", "thing" }, { "add", "number", maybe = true } }, gives = "any" })
+  spot("near", { example = "out (near cat)", takes = { { "who", "thing", maybe = true } }, gives = "parts" })
   word { name = "hears", example = "hears cat", takes = { { "who", "thing" } }, finds = true, run = function(self, who) for _, t in ipairs(app.items(who)) do if t ~= self then return t end end end }
   word { name = "rest", example = "rest 1s", takes = { { "long", "time" } }, takes_time = true, run = function(_, long) app.wait(long) end }
   word { name = "asks", example = "x = asks 5", takes = { { "n", "any" } }, takes_time = true, gives = "any", run = function(_, n) app.frame() return n end }
@@ -146,6 +155,40 @@ local app = { name = "bells", kit = 3, setup = function(app)
   word { name = "send_for", example = "send_for cat", gives = "thing", takes_time = true, takes = { { "what", "new thing" } }, run = function(who, kind) app.wait(app.time(0.1, "s")) return app.new(kind, who) end }
   word { name = "drop", example = "drop cat", takes = { { "who", "thing", own = true } }, run = function(_, who) for _, t in ipairs(app.items(who)) do app.remove(t) end end }
   word { name = "sign", example = 'sign "{x}"', takes = { { "what", "live" } }, run = function(_, fn) live_text = fn end }
+  -- one that stays up to date, and behind it one of each kind. up_KIND and in_any_KIND stand on a line, says_KIND gives a text
+  for kind, more in pairs(BEHIND) do
+    local function takes() local second = { "at" }; for k, v in pairs(more) do second[k == 1 and 2 or k] = v end return { { "words", "live" }, second } end
+    local function shown(words, at)
+      local first, second = app.place("words"), app.place("at")
+      local where = (first and first.from and first.from .. "-" .. first.to or "-") .. (second and second.from and " " .. second.from .. "-" .. second.to or "")
+      return ("%s / %s / %s"):format(words(), at == nil and "-" or app.kind(at) .. " " .. app.text(at), where)
+    end
+    local called = kind:gsub(" ", "_")
+    word { name = "up_" .. called, example = "up_" .. called .. ' "a"', takes = takes(), run = function(_, words, at) live_text = words; out(shown(words, at)) end }
+    word { name = "says_" .. called, example = "x = says_" .. called .. ' "a"', takes = takes(), gives = "text", run = function(_, words, at) live_text = words; return shown(words, at) end }
+    word { name = "in_any_" .. called, example = "in_any_" .. called .. ' "a"', any_order = true, takes = takes(), run = function(_, words, at) live_text = words; out(shown(words, at)) end }
+    word { name = "calls_" .. called, example = "calls_" .. called .. ' "a"', takes = { { "words", "any" }, { "at", "any", maybe = true } }, run = function(me, words, at)
+      for _, how in ipairs { "up_", "in_any_" } do app.call(how .. called, me, words, at) end
+      app.call("up_" .. called, me, function() return "f" end, at); out(app.call("says_" .. called, me, words, at)) end }
+  end
+  -- `many` of them: each one stays up to date, whichever it is. behind_KIND: one of them, and many of another kind behind it. Those are values
+  local function board(...)
+    local all, r = { ... }, {}
+    for i = 1, #all do local p = app.place("words", i); r[i] = p and p.from and p.from .. "-" .. p.to or "-" end
+    live_text = function() local now = {}; for i, f in ipairs(all) do now[i] = type(f) == "function" and f() or "none" end return table.concat(now, ", ") end
+    return live_text() .. " / " .. table.concat(r, " ")
+  end
+  local ALL = { { "words", "live", many = true } }
+  word { name = "board", example = 'board "a" "b"', takes = ALL, run = function(_, ...) out(board(...)) end }
+  word { name = "boards", example = 'x = boards "a" "b"', takes = ALL, gives = "text", run = function(_, ...) return board(...) end }
+  word { name = "calls_board", run = function(me) app.call("board", me, "a", 5, function() return "f" end); out(app.call("boards", me, function() return "f" end, "b")) end }
+  for _, kind in ipairs { "any", "shown" } do
+    word { name = "behind_" .. kind, example = "behind_" .. kind .. ' "a" 5', takes = { { "words", "live" }, { "more", kind, many = true, maybe = true } },
+      run = function(_, words, ...) live_text = words; local r = { words() }; for i = 1, select("#", ...) do local v = select(i, ...); r[i + 1] = app.kind(v) .. " " .. app.text(v) end out(table.concat(r, ", ")) end }
+  end
+  word { name = "gives_function", run = function(me) app.call("up_number", me, "a", function() end) end }
+  word { name = "function_behind", run = function(me) app.call("in_any_number", me, 5, function() return "f" end) end }
+  word { name = "begun", example = 'begun "a"', takes = { { "words", "live", start = "none" } }, run = function(_, words) out(words()) end }
   word { name = "do", example = 'do "hop" 5', takes = { { "word", "taught word" }, { "values", "any", many = true, maybe = true } }, run = function(_, w, ...) return w(...) end }
   -- with a mistake of their own
   word { name = "cracked", example = "cracked 5", takes = { { "n", "number" } }, run = function(_, n) return n.x.y end }
@@ -270,6 +313,16 @@ local RUNS = {
   { "gives", "out weight + 1", "4" },
   { "parts", "out tower.height tower", "9 tower" },
   { "gives parts", "out yard.width", "7" },
+  { "a part of a word with values", THING .. "x = (on_screen cat).x\nout x (on_screen cat).y (seen cat).x (seen cat 5).y", "1 2 1 7" },
+  { "a part, in a text", THING .. 'out "at {(on_screen cat).x}, {((seen cat -1)).y}"', "at 1, 1" },
+  { "a part, in a sum", THING .. "out ((on_screen cat).x + 5) -(on_screen cat).y (2 * (seen cat).y)", "6 -2 4" },
+  { "a part, in a test", THING .. "when (on_screen cat).x is 1\n  out 1\nif (seen cat).y > 1 and not (seen cat).x > 1\n  out 2", "2 | 1" },
+  { "a part, with more brackets", THING .. "out ((on_screen (cat))).x (((seen cat))).y (tower).height ((yard)).width", "1 2 9 7" },
+  { "a part, of a thing with a name", THING .. "one = cat\neach cat c\n  out (on_screen c).x (on_screen one).y", "1 2" },
+  { "a part, in a list and as a key", THING .. "bag = (on_screen cat).x, (on_screen cat).y\nout bag bag.((on_screen cat).y)", "1, 2 2" },
+  { "a part, and its value may be left out", THING .. "out near.x (near).y (near cat).x", "0 2 1" },
+  { "a part, in a text that stays up to date", THING .. 'out (says_text "{(on_screen cat).x}" "b")', "1 / text b / - 39-39" },
+  { "what a word gives, and then a part of that", THING .. "a = seen cat\nout a.y", "", "line 4: Nothing here has a `y`." },
   { "finds", "cat\n  n = 1\ndog\n  if hears cat\n    out it\n  if hears dog\n    out 1\n  else\n    out 2", "cat | 2" },
   { "takes_time", "rest 100ms\nout 1", "1" },
   { "opens and under", "round 2\n  faster 3\nround", "round 2 | faster 3 any | round nil" },
@@ -357,6 +410,22 @@ local TOLD = {
   { "a choice, slipped", "turn lfet", "line 1: There is no turn called `lfet`. Did you mean `left`?", why = "only the name is wrong" },
   { "a choice after a value, slipped", "swung 5 lfet", "line 1: There is no `lfet` here. Did you mean `left`?", why = "only the name is wrong" },
   { "parts", "out tower.hieght", "line 1: `tower` has no `hieght`. Did you mean `height`?", why = "only the name is wrong" },
+  { "a part, before the values", THING .. "x = on_screen.x cat", "line 3: The values of `on_screen` go first, and brackets around it all: `x = (on_screen cat).x`", fix = { "x = (on_screen cat).x" } },
+  { "a part, before the values, among others", THING .. "out 1 seen.y cat -1", "line 3: The values of `seen` go first, and brackets around it all: `out 1 (seen cat -1).y`", fix = { "out 1 (seen cat -1).y" } },
+  { "a part, before the values, in a text", THING .. 'out "a {on_screen.y cat}"', 'line 3: The values of `on_screen` go first, and brackets around it all: `out "a {(on_screen cat).y}"`', fix = { 'out "a {(on_screen cat).y}"' } },
+  { "a part there is not, before the values", THING .. "out on_screen.z cat", "line 3: `on_screen` has no `z`. There is `(on_screen cat).x`, `(on_screen cat).y`.", why = "Tell can't know which" },
+  { "no part", THING .. "x = on_screen cat", "line 3: Which part of `on_screen`? Like: `(on_screen cat).x`", why = "Tell can't know which" },
+  { "no part, in brackets", THING .. "out (on_screen cat)", "line 3: Which part of `on_screen`? Like: `(on_screen cat).x`", why = "Tell can't know which" },
+  { "no part, alone on a line", THING .. "on_screen cat", "line 3: Which part of `on_screen`? Like: `(on_screen cat).x`", why = "Tell can't know which" },
+  { "no part, and its value may be left out", "x = near", "line 1: Which part of `near`? Like: `near.x`", why = "Tell can't know which" },
+  { "a part of a sum", THING .. "x = (1 + on_screen cat).x", "line 3: Which part of `on_screen`? Like: `(on_screen cat).x`", why = "only a part can be in a sum" },
+  { "a part of a sum, with one that gives any", THING .. "x = (1 + seen cat).y", "line 3: Nothing here has a `y`.", why = "Tell can't know which" },
+  { "no part, where the brackets are a key", "bag = 1, 2\n" .. THING .. "out bag.(on_screen cat).x", "line 4: Which part of `on_screen`? Like: `(on_screen cat).x`", why = "nobody knows if a part of the bag is meant" },
+  { "a part there is not, of a word with values", THING .. "out (on_screen cat).z", "line 3: `on_screen` has no `z`. There is `(on_screen cat).x`, `(on_screen cat).y`.", why = "Tell can't know which" },
+  { "a part there is not, by one letter", "out (tower).hieght", "line 1: `tower` has no `hieght`. Did you mean `height`?", why = "only the name is wrong" },
+  { "no value", "x = on_screen", "line 1: `on_screen` needs a value after it. For example: x = (on_screen cat).x", why = "the example shows it" },
+  { "no value, and a part", "x = seen.x", "line 1: `seen` needs a value after it. For example: x = seen cat, or: out (seen cat -1).y", why = "the example shows it" },
+  { "a thing called like a word that opens other lines", "fold\n  x = 1\n  faster 2", "line 3: `faster` goes under a `round` line, moved in.", why = "Tell can't know where" },
   { "gives parts", "out yard", "line 1: Which part of `yard`? There is `yard.width`.", why = "Tell can't know which" },
   { "changes always", "if ringing\n  out 1", "remark line 1: " .. ONCE .. " To do it each time it happens: `when ringing`. To do it for as long as it lasts: `while ringing`", fix = { "when ringing", "while ringing" } },
   { "changes between", "if seldom\n  out 1", "no mistake", why = "it is right" },
@@ -666,9 +735,73 @@ for order = 1, 2 do for _, c in ipairs {
 } do RUNS[#RUNS + 1] = { ("order %d, %s"):format(order, c[1]), (c[2]:gsub("_N", "_" .. order)), c[3], c[4] and (c[4]:gsub("_N", "_" .. order)) } end end
 RUNS[#RUNS + 1] = { "a name beside another kind, without choices", "loose bim\nloose 5", "text bim | text 5" }
 RUNS[#RUNS + 1] = { "a number that is a text at times moves along", 'car\n  every 100ms\n    drift += 5\n  wheel\n    drift = 1\n    wait 250ms\n    out drift\n    drift = "a"\n    out drift', "11 | a" }
+-- { its kind, how it is typed, what the word gets, whether it has letters } behind a text that stays up to date
+for _, c in ipairs { { "text", '"b"', "text b", true }, { "number", "-2", "number -2" }, { "any", '"b"', "text b", true }, { "any", "(n + 1)", "number 6" }, { "shown", '"b{n}"', "text b5" }, { "shown", "cat", "text cat" },
+  { "time", "2s", "time 2s" }, { "yes or no", "yes", "yes or no yes" }, { "list", "(1, 2)", "list 1, 2" }, { "thing", "cat", "thing cat" }, { "metal", "tin", "metal tin" }, { "name", "left", "text left" } } do
+  local kind, typed, got = c[1], c[2], c[3]
+  local called, head = kind:gsub(" ", "_"), "cat\n  lives = 1\nn = 5\n"
+  local function add(what, line, first, from)                        -- from: where the text in quotes begins, in a line that has one
+    local place = first and "-" or ("%d-%d"):format(from + 1, from + 1)
+    local second = c[4] and (" %d-%d"):format(from + 5, from + 5) or ""
+    if first then second = c[4] and (" %d-%d"):format(from + #first + 4, from + #first + 4) or "" end
+    RUNS[#RUNS + 1] = { ("live, and %s %s, %s"):format(kind, typed, what), head .. line, ("%s / %s / %s"):format(first and "a5" or "a", got, place .. second) }
+  end
+  local up, says, any = "up_" .. called, "says_" .. called, "in_any_" .. called
+  add("on a line", ('%s "a" %s'):format(up, typed), nil, #up + 2)
+  add("that changes", ('%s "a{n}" %s'):format(up, typed), "a{n}", #up + 2)
+  add("told", ('tell cat %s "a" %s'):format(up, typed), nil, #up + 11)
+  add("in a value", ('x = %s "a" %s\nout x'):format(says, typed), nil, #says + 6)
+  add("in a value in brackets", ('out (%s "a{n}" %s)'):format(says, typed), "a{n}", #says + 7)
+  add("in any order", ('%s "a" %s'):format(any, typed), nil, #any + 2)
+  local plain = ("a / %s / -"):format(got)
+  RUNS[#RUNS + 1] = { ("live, and %s %s, called by an app"):format(kind, typed), ('%scalls_%s "a" %s'):format(head, called, kind == "name" and '"left"' or typed == "-2" and "-2" or typed:find(" ") and "(" .. typed .. ")" or typed),
+    table.concat({ plain, plain, (plain:gsub("^a", "f")), plain }, " | ") }
+end
+for kind in pairs(BEHIND) do
+  local called = kind:gsub(" ", "_")
+  RUNS[#RUNS + 1] = { ("live, and no %s"):format(kind), ('n = 5\nup_%s "a{n}"\nup_%s n\nin_any_%s "a"\nx = says_%s "a{n}"\nout x (says_%s 7)\ncalls_%s 5'):format(called, called, called, called, called, called),
+    ("a5 / - / - | 5 / - / - | a / - / %d-%d | a5 / - / - 7 / - / - | 5 / - / - | 5 / - / - | f / - / - | 5 / - / -"):format(#called + 10, #called + 10) }
+end
+for _, c in ipairs {
+  { "in any order, the first is the one", 'in_any_number 5 7\nin_any_number 5 "a"', "5 / number 7 / -", "line 2: `in_any_number` can't use the text \"a\" here. It takes: text, number. The text comes first." },
+  { "in any order, two of one kind", 'in_any_number "a" 5 6', "", "line 1: One text can hold all of it: `in_any_number \"a 5 6\"`" },
+  { "in any order, two texts", 'n = "c"\nin_any_number "a" n', "", "line 2: `in_any_number` can't use the text \"c\" here. It takes: text, number. The text comes first." },
+  { "behind it a wrong one", 'n = "b"\nup_number "a{n}" n', "", "line 2: This needs a number, and it is the text \"b\". For example: up_number \"a\"" },
+  { "a mistake in it, on a line", 'n = 0\n\nup_text "a{5 / n}" "b"', "", "line 3: Nothing can be divided by 0." },
+  { "a mistake in it, in a value", 'n = 0\n\nx = says_text "a{5 / n}" "b"\nout x', "", "line 3: Nothing can be divided by 0." },
+  { "a mistake in it, in a value in a value", 'n = 0\n\nout "x" (says_text (says_text "a{5 / n}") "b")', "", "line 3: Nothing can be divided by 0." },
+  { "one in one", 'n = 5\nout (says_text (says_text "a{n}" "b") "c")', "a5 / text b / - 35-35 / text c / - 40-40" },
+  { "with `it` and `me`", 'cat\n  n = 1\n  each 7, 8\n    out (says_number "{it}{n}{me}" it)', "71cat / number 7 / - | 81cat / number 8 / -" },
+  { "in a word of one's own", 'teach f a\n  give says_any "{a}" a\nout (f 3)', "3 / number 3 / -" },
+  { "in a test", 'n = 5\nif says_number "a{n}" 2 is "a5 / number 2 / -"\n  out 1', "1" },
+  { "what brings a thing", THING .. 'x = says_text (hand_out cat)', "", "line 3: `hand_out cat` brings a new one each time, so it can't stand in a test that is asked again and again, or in a line that stays up to date. Do it first and give the new one a name: `mine = hand_out cat`" },
+  { "behind it, what brings a thing", THING .. 'x = says_thing "a" (hand_out cat)\nout x', "loud - | a / thing cat / 17-17" },
+  { "told to one of several, and one was taught it", 'cat\n  teach up_text a\n    out "own" a\ndog\n  n = 1\neach cat, dog\n  tell it up_text "a"', "own a | a / - / -" },
+  { "many of them", 'n = 5\nboard "a{n}" "b" n "c{n}"', "a5, b, 5, c5 / - 15-15 - -" }, { "many, and only one", 'board "a"', "a / 8-8" },
+  { "many, told", 'cat\n  n = 5\ntell cat board "a{cat.n}" "b"', "a5, b / - 28-28" },
+  { "many, in a value", 'n = 5\nx = boards "a{n}" (n + 1) "b"\nout x', "a5, 6, b / - - 28-28" }, { "many, in a value in brackets", 'out (boards "a" "b") 7', "a, b / 14-14 18-18 7" },
+  { "many, called by an app", "calls_board", "a, 5, f / - - - | f, b / - -" },
+  { "many, and a mistake in the second one", 'n = 0\nboard "a" "b{5 / n}"', "", "line 2: Nothing can be divided by 0." },
+  { "many, and the second one brings a thing", THING .. 'board "a" (hand_out cat)', "", "line 3: `hand_out cat` brings a new one each time, so it can't stand in a test that is asked again and again, or in a line that stays up to date. Do it first and give the new one a name: `mine = hand_out cat`" },
+  { "behind it many of any kind", 'n = 5\nbehind_any "a{n}" "b{n}" n 2s', "a5, text b5, number 5, time 2s" }, { "behind it many that are shown", 'n = 5\nbehind_shown "a{n}" "b{n}" n', "a5, text b5, text 5" },
+  { "a function where none goes", "gives_function", "", "line 1: This needs a number, and it is a function. For example: up_number \"a\"" },
+  { "a function, not the first one", "function_behind", "f / number 5 / -" },
+  { "left out, with a start", 'begun\nbegun "a"', "none | a" },
+} do RUNS[#RUNS + 1] = { "live, " .. c[1], c[2], c[3], c[4] } end
+local STAYS = {                                                      -- { what, the program, what it is some steps later, what is told then }
+  { "many on a line", 'n = 1\nboard "{n}" "a" "{n}" n\nwait 100ms\nn = 2', "2, a, 2, 2" }, { "many, told", 'cat\n  n = 1\n  wait 100ms\n  n = 2\ntell cat board "{cat.n}" cat.n', "2, 2" },
+  { "many in a value", 'n = 1\nx = boards "{n}" "{n}"\nwait 100ms\nn = 2', "2, 2" }, { "many in a value in brackets", 'n = 1\nout (boards "{n}" n)\nwait 100ms\nn = 2', "2, 2" },
+  { "one with many behind it", 'n = 1\nbehind_any "{n}" n\nwait 100ms\nn = 2', "2" },
+  { "on a line", 'n = 1\nup_text "{n}" "b"\nwait 100ms\nn = 2', "2" }, { "told", 'cat\n  n = 1\n  wait 100ms\n  n = 2\ntell cat up_any "{cat.n}" 5', "2" },
+  { "in a value", 'n = 1\nx = says_text "{n}" "b"\nwait 100ms\nn = 2', "2" }, { "in any order", 'n = 1\nin_any_number "{n}" 5\nwait 100ms\nn = 2', "2" },
+  { "from an app", 'bag = 1, 2\ncalls_text bag\nwait 100ms\nbag += 3', "1, 2" },
+  { "a mistake, on a line", 'n = 1\nup_text "{5 / n}" "b"\nwait 100ms\nn = 0', "nil", "line 2: Nothing can be divided by 0." },
+  { "a mistake, in a value", 'n = 1\n\nx = says_text "{5 / n}" "b"\nwait 100ms\nn = 0', "nil", "line 3: Nothing can be divided by 0." },
+}
 local WITH_PART = "car\n  x = 5\n  wheel\n    x = 1"
 local small = {}
 for _, c in ipairs(RUNS) do small[c[1]] = c[2] end
+for _, c in ipairs(STAYS) do small["stays, " .. c[1]] = c[2] end
 
 local function load(H, apps, ...)                                    -- a runtime with these made-up apps in it: name -> app
   local T, names = H.module("runtime")(), { ... }
@@ -694,6 +827,15 @@ local function runs(H)
       if c[1] == "live" then is(H, "live, asked", run:look("live"), "2") end
     end)
   end
+  for _, c in ipairs(STAYS) do H.try("kit: stays up to date, " .. c[1], function()
+    local run, _, hears = H.fresh(7, me)
+    local told = {}
+    hears.problem = function(line, text) told[#told + 1] = ("line %s: %s"):format(tostring(line or "?"), text) end
+    assert(run:start(c[2]))
+    for _ = 1, 30 do run:step() end
+    is(H, "stays up to date, " .. c[1], tostring(run:look("live")), c[3])
+    is(H, "stays up to date, " .. c[1] .. ", told", table.concat(told, " | "), c[4] or "")
+  end) end
 end
 local function slips(H)
   local vocabulary = H.vocabulary(me)
@@ -785,7 +927,7 @@ local function loading(H)
     ("new: it needs kit 99, and this Tell has kit %d. A newer Tell can run it."):format(KIT))
   is(H, "a kit that is no number", select(2, load(H, { ["a/words"] = app("a", { kit = "99" }) }, "a")), "a: `kit` has to be a number, and it is a text.")
   is(H, "a field of the app", select(2, load(H, apps, "odd")), "odd: there is no field `stup`. Did you mean `setup`?")
-  for _, part in ipairs { "place", "memory", "put", "thing", "card", "change", "let", "taught" } do for kit = 1, 3 do
+  for _, part in ipairs { "place", "memory", "put", "thing", "card", "change", "let", "taught" } do for kit = 1, KIT do
     local got = select(2, load(H, { ["a/words"] = app("a", { kit = kit, setup = function(a) return a[part] end }) }, "a"))
     is(H, ("`app.%s` in kit %d"):format(part, kit), got, kit < 3 and ("a: `app.%s` came with kit 3, so it needs `kit = 3`."):format(part) or "")
   end end
@@ -800,6 +942,7 @@ local function loading(H)
     { "on `replaced` in kit 3", app("a", { kit = 3, setup = function(a) a.on("replaced", function() end) end }), "" },
     { "things of a name in kit 2", app("a", { kit = 2, setup = function(a) a.things("cat") end }), "a: `app.things(name)` came with kit 3, so it needs `kit = 3`." },
     { "all things in kit 1", app("a", { kit = 1, setup = function(a) a.things() end }), "" },
+    { "the newest kit", app("a", { kit = KIT, goes_on = true, setup = function(a) a.on("gone", function() end) return a.put end }), "" },
     { "goes_on in kit 3", app("a", { kit = 3, goes_on = true }), "" },
     { "a setting that only its app knows", app("a", { kit = 3, setup = setting { name = "Gap", hidden = true } }), "" },
     -- 1.1 let an app tell something called `replaced`, so one that says kit 1 or 2 still may
@@ -819,7 +962,8 @@ local function loading(H)
     local free = {}
     for _, t in ipairs(T.things) do for k in next, t do if type(k) == "string" and k:find("^%u") then
       local why = select(2, load(H, { ["a/words"] = app("a", { kit = 3, setup = setting { name = k, hidden = true } }) }, "a"))
-      if not why:find("Tell keeps something by that name", 1, true) then free[#free + 1] = k end
+      -- or it has a capital in its middle, so there can be no such setting in any kit
+      if not why:find("Tell keeps something by that name", 1, true) and not why:find("there is a capital in its name", 1, true) then free[#free + 1] = k end
     end end end
     is(H, "no hidden setting has a name that Tell uses", #T.things .. table.concat(free, " "), "3")
   end

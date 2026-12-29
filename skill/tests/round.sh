@@ -8,7 +8,7 @@ question() { awk -v n="$1" '/^### /{k=$2} k==n && /^> /{print substr($0, 3)}' ta
 given() {                                                            # what of Tell is in the folder from the start, besides mine.tell
   case $1 in
     13) echo apps/catch/{words.lua,program.tell,vocabulary.txt,REFERENCE.md} ;;
-    14) echo tell.lua apps/library/{words.lua,words,vocabulary.txt,REFERENCE.md,WORDS.md,EXAMPLES.md} ;;
+    14|15) echo tell.lua apps/library/{words.lua,words,vocabulary.txt,REFERENCE.md,WORDS.md,EXAMPLES.md} ;;
   esac
 }
 one() {

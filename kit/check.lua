@@ -14,8 +14,9 @@ local what, text, kind_of, meant, floor = T.what, T.text, T.kind_of, T.meant, ma
 -- ---------------------------------------------------------------- is it of that kind?
 -- What `T.kind_of` calls a value that may stand for one of these. All others are called as they are here
 local CALLED = { ["list"] = { "list", "nothing" },                   -- a list with nothing in it is `nothing`
-  ["new thing"] = { "thing" }, ["live"] = { "any" }, ["file"] = { "text" }, ["taught word"] = { "text" } }
-local WHATEVER = { ["shown"] = true, ["any"] = true, ["name"] = true }      -- a value of any kind may stand for these
+  ["new thing"] = { "thing" }, ["file"] = { "text" }, ["taught word"] = { "text" } }
+-- a value of any kind may stand for these
+local WHATEVER = { ["shown"] = true, ["any"] = true, ["name"] = true, ["live"] = true }
 local TEXTS = { "text", "file" }                                     -- where a number counts as its text
 local function of_app(v) return type(v) == "table" and getmetatable(v) == nil end
 -- a name of the app stands for its own name, `down`, whoever brought that one, and a number for how it is written
@@ -39,7 +40,6 @@ local function way_of(kind, t)
   if kind == "name" then return { is = name_test(t) } elseif WHATEVER[kind] then return {} end
   local r = { as = {} }
   for _, called in ipairs(CALLED[kind] or { kind }) do r.as[called] = true end
-  if kind == "live" then r.is = function(v) return type(v) == "function" end end
   -- `bring it` gives a thing, where the name of one is wanted: so it is taken for one, and told
   if kind == "new thing" then r.right = function(v) return T.is_kind(v) and v or nil end end
   return r
@@ -196,6 +196,16 @@ local function look(w, t, s, i)
   local first = from and typed[i] and typed[i][1]                    -- where the text begins, if it was typed there
   T.fail_at(said, typed.line, first and first + from - 1, first and first + to - 1)
 end
+-- For `live`: a function that gives the text of now. The compiler hands over a function, and anybody else, like
+-- `app.call`, may give any value
+local function up_to_date(v)
+  if type(v) == "function" then return function() return text(v()) end end
+  return function() return text(v) end
+end
+local function start_of(t)
+  if t.start ~= nil and t.kinds[1] == "live" then return up_to_date(t.start) end
+  return t.start
+end
 -- what `run` gets for it, where that isn't the value itself
 local function turns(w, t, kind)
   if kind == "text" and t.check then
@@ -204,7 +214,8 @@ local function turns(w, t, kind)
   if kind == "shown" or kind == "text" then return text end
   if kind == "list" then return function(v) return v == T.nothing and T.list {} or v end end
   if kind == "name" then return name_of end
-  if kind == "live" then return function(fn) return function() return text(fn()) end end end
+  if kind == "live" then
+    return w.later and function(v) return T.for_later(up_to_date(v), kind) end or up_to_date end
   if kind == "file" then
     return function(v)
       if v == "" then T.fail(with_example(w, "Which file?")) end
@@ -215,7 +226,8 @@ local function turns(w, t, kind)
     return function(v, me)
       if not T.knows(me, v) then
         T.no_word(me, lower(v), ("There is no word `%s` that was taught here."):format(v)) end
-      return function(...) return T.call(me, lower(v), ...) end
+      local function does(...) return T.call(me, lower(v), ...) end
+      return w.later and T.for_later(does, kind, me) or does
     end
   end
 end
@@ -254,7 +266,7 @@ end
 -- Gives what `run` gets for the value, or tells the person. w.exact: a number goes through to the last digit. at: which
 -- value of the word it is, if nobody says so with `which`
 local function one(w, t, at)
-  local start, all, meant = t.start, by_kind(ways(w, t)), w.exact and function(v) return v end or meant
+  local start, all, meant = start_of(t), by_kind(ways(w, t)), w.exact and function(v) return v end or meant
   return function(v, me, which)
     if v == nil then return start end
     local called = kind_of(v)
@@ -275,30 +287,35 @@ end
 
 -- ---------------------------------------------------------------- all values of a word
 local function same(v) return v end
--- "number", "`down`, `up`". Not `nothing`: whoever reads it looks for what to give
+-- "number", "`down`, `up`". Not `nothing`: whoever reads it looks for what to give. And nobody knows the word `live`
 local function short(t)
   local r = {}
   for _, k in ipairs(t.kinds) do
-    if k ~= "nothing" then r[#r + 1] = k == "name" and t.choices and phrase(t, { k }) or k end end
+    if k ~= "nothing" then
+      r[#r + 1] = k == "name" and t.choices and phrase(t, { k }) or k == "live" and "text" or k end end
   return table.concat(r, ", ")
 end
 -- A value that has the name of one of these is asked for with it: "Move where?"
 local ASKS = letters.set "who where when how which"
 -- Any order: each value shows by its kind what it is, and goes to the first one that is free and takes that. So a
 -- number is a text only where the kinds have both. Gives a function that gives them in the order of `takes`.
+local function is_function(v) return type(v) == "function" end
 local function any_order(w, checks)
-  local n, seen, kinds, all, closer = #w.takes, {}, {}, {}, {}
+  local n, seen, kinds, all, closer, lacks = #w.takes, {}, {}, {}, {}, {}      -- lacks: what to do if one is left out
+  local live = has(w.takes[1].kinds, "live")                         -- only the first can be that
   for i, t in ipairs(w.takes) do
+    lacks[i] = { name = t.name, maybe = t.maybe, start = start_of(t) }
     for k, way in ipairs(ways(w, t)) do
       -- its kind is known by then, so many need no closer look
       if way.right or way.odd or way.turn then closer[i] = checks[i] end
-      if k <= #t.kinds then all[#all + 1] = { at = i, as = way.as, is = way.is } end
+      if k <= #t.kinds then all[#all + 1] = { at = i, as = way.as, is = i == 1 and live and is_function or way.is } end
     end
     if not seen[short(t)] then seen[short(t)] = true; kinds[#kinds + 1] = short(t) end
   end
   all = by_kind(all)
   local got = {}                                                     -- used again by each call: nothing waits in here
   local function no_place(v, there)
+    if v == nil then return end                                      -- left out by `app.call`, as in one order
     local taken
     for _, way in ipairs(there) do if fits(way, v) then taken = way end end
     if taken then
@@ -306,7 +323,19 @@ local function any_order(w, checks)
       local said = fits(taken, other) and "`%s` got two of the same kind: %s and %s."
         or "`%s` takes only one of these: %s and %s."
       T.fail(said:format(w.name, text(other), text(v)) .. (more and " " .. more or "")) end
-    T.fail(("`%s` can't use %s. It takes: %s."):format(w.name, what(v), table.concat(kinds, ", ")))
+    T.fail(("`%s` can't use %s%s. It takes: %s.%s"):format(w.name, what(v), live and " here" or "",
+      table.concat(kinds, ", "), live and " The text comes first." or ""))
+  end
+  -- The first one that was typed is the text that stays up to date, and the compiler made a function of it. `app.call`
+  -- may give any value there: then it is the first one too
+  local function first_is_live(...)
+    local given, n, at = { ... }, select("#", ...), nil
+    for k = 1, n do
+      if is_function(given[k]) then return ... end
+      if not at and given[k] ~= nil then at = k end
+    end
+    if at then given[at] = up_to_date(given[at]) end
+    return unpack(given, 1, n)
   end
   local function put(v, place)
     local called = kind_of(v)
@@ -334,11 +363,11 @@ local function any_order(w, checks)
     end
     if place then T.sorted(place.sorted) end
   end
-  return function(me, ...)
+  local function in_order(me, ...)
     for i = 1, n do got[i] = nil end
     sort(T.typed(), ...)
     for i = 1, n do
-      local v, t = got[i], w.takes[i]
+      local v, t = got[i], lacks[i]
       if v == nil then
         if not t.maybe then ask_for(t) end
         got[i] = t.start
@@ -346,16 +375,20 @@ local function any_order(w, checks)
     end
     return unpack(got, 1, n)
   end
+  if not live then return in_order end
+  return function(me, ...) return in_order(me, first_is_live(...)) end
 end
 -- The lines under a word that opens some come last, behind all its values. Here they go behind all it takes.
-local function with_lines(sorted)
+-- Of an app of kit 4 they know when they are done later: `T.for_later`
+local function lines_for(w, lines, me) return lines and w.later and T.for_later(lines, "lines", me) or lines end
+local function with_lines(w, sorted)
   local function behind(lines, n, v, ...) if n == 0 then return lines end return v, behind(lines, n - 1, ...) end
   return function(n, me, ...)
     local count = select("#", ...)
     local lines = count > 0 and select(count, ...) or nil
     if type(lines) ~= "function" then return sorted(me, ...) end
     local given = { ... }
-    return behind(lines, n, sorted(me, unpack(given, 1, count - 1)))
+    return behind(lines_for(w, lines, me), n, sorted(me, unpack(given, 1, count - 1)))
   end
 end
 -- `run` with the checks of its values before it. given: looks at what comes back, if there is something to look at
@@ -363,6 +396,10 @@ local function checked(w, given)
   local run, n, c = w.run, #w.takes, {}
   for i, t in ipairs(w.takes) do
     c[i] = one(w, t, i)
+    if w.later and has(t.kinds, "thing") then                        -- in kit 4 a layer stands for its thing
+      local as_a_thing = c[i]
+      c[i] = function(v, me, which) return as_a_thing(T.thing_of(v), me, which) end
+    end
     if t.check then t.looked = before(w, t) end
   end
   local many, opens = n > 0 and w.takes[n].many, w.described.opens
@@ -370,7 +407,7 @@ local function checked(w, given)
   if w.described.any_order then
     local sorted = any_order(w, c)
     if opens then
-      local lined = with_lines(sorted)
+      local lined = with_lines(w, sorted)
       return function(me, ...) return (given or same)(run(me, lined(n, me, ...))) end
     end
     if not given then return function(me, ...) return run(me, sorted(me, ...)) end end
@@ -381,7 +418,7 @@ local function checked(w, given)
   if n > 3 or many or opens then
     -- one after another. lines: those under it, which a word that opens lines gets after all it takes
     local function each(me, i, left, lines, v, ...)
-      if left == 0 then if opens then return lines end return end
+      if left == 0 then if opens then return lines_for(w, lines, me) end return end
       if v == lines then v = nil end
       return c[math.min(i, n)](v, me, i), each(me, i + 1, left - 1, lines, ...)
     end
@@ -437,7 +474,13 @@ local function result(w)                                             -- nothing 
 end
 
 -- ---------------------------------------------------------------- what the kit asks for
-local function word(w) return checked(w, result(w)) end
+-- w.later: its app is of kit 4 or newer, so what it gets out of the program may be done at any time (`T.for_later`)
+local function word(w)
+  local run, a = checked(w, result(w)), w.takes[1]
+  if not (w.later and (w.described.opens or a and (has(a.kinds, "live") or has(a.kinds, "taught word")))) then
+    return run end
+  return function(...) return T.doing(w.name, run, ...) end
+end
 -- An event or a `tells`: gives its values as `run` of a word would get them. The compiler has counted those of a word,
 -- and nobody has counted these.
 local function message(m)

@@ -57,6 +57,7 @@ local function brings(kit, goes_on, says, also)
     app.setting { name = "gravity", kind = "number", start = 1, whole = true, help = "One for all." }
     app.puts(says or function(name) return name ~= "cat" end)
     app.word { name = "given_tags", help = "Did anybody give it?", run = function(t) app.tell("print", tostring(app.given(t, "tags"))) end }
+    app.word { name = "under_it", help = "Does its lines at once.", example = "under_it", opens = "under_it", run = function(t, lines) lines(app.layer(t)) end }
     if also then also(app) end
     if kit > 2 then in_host(app) end
     local function say(...) app.tell("print", table.concat({ ... }, " ")) end
@@ -668,7 +669,116 @@ local function plays(H, is, c, app_fetch)
   is(c[1], table.concat(out, " | "), c.want)
 end
 
+-- ---------------------------------------------------------------- things taken away and put while an app hears `anew`
+-- What it does with the one it hears of: { name, fn(app, t, no, by), whom it hears of, who is there then }. no: thing -> its number, in the order in which they
+-- came. by: number -> thing. Four lamps that an app put, and each begins anew. One that is gone hears nothing, and no other is passed over for it
+local LAMP = "lamp\n  n = 1\n"
+local IN_ANEW = {
+  { "nothing", function() end, "1 2 3 4", "1 2 3 4" },
+  { "takes away each", function(app, t) app.remove(t) end, "1 2 3 4", "" },
+  { "takes away each second one", function(app, t, no) if no[t] % 2 == 1 then app.remove(t) end end, "1 2 3 4", "2 4" },
+  { "takes away the next", function(app, t, no, by) if by[no[t] + 1] then app.remove(by[no[t] + 1]) end end, "1 3", "1 3" },
+  { "takes away the one before", function(app, t, no, by) if by[no[t] - 1] then app.remove(by[no[t] - 1]) end end, "1 2 3 4", "4" },
+  { "puts one more, and that one hears it too", function(app, t, no) if no[t] == 1 then app.put("lamp") end end, "1 2 3 4 5", "1 2 3 4 5" },
+  { "puts one more each time, up to 7", function(app, t, no) if no[t] < 4 then app.put("lamp") end end, "1 2 3 4 5 6 7", "1 2 3 4 5 6 7" },
+  { "puts another one in its place", function(app, t) app.remove(t); app.put("lamp") end, "1 2 3 4", "5 6 7 8" },
+}
+local function in_anew(H, is)
+  for _, kit in ipairs { 3, 4 } do for _, c in ipairs(IN_ANEW) do
+    local a, no, by, heard, printed = nil, {}, {}, {}, 0
+    local app = brings(kit, true, function() return true end, function(app)
+      a = app
+      app.on("new", function(t) if t ~= app.program() then by[#by + 1] = t; no[t] = #by end end)
+      app.on("anew", function(t) heard[#heard + 1] = no[t]; c[2](app, t, no, by) end)
+    end)
+    local run = H.module("host").open({ apps = { me }, hears = { print = function() printed = printed + 1 end } },
+      function(path) return path == me .. "/words" and app or H.file("apps/" .. path) end, function(T, source) return H.make(T, source, {}) end)
+    run:start(LAMP); for _ = 1, 4 do a.put("lamp") end; run:step()
+    local ok = run:replace(LAMP .. "  print n\n"); run:step()
+    local there = {}
+    for i, t in ipairs(a.things("lamp")) do there[i] = no[t] end
+    is(("kit %d, in `anew`: %s"):format(kit, c[1]), ("%s: %s: %s: %d begin"):format(tostring(ok), table.concat(heard, " "), table.concat(there, " "), printed), ("true: %s: %s: %d begin"):format(c[3], c[4], #there))
+  end end
+end
+
+-- ---------------------------------------------------------------- `new` comes first, and then `held` and `gone`
+-- Two apps hear all of it, `one` and `two`. { name, the kit of both, { start = fn(app, t), new = fn(app, thing, t) }: what `one` does, what `two` hears, and what is there then }
+local PAIR = "lamp\n  n = 1\n  bulb\n    n = 1\nbell\n  n = 2\n"
+local function when(name, fn) local once = true; return function(app, thing, t) if once and app.text(thing) == name then once = false; fn(app, thing, t) end end end
+local ordered = {}                                                   -- one, two: what that app does in its `setup`. puts: what `one` puts
+local function in_pair(kit)                                          -- `two` uses `one`, so `one` hears all of it first
+  return { name = "one", kit = kit, goes_on = true, saves = kit == 4 or nil, setup = function(app)
+    app.puts(function(name) return ordered.puts(name) end)
+    if ordered.one then ordered.one(app) end
+  end }, { name = "two", kit = kit, goes_on = true, uses = { "library", me .. " one " .. kit }, setup = function(app) if ordered.two then ordered.two(app) end end }
+end
+local ORDER = {
+  -- its bulb comes with its first lines, so not as long as it is held
+  { "held at `start`", 4, { start = function(app, t) app.hold(t.a) end }, "new program|new lamp|held lamp yes|new lamp|new bulb|new bell", "bell bulb lamp lamp" },
+  { "held at `start`, and let go", 4, { start = function(app, t) app.hold(t.a); app.let_go(t.a) end }, "new program|new lamp|new lamp|new bulb|new bulb|new bell", "bell bulb bulb lamp lamp" },
+  { "held at `start`, and taken away", 4, { start = function(app, t) app.hold(t.a); app.remove(t.a) end }, "new program|new lamp|new bulb|new bell", "bell bulb lamp" },
+  { "the program held at `start`", 4, { start = function(app) app.hold(app.program()) end }, "new program|held program yes|new lamp|new lamp|new bulb|new bulb|new bell", "bell bulb bulb lamp lamp" },
+  { "held in `new`", 4, { new = when("bell", function(app, thing) app.hold(thing) end) }, "new program|new lamp|new lamp|new bulb|new bulb|new bell|held bell yes", "bell bulb bulb lamp lamp" },
+  { "held in `new`, and let go", 4, { new = when("bell", function(app, thing) app.hold(thing); app.let_go(thing) end) }, "new program|new lamp|new lamp|new bulb|new bulb|new bell", "bell bulb bulb lamp lamp" },
+  { "taken away in `new`", 4, { new = when("bell", function(app, thing) app.remove(thing) end) }, "new program|new lamp|new lamp|new bulb|new bulb|new bell|gone bell", "bulb bulb lamp lamp" },
+  { "held and taken away in `new`", 4, { new = when("bell", function(app, thing) app.hold(thing); app.remove(thing) end) }, "new program|new lamp|new lamp|new bulb|new bulb|new bell|gone bell", "bulb bulb lamp lamp" },
+  { "another one taken away in `new`", 4, { new = when("lamp", function(app, _, t) app.remove(t.b) end) }, "new program|new lamp|new bulb|new bell", "bell bulb lamp" },
+  -- an older app has it as in 1.2: at once, and also of one that never came, for it may have noted what it put there
+  { "taken away in `new`", 3, { new = when("bell", function(app, thing) app.remove(thing) end) }, "new program|new lamp|new lamp|new bulb|new bulb|gone bell|new bell", "bulb bulb lamp lamp" },
+  { "another one taken away in `new`", 3, { new = when("lamp", function(app, _, t) app.remove(t.b) end) }, "new program|gone lamp|new lamp|new bulb|new bell", "bell bulb lamp" },
+}
+-- What an app gets in `gone` of another thing that goes too, and what it hears of the program that is taken
+local BOTH_GO = { ["`card` of another one"] = "card", ["`change` of another one"] = "change", ["`give` to another one"] = "give" }
+local function in_order(H, is)
+  local function open(kit, setup)
+    local heard = {}
+    ordered.one = setup
+    function ordered.two(app)
+      for _, m in ipairs(kit == 4 and { "new", "held", "gone" } or { "new", "gone" }) do app.on(m, function(t, yes) heard[#heard + 1] = m .. " " .. app.text(t) .. (m == "held" and " " .. app.text(yes) or "") end) end
+    end
+    return H.fresh(7, me .. " two " .. kit, { hears = { bug = function(text) error(text, 0) end } }), heard
+  end
+  for _, c in ipairs(ORDER) do
+    local a, t = nil, {}
+    local run, heard = open(c[2], function(app)
+      a = app
+      function ordered.puts(name) return name == "lamp" end
+      app.on("start", function() t.a, t.b = app.put("lamp"), app.put("lamp"); if c[3].start then c[3].start(app, t) end end)
+      app.on("new", function(thing) if c[3].new then c[3].new(app, thing, t) end end)
+    end)
+    assert(run:start(PAIR)); run:step()
+    local there = {}
+    for i, x in ipairs(a.things()) do there[i] = a.text(x) end
+    table.sort(there)
+    is(("kit %d, what comes first: %s"):format(c[2], c[1]), table.concat(heard, "|") .. " / " .. table.concat(there, " "), c[4] .. " / " .. c[5])
+  end
+  for name, what in pairs(BOTH_GO) do for _, kit in ipairs(what == "give" and { 4 } or { 3, 4 }) do
+    local said, t = {}, {}
+    local run = open(kit, function(app)
+      function ordered.puts() return true end
+      app.on("start", function() t.lamp, t.bell = app.put("lamp"), app.put("bell") end)
+      app.on("gone", function(thing) if app.text(thing) ~= "bulb" then
+        local r, why = app[what](thing == t.lamp and t.bell or t.lamp, {})
+        said[#said + 1] = app.text(thing) .. " " .. type(r) .. " " .. tostring(why)
+      end end)
+    end)
+    assert(run:start(PAIR)); run:step()
+    local ok, _, text = run:replace("x = 1\n")
+    is(("kit %d, in `gone`: %s that goes too"):format(kit, name), tostring(ok) .. " " .. tostring(text) .. " / " .. table.concat(said, " / "),
+      "true nil / lamp nil This `bell` goes too, for the program has none any more. / bell nil This `lamp` isn't there any more.")
+    said = {}
+    assert(run:start(PAIR)); run:step()
+    -- one that stays has its rows, those of the new lines
+    run:replace("lamp\n  n = 1\n  m = 2\n  bulb\n    n = 1\n")
+    is(("kit %d, in `gone`: %s that stays"):format(kit, name), table.concat(said, " / "), "bell " .. (what == "card" and "table" or "boolean") .. " nil")
+  end end
+  ordered.one, ordered.two = nil, nil
+end
+
 -- ---------------------------------------------------------------- who writes the app
+local HOPS = "many = lamp\nlamp\n  t = 1\n  teach hop v\n    print \"hop\" v\n"
+local UNDER = 'lamp\n  teach hop\n    print "hop"\n  under_it\n    tell me hop\n  print "behind"\n'
+local NAMED = 'lamp\n  print "I am {me}"\n  name = "Tom"\n'
 local function makers(H, is)
   -- a run, and what it tells. The words are those of the suite's own app, or Luau has no program for it
   local function open(app)
@@ -696,6 +806,38 @@ local function makers(H, is)
   is("without `puts`", select(2, pcall(bare.card, "Program")), "a card: nothing has one here, for no app says `app.puts` in its `setup`.")
   is("and `things` needs none", #bare.things(), 0)
 
+  -- what an app kept from an earlier `start`, and a table with a metatable of its own: for kit 1 to 3 all is as it was in Tell 1.2
+  for _, kit in ipairs { 3, 4 } do
+    local a
+    run, told = open(brings(kit, true, function() return true end, function(app) a = app end))
+    local function says(name, old, new, fn)
+      local r = { pcall(fn) }
+      for i = 1, 3 do r[i] = tostring(r[i]) end
+      is(("kit %d, %s"):format(kit, name), table.concat(r, " / ", 2, 3), kit == 3 and old or new)
+    end
+    run:start(HOPS); local lamp, time = a.put("lamp"), a.time(2, "s"); local list, nothing = a.list { 1 }, a.nothing
+    run:start(HOPS); told()
+    local function no(name) return ("nil / `%s` can't be something of another run. It needs one of Tell's values."):format(name) end
+    says("is it gone", "false / nil", "true / nil", function() return a.gone(lamp) end)
+    says("`put` with a time that was kept", "lamp / nil", no "t", function() return a.put("lamp", { t = time }) end)
+    says("`put` with a list", "lamp / nil", no "t", function() return a.put("lamp", { t = list }) end)
+    says("`put` with `nothing`", "lamp / nil", no "t", function() return a.put("lamp", { t = nothing }) end)
+    lamp = a.put("lamp"); run:step()
+    says("`change` with a time that was kept", "true / nil", no "t", function() return a.change(lamp, { t = time }) end)
+    says("`let` with a time that was kept", "true / nil", "nil / Value 1 for `hop` can't be something of another run. It needs one of Tell's values.", function() return a.let(lamp, "hop", time) end)
+    is(("kit %d, what the word got"):format(kit), told(), kit == 3 and "hop 2s" or "")
+    local NOTE = setmetatable({ name = "mine" }, { kind = "note" })
+    says("a table with a metatable of its own", "true / nil", "true / nil", function() return a.change(lamp, { t = NOTE }) end)
+    says("the program has no card", "nil / The program itself has no card. Change its lines.", "nil / The program itself has no card. Change its lines, or give it values with `app.give`.", function() return a.change(a.program(), {}) end)
+    says("the program can't be taken away", "nil / nil", "nil / The program itself can't be taken away, only a thing in it.", function() return a.remove(a.program()) end)
+    if kit == 3 then run:start(HOPS); lamp = a.put("lamp"); run:step() end      -- in an older one it is gone then, as it was
+    says("all of a kind", "app.change: it needs a thing of the program. / nil", "app.change: it needs a thing of the program. This is every `lamp` there is: go through them with `app.items`. / nil", function() return a.change(a.program().many, {}) end)
+    run:start(UNDER); a.put("lamp"); run:step()
+    is(("kit %d, `tell me hop` under a word that opens lines"):format(kit), told(), kit == 3 and "Only things can be told something, and this is lamp." or "hop | behind")
+    run:start(NAMED); a.put("lamp"); run:step()
+    is(("kit %d, a thing whose `name` comes later"):format(kit), told(), kit == 3 and "`name` has no value yet. If it may be missing, begin with `name = nothing`." or "I am lamp")
+  end
+
   -- it says something else for the next program: who came alone goes, and who was put stays
   local yes = false
   run, told = open(with(function() return yes end))
@@ -720,6 +862,8 @@ local function main(H)
   end) end
   for _, c in ipairs(STILL_SURE) do is("`if` that looks once: " .. c[1], facts_of(H, c[1]), c[2]) end
   H.try("cards: who writes the app", function() makers(H, is) end)
+  H.try("cards: in `anew`", function() in_anew(H, is) end)
+  H.try("cards: what comes first", function() in_order(H, is) end)
   -- an app that doesn't go along with `replace`: all but that is the same
   local plain = brings(3, nil)
   local function fetch(path) return path == me .. "/words" and plain or H.file("apps/" .. path) end
@@ -737,4 +881,9 @@ for name, list in pairs { case = CASES, ["in the host"] = IN_HOST } do for i, c 
 end end
 for i, c in ipairs(WAITS) do small["sleeps " .. i] = c[1] end
 small.xy = "x = 1\nlamp\n  y = 1\n"
-return { app = brings(3, true), small = { [me] = small, library = { x = "x = 1" } }, main = main }
+small.hops, small.under, small.named = HOPS, UNDER, NAMED
+small.lamp, small.lamp_new = LAMP, LAMP .. "  print n\n"
+local pair = { pair = PAIR, x = "x = 1\n", lamp = "lamp\n  n = 1\n  m = 2\n  bulb\n    n = 1\n" }
+local apps = {}
+for _, kit in ipairs { 3, 4 } do apps["one " .. kit], apps["two " .. kit] = in_pair(kit) end
+return { app = brings(3, true), apps = apps, small = { [me] = small, library = { x = "x = 1" }, [me .. " two 3"] = pair, [me .. " two 4"] = pair }, main = main }

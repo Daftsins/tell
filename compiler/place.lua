@@ -3,7 +3,8 @@
 -- throws what is wrong with a program.
 -- Three steps. All around the caret comes from the first look (names.lua), with a name nobody can type in the place of
 -- the word that is being typed. What the lines around bring is `here` (here.lua). And the line itself, up to the caret,
--- is read from left to right by a small reader: values.lua can't be asked, for it throws at the first thing missing.
+-- is read from left to right by a small reader: compiler/values.lua can't be asked, for it throws at the first thing
+-- missing.
 -- Takes the program, the line, the text of that line up to the caret, and the vocabulary. Gives nothing where the list
 -- stays away: in a text, a note, a number, a line that is off, the middle of a word, and for a name that is new here.
 -- Else a table:

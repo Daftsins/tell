@@ -63,6 +63,10 @@ local function about(P, n, here, out, target, at_start, i)
   emit(out, last_line(n), "end)")
 end
 
+-- The same under a line that brings a thing. These lines are its own, and nobody is told them, which only matters where
+-- a thing may be held. So for all other apps the Lua is what it was
+local function about_new(P) return P.app.holds and "T.about_new(" or "T.about(" end
+
 -- ---------------------------------------------------------------- `if`, `else` and `try`
 -- An `if` straight in the program or a thing runs once, when that begins. One that asks something that changes by
 -- itself was maybe meant as a `when` or `while`, and that is only told if its answer is no. One that asks a value gets
@@ -529,6 +533,17 @@ local function no_word(P, n, scope, here)                            -- nobody k
   end
   oops(line, ("There is no word `%s`.%s"):format(a, mean(slip, others)), slip)
 end
+-- `w` stands in no lines that a word opened. Maybe they were taken for those of a thing: that word stands there, called
+-- like it, and only its value is missing. The line may also be in a thing inside of that one
+local function no_opener(P, line, w, scope)
+  local thing = scope
+  while thing and thing.node do                                      -- the program itself has none
+    local opener = P.app.words[thing.shown]
+    if opener and opener.opens == w.under then values.counted(P, thing.node.line, thing.shown, opener, 0) end
+    thing = thing.outer
+  end
+  oops(line, w.goes_under)
+end
 local function command(P, n, scope, here, out)
   local p, line, t = n.p, n.line, n.p[1]
   if t.t ~= "name" then
@@ -536,11 +551,12 @@ local function command(P, n, scope, here, out)
   local a = t.v
   local w = meaning.word_of(P, scope, a)
   if not w then no_word(P, n, scope, here) end
-  if n.of_app and not w.taught and not (program.does(w) and (w.least or 0) == 0) then
+  -- one that takes lines misses only its value: `counted` says that, below
+  if n.of_app and not (w.taught or w.opens or w.makes) and not (program.does(w) and (w.least or 0) == 0) then
     oops(line, ("`%s` is a word here, and it takes no lines. A thing of that name needs a value of its own under it, "
       .. "like `size = 5`, or a `when`, `while`, `every` or `teach`."):format(a)) end
   -- `screen.size`: which parts there are comes first
-  if w.parts and is(p[2], ".") then value(P, p, 1, line, scope, here) end
+  if w.parts and (is(p[2], ".") or w.gives == "parts" and w.most ~= 0) then value(P, p, 1, line, scope, here) end
   if not (w.taught or w.by_name or program.does(w)) then
     local like = (w.example or ""):match("(%S+ = )" .. a) or "x = "
     right(line, ("`%s` is a value. Use it somewhere, like: "):format(a), like .. raw(P, line, p, 1, #p)) end
@@ -549,14 +565,14 @@ local function command(P, n, scope, here, out)
   local args, facts, number = values.values(P, p, 2, line, scope, here, w)
   if program.takes_text(w) and w.most and (w.least or 0) < 2 and #args > w.most then in_one(P, n, w) end
   values.counted(P, line, a, w, #args)
-  if w.under and not here.on and not here.word then oops(line, w.goes_under) end
+  if w.under and not here.on and not here.word then no_opener(P, line, w, scope) end
   local call = doing("T.call", here.on and "on" or "me", a, number, args)
   if not w.taught then facts.words[a] = true end
   facts.did = facts.did or w.taught or w.makes
   if #n.kids == 0 then return emit(out, line, call .. ")", facts) end
   note(out, facts)
   if not (w.opens or w.makes) then plain_line(n) end
-  if not w.opens then return about(P, n, here, out, "T.about(" .. call .. ")", false) end
+  if not w.opens then return about(P, n, here, out, about_new(P) .. call .. ")", false) end
   emit(out, line, call .. ", function(on)")
   body(P, n.kids, scope, here_for("opened", here), out, line)
   emit(out, last_line(n), "end)")
@@ -596,16 +612,19 @@ local function gives_value(P, n, scope, here, out)
   n.gives = { lua = out[line]:sub(before + 1), scope = scope }
   local tree = P.trees[line][n.p[3]]
   if lines_too and not (tree.k == "word" and tree.w.gives_new) then plain_line(n) end      -- more than that one word
-  local by_card = n.card and scope ~= P.main and ("T.card(me, %q)"):format(n.card)
+  local by_card
+  if n.card and (scope ~= P.main or P.app.saves) then by_card = ("T.card(me, %q)"):format(n.card) end
   local place = lines_too and to_lua.lua(P.trees[line].left)
   if by_card then
-    out[line] = out[line]:sub(1, before) .. "if not " .. by_card .. " then " .. n.gives.lua
-    if names.takes_time(P, { p = n.p, kids = {} }) then
+    local takes_time = names.takes_time(P, { p = n.p, kids = {} })
+    local first = takes_time and P.app.saves and ("T.card(me, %q, true)"):format(n.card) or by_card
+    out[line] = out[line]:sub(1, before) .. "if not " .. first .. " then " .. n.gives.lua
+    if takes_time then
       if place then emit(out, line, "local new = " .. place); place = "new" end
       emit(out, line, by_card)
     end
   end
-  if place then about(P, n, here, out, "T.about(" .. place, false, 4) end
+  if place then about(P, n, here, out, about_new(P) .. place, false, 4) end
   if by_card then emit(out, last_line(n), "end") end
 end
 local function one_line(P, n, scope, here, out, last, rules)

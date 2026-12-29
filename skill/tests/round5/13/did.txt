@@ -1,0 +1,16 @@
+skill yes
+Glob folder .
+Read skill pages/CARD.md
+Read folder apps/catch/words.lua
+Read folder apps/catch/program.tell
+Read folder apps/catch/REFERENCE.md
+Read folder apps/catch/vocabulary.txt
+Read skill pages/WINDOW.md
+Read skill pages/KIT.md
+Glob skill pages/**/*
+Read skill pages/apps/window.md
+Read skill pages/apps/catch.md
+Read skill pages/apps/games.md
+Grep skill pages/RULES.md
+Edit folder apps/catch/words.lua
+Write folder apps/catch/clouds.tell

@@ -1,4 +1,4 @@
--- The Lua of a value. values.lua knows a value as a tree, and only here stands what that is in Lua.
+-- The Lua of a value. compiler/values.lua knows a value as a tree, and only here stands what that is in Lua.
 -- Takes a node of such a tree and gives its Lua text. A node is a table with `k`, what it is. `a` is the value it is
 -- about or the one at the left, `b` the one at the right, `v` a name, a sign or a number, always as typed:
 --   number: v, unit ("%", or the name of a unit of time). text: its pieces from 1 on, texts and the nodes in { }
@@ -6,7 +6,7 @@
 --   name: v, who (whose it is, see meaning.owner), maybe (not every way through may have given it), off
 --     (the number in P.places of the line that gives it, if that is turned off and no other does)
 --   word: v, w (what is known of it: `w.taught`, or it is of an app), on, and its values from 1 on. place: the number
---     of this call in P.places, if it has one
+--     of this call in P.places, if it has one. live: a, a value that its word keeps up to date
 --   thing: v, kin (the one of its own family), all (how many of these there are is asked)
 --   value: v, one of an app. own name: v, one that the word before it has. choice: v, one it takes further on
 --   math: v (+ - * / ^), a, b. minus: a, typed (a number stands right behind it). bracket: a. list: its items from 1 on
@@ -86,6 +86,8 @@ local PARTS = {
       or ("T.call(%s,%q%s"):format(who(n), n.v, #n > 0 and "," or "")
     return between(front, n, ",", ")")
   end,
+  -- It stands in brackets: without them it is a tail call, and Lua forgets which line it was on
+  ["live"] = function(n) return { "function() return (", n.a, ") end" } end,
   ["thing"] = function(n)
     return { n.kin and ("T.kin(me, %q%s)"):format(n.v, n.all and ", true" or "") or at("T.kinds", n.v) } end,
   ["value"] = function(n) return { at("T.names", n.v) } end,
@@ -118,9 +120,7 @@ local function lua(node)
   return table.concat(r)
 end
 local function test(n) return "T.test(" .. lua(n) .. ")" end
--- For a value that stays up to date. It stands in brackets: without them it is a tail call, and Lua forgets which line
--- it was on
-local function live(n) return "function() return (" .. lua(n) .. ") end" end
+local function live(n) return lua({ k = "live", a = n }) end         -- for a value that stays up to date
 
 return { lua = lua, test = test, live = live, sum = sum, lua_name = lua_name, place = place,
   called = called, its_name = its_name }

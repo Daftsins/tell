@@ -47,7 +47,7 @@ app.word { name = "joined", help = "Makes one text of a list, with the second te
     local r = {} for i, x in ipairs(items(v)) do r[i] = app.text(x) end
     return table.concat(r, by)
   end }
-local LONG = 1e7                                                     -- letters: as long as a text may be (runtime.lua)
+local LONG = 1e7                                                     -- letters: as long as a text may be (values.lua)
 app.word { name = "repeated", help = "The text so many times, one after another.", example = 'repeated "ab" 3',
   takes = { TEXT, { "times", "number", from = 0, whole = true } }, gives = "text",
   run = function(_, s, n)

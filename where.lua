@@ -1,10 +1,12 @@
 -- Which line of the program is being done? Lua knows only the lines of the Lua that the compiler made, so here is all
--- that Tell asks `debug` for. Takes the runtime. Gives W, and adds T.line_of and T.trace to it.
--- W.programs is noted and put back with all else in the runtime (`take` there).
+-- that Tell asks `debug` for while a program runs.
+-- Takes the runtime, and of `inside` only `kept`. Gives W, and adds T.line_of and T.trace to the runtime.
+-- Keeps `programs` between two moments.
 return function()
 local floor = math.floor
-return function(T)
-local W = { programs = {} }
+return function(T, inside)
+local kept, W = inside.kept, {}
+kept.programs = {}
 -- A Lua may have no `debug`, or only a part: then a mistake while it runs has no line, and who wrote the app gets no
 -- trace. Nothing else is missing.
 local function trace_of(co)                                          -- of a task, or of here
@@ -18,7 +20,7 @@ local function source_of(fn)                                         -- what its
   local i = debug.getinfo(fn, "S")
   return i.short_src, i.linedefined
 end
--- W.programs: those whose lines may still run, { program, source, line }. source: what its text is called, line: its
+-- kept.programs: those whose lines may still run, { program, source, line }. source: what its text is called, line: its
 -- first one. The one that runs is the last. The others were replaced, and some of their things go on
 local function known(program)
   local source, line = source_of(program.run)
@@ -38,8 +40,8 @@ local function moved_to(old, line)
     for i, l in ipairs(b.at) do if l == line then return now and now.same == b.same and now.at[i] or nil end end
   end
 end
--- A line below `run` of one of W.programs -> yes, and the line it is now, in the program that runs. That isn't known if
--- its block was replaced: a taught word may still go on for a thing that wasn't
+-- A line below `run` of one of kept.programs -> yes, and the line it is now, in the program that runs. That isn't known
+-- if its block was replaced: a taught word may still go on for a thing that wasn't
 local function line_now(p, below)
   local line = T.line_of(p.program.map, below)
   if not line or p.program == T.program then return line ~= nil, line end
@@ -54,7 +56,7 @@ end
 -- `line` of the text that Lua calls `source`: nothing if it isn't of a program, or a table with the line it is now
 local function line_at(source, line)
   local said
-  for _, p in ipairs(line and W.programs or {}) do if p.source == source then
+  for _, p in ipairs(line and kept.programs or {}) do if p.source == source then
     local yes, now = line_now(p, line - p.line)
     if yes then said = agreed(said, now) end
   end end

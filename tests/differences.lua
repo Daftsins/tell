@@ -5,6 +5,7 @@ local P = {
   when_first = 'left = 3\ndone = no\nn = 0\nshow "{left} {n}"\nwhen left is 1\n  done = yes\nevery 500ms\n  if left > 0\n    left -= 1\nwhile not done\n  n += 1\n  wait 1s',
   nothing_no = 'a = nothing\nb = no\nn = 0\nshow "{n}"\nif a is no\n  n += 1\nif no is a\n  n += 1\nif b is nothing\n  n += 1\nif nothing is b\n  n += 1\nif a is nothing\n  n += 10',
   signs = 'a = ","\nb = ".", "(", ")", "<", "=", "-", "+"\nn = 0\nshow "{n} {b.count} {b}"\nif a is ","\n  n += 1\nif "<" is "<"\n  n += 1\nif b has "("\n  n += 1\nif "is" is not "not"\n  n += 1',
+  capitals = 'word = "Anna"\nshow "{word has \"an\"} {word has \"An\"} {word has \"nn\"}"',
   signs_apart = 'two "a" ","\ntwo "a" "."\ntwo "." 5\ntwo "(" ")"\ntwo "=" "-"',
   factorial = 'i = 0\nf = 1\nrepeat 25\n  i += 1\n  f = f * i\nshow "{f} {7 / 7}"',
   while_in_thing = COUNTED .. 'lamp\n  n = 0\n  show "{n}"\n  while counted and n < 3\n    n += 1',
@@ -98,6 +99,7 @@ local function main(H)
   expect("at one moment, `when` goes before a `while` looks again", "when_first", 130, nil, "0 1")
   expect("nothing isn't no, both ways round", "nothing_no", 1, nil, "10")
   expect("a text that looks like a sign is a text", "signs", 1, nil, "4 7 ., (, ), <, =, -, +")
+  expect("`has` in a text looks at capitals", "capitals", 1, nil, "no yes yes")
   expect("two texts that look like signs", "signs_apart", 1, nil, "a~, | a~. | .~5 | (~) | =~-")
   expect("values named with Lua's words", "values", 1, nil, "2 3 4 5")
   expect("all of Lua's words as values", "every_value", 1, nil, "10")

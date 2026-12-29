@@ -1,7 +1,7 @@
 -- A program made ready ahead: the text of a Lua file that gives it as a table, so it starts without the compiler, and
 -- where Lua can't load a text it comes as a file. No compiler in here, for whoever starts one hasn't got it.
 -- The remarks about it aren't in it: whoever makes it hears them. So none is told
--- while it runs either about a test that said no (`T.said_no` in runtime.lua).
+-- while it runs either about a test that said no (`T.said_no` in mistakes.lua).
 -- What the table has (T.run in runtime.lua says what it does with it):
 --   map, blocks, run, parts, words, outside
 --   sound: { lua, knobs }, if it is one: what `app.sound()` in KIT.md has
@@ -16,7 +16,7 @@ local quoted, number_of = letters.quoted, letters.number_of
 -- a key may be a name of the app's, like a part called `more`, so there all count. Of a function only that there is one
 -- is seen, as with `check`. All else counts, so a field that is new one day does too. Of a description (`says`) most
 -- stands in the entry itself, and SAID has the rest
-local FOR_PEOPLE = letters.set "says help example more phrase advice goes_under hints"
+local FOR_PEOPLE = letters.set "says help example more phrase advice goes_under hints before_a_part"
 local SAID = { words = { "any_order" }, settings = { "from", "above", "to" } }
 local LISTS = { "words", "values", "settings", "units" }
 
@@ -65,7 +65,7 @@ function fields(T, out, t, what)
 end
 local function mark(T, d)                                            -- d: the app, as its words.lua gives it
   local V, out = T.vocabulary, {}
-  fields(T, out, { uses = d.uses, without = d.without, puts = V.puts and V.puts[d.name] })
+  fields(T, out, { uses = d.uses, without = d.without, puts = V.puts and V.puts[d.name], saves = d.saves })
   for _, list in ipairs(LISTS) do for _, name in ipairs(sorted(V[list])) do
     local e = V[list][name]
     if e.app == d.name then

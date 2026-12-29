@@ -95,7 +95,7 @@ local ROWS = {
   { "has on named", LIB, "p = nothing\np.\"a\" = 1\nprint (p has \"a\") (p has 1)", "yes no" },
   { "repeat with n and wait and stop inside when", LIB, "n = 0\nwhen yes\n  repeat\n    n += 1\n    if n is 3\n      stop\n    wait 1s\n  print \"left\" n", "left 3" },
   { "note inside text", LIB, "print \"a -- b\" -- c", "a -- b" },
-  { "off with note", LIB, "- -- hello\nprint 1", "line 1: A line starts with a word that does something, and this one starts with `-`." },
+  { "off with note", LIB, "- -- hello\nprint 1", "1" },
   { "a minus in front of when with else", LIB, "if no\n  print 1\n- else\n  print 2\nprint 3", "3" },
   { "print = 5 number then line", LIB, "wait 1s\nprint (rounded clock.passed 1)", "1" },
   -- lines that are off
@@ -185,6 +185,7 @@ local ROWS = {
   { "json by hand", LIB, "n = 5\nprint \"{'a': \"n\"}\"", "2 8-13 The text ends at this quote, so the { in it is only a sign. A value stands between { and } in one text, like \"{5 + 1}\". | {'a':  5 }" },
   { "value then bracket", LIB, "x = 5\nprint x(5)", "2 7-10 A value right before a bracket is one, and what is in the bracket another. To multiply, write `print x * (5)` | 5 5" },
   { "value then bracket gap", LIB, "x = 5\nprint x (5)", "5 5" },
+  { "what `make` makes is missing, with lines under it", GAMES, "make\n  print \"x\"", "line 1: `make` needs a value after it. For example: make coin" },
   { "clock a thing by print", LIB, "clock\n  print \"tick\"", "line 1: `clock` is a word here, and it takes no lines. A thing of that name needs a value of its own under it, like `size = 5`, or a `when`, `while`, `every` or `teach`." },
   { "clock a thing by print and used", LIB, "clock\n  print \"tick\"\nprint clock.passed", "line 3: `clock` has no `passed`." },
   { "rounded as value", LIB, "random = 5\nprint random 1", "5 1" },

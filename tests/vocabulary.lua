@@ -149,6 +149,11 @@ local function pages(H)                                              -- does a p
   local _, times = text:gsub("It is also possible in a sound%.", "")
   H.check("a page: what is possible in a sound", times == 3, times .. " times and not 3")
   H.check("a page: a word made of C++", text:find("It is also possible in a sound. There the C++ part `warm.h Warm` works it out.", 1, true) ~= nil, "it doesn't say so")
+  local unit = "- `1swing` and `4swings` are times."
+  H.check("a page: a unit", (text .. "\n"):find(unit .. "\n", 1, true) ~= nil, "it isn't there as it was")
+  local goes = H.module("runtime")()
+  H.module("kit").open(goes, function() return { name = "small", kit = 4, setup = function(app) app.unit { name = "swing", shown = "swings", goes_along = true, seconds = nothing } end } end)("small")
+  H.check("a page: a unit that goes along", H.module("kit/page")(goes)("small"):find(unit .. " If one gets longer or shorter while a line waits, so does what is left of the wait.\n", 1, true) ~= nil, "it doesn't say so")
   H.check("a page: a value can't stand alone", text:find("\n# Words\n\n" .. ALONE, 1, true) ~= nil, "it doesn't say so")
   H.check("a page without such a word", not page({ tower = true, weight = true, warm = true }):find(ALONE, 1, true), "it says so for nothing")
   -- as it is: a number goes where only a text is wanted

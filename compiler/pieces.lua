@@ -131,8 +131,8 @@ local function tree(source, units, loosely)
     n = n + 1
     local text = raw:gsub("^%s+", function(w) return (w:gsub("\t", "  ")) end)
     local p = pieces(text, n, units)
-    local off = #p > 1 and is(p[1], "-")
-    if off then table.remove(p, 1) end
+    local off = is(p[1], "-") and (#p > 1 or text:find("^%s*%-%-", p[1].to + 1) ~= nil)
+    if off then table.remove(p, 1) end                               -- a note that is off is a note
     if #p > 0 then
       local node = { off = off, p = p, kids = {}, line = n, indent = #text:match("^%s*"), text = text,
         moved = #text - #raw }
@@ -142,7 +142,7 @@ local function tree(source, units, loosely)
         oops(n, "This line is moved in by a different amount than the lines around it.") end
       node.up = up
       up.kids[#up.kids + 1], stack[#stack + 1], root.lines[n] = node, node, node
-    elseif text:find("^%s*%-%-") then
+    elseif off or text:find("^%s*%-%-") then
       local above = stack[#stack]
       above.note = above.note or #text:match("^%s*") > above.indent
     end

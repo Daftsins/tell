@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.." || exit 1
 NEW="$PWD"; OLD=$(cd "$1" && pwd); LIST=; FILE=
 if [ "$2" = --write ]; then FILE="${3:?Write to which file?}"; else LIST="$2"; fi
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
-NAMES=("Lua 5.1" "Lua 5.4" "Lua 5.5" "LuaJIT"); LUAS=("$LUA51" "$LUA54" "$LUA55" "$LUAJIT"); PARTS=(main long longest slips); jobs=(); bad=0; all=()
+NAMES=("Lua 5.1" "Lua 5.4" "Lua 5.5" "LuaJIT"); LUAS=("$LUA51" "$LUA54" "$LUA55" "$LUAJIT"); PARTS=(main long longest chance hosted slips); jobs=(); bad=0; all=()
 for i in "${!LUAS[@]}"; do for p in "${PARTS[@]}"; do
   ( cd "$OLD" && perl -e 'alarm 200; exec @ARGV' "${LUAS[$i]}" "$NEW/tests/same.lua" record $p "$D/$i.$p" &&
     cd "$NEW" && perl -e 'alarm 200; exec @ARGV' "${LUAS[$i]}" "$NEW/tests/same.lua" answer "$D/$i.$p" "$D/$i.$p.differs" ) > "$D/$i.$p.said" 2>&1 & jobs+=($!)
